@@ -146,10 +146,10 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
   {
     id: 'programming-concepts',
     slug: 'pc',
-    name: 'Programming Concepts',
+    name: 'Advanced Programming Concepts',
     shortName: 'Programming',
     examStage: 'cmce',
-    description: 'Core programming logic, structured programming in C, pointers, memory management, data structures, algorithms, and scripting essentials.',
+    description: 'Relational database modeling with MySQL, SQL DDL/DML, normalization, ACID transactions, Python core syntax, data structures, OOP, socket programming, sysadmin scripting, and exploit fundamentals.',
     durationHours: 90,
     topicCount: 8,
     icon: 'Code2',
@@ -158,28 +158,32 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     subjectMapping: ['programming-concepts', 'pc'],
     categories: [
       {
-        id: 'pc-c-programming',
-        name: 'C Programming, Pointers & Memory Allocation',
-        shortTitle: 'C & Memory Management',
-        description: 'Structured programming in C, control structures, functions, pointers, dynamic memory allocation (malloc/free), arrays, structs, and file handling.',
-        icon: 'Code2',
-        topicNames: ['C Language Fundamentals', 'C Arrays, Pointers & Memory', 'C Structures & File Systems'],
+        id: 'pc-database-sql',
+        name: 'Relational Database Management & MySQL',
+        shortTitle: 'Databases & SQL',
+        description: 'DBMS fundamentals, relational data model, ER modeling, normalization (1NF through BCNF), ACID transactions, and MySQL queries (DDL, DML, joins).',
+        icon: 'Server',
+        topicNames: [
+          'Database Management Systems & Relational Model',
+          'Database Design, Normalization & Transactions',
+          'SQL Queries & DDL/DML',
+        ],
       },
       {
         id: 'pc-python-scripting',
-        name: 'Python Programming & Object-Oriented Principles',
-        shortTitle: 'Python & OOP',
-        description: 'Python syntax, built-in data types, control flow, functions, OOP concepts (inheritance, polymorphism, encapsulation), and exception handling.',
+        name: 'Python Fundamentals & Core Data Structures',
+        shortTitle: 'Python Core',
+        description: 'Python syntax, dynamic typing, built-in scalar types, control flow (if/while/for), strings, lists, tuples, dictionaries, and sets (Sessions 6–10).',
         icon: 'Terminal',
-        topicNames: ['Python Language Essentials', 'Python Advanced & Object-Oriented'],
+        topicNames: ['Python Language Essentials'],
       },
       {
-        id: 'pc-database-sql',
-        name: 'Relational Database Management & SQL',
-        shortTitle: 'Databases & SQL',
-        description: 'DBMS fundamentals, relational data model, ER modeling, normalization (1NF through BCNF), ACID transaction semantics, and SQL (DDL, DML, joins).',
-        icon: 'Server',
-        topicNames: ['Database Management Systems & Relational Model', 'Database Design, Normalization & Transactions', 'SQL Queries & DDL/DML'],
+        id: 'pc-python-advanced',
+        name: 'Python OOP, Sockets, Scripting & Security',
+        shortTitle: 'Python Advanced',
+        description: 'Functions, modules, file I/O, regex, OOP principles, exception handling, sysadmin automation with subprocess, network sockets, and exploit scripting (Sessions 11–15).',
+        icon: 'Code2',
+        topicNames: ['Python Advanced & Object-Oriented'],
       },
     ],
     order: 2,
@@ -384,9 +388,9 @@ export function getModuleById(id: string): ModuleDefinition | undefined {
   return MODULE_REGISTRY.find((m) => m.id === id);
 }
 
-/** Get a single module by its URL slug */
+/** Get a single module by its URL slug or ID */
 export function getModuleBySlug(slug: string): ModuleDefinition | undefined {
-  return MODULE_REGISTRY.find((m) => m.slug === slug);
+  return MODULE_REGISTRY.find((m) => m.slug === slug || m.id === slug);
 }
 
 /** Check if a module has any content ready */

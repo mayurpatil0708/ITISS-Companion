@@ -1,0 +1,4904 @@
+{
+  "timestamp": "2026-10-25T07:36:24.289095+00:00",
+  "movedToFCN": [
+    {
+      "questionId": "pc-00f126f9c98991eb",
+      "stem": "Which term refers to automatic provisioning and policy enforcement in SDN?",
+      "targetTopic": "Network Layer & Routing"
+    },
+    {
+      "questionId": "pc-066d74fe382f925f",
+      "stem": "Which of these protocols is stateless?",
+      "targetTopic": "Application Layer Services & Protocols"
+    },
+    {
+      "questionId": "pc-07e25fef56dd5ea7",
+      "stem": "What does a client do in client-server architecture?",
+      "targetTopic": "Application Layer Services & Protocols"
+    },
+    {
+      "questionId": "pc-11fd59587d4cf757",
+      "stem": "Which of these uses a request-response model?",
+      "targetTopic": "Application Layer Services & Protocols"
+    },
+    {
+      "questionId": "pc-2da0173670a07d0f",
+      "stem": "Which of the following ODL features enables service orchestration?",
+      "targetTopic": "Application Layer Services & Protocols"
+    },
+    {
+      "questionId": "pc-35757391eb935983",
+      "stem": "Which SDN component directly forwards packets?",
+      "targetTopic": "Network Layer & Routing"
+    },
+    {
+      "questionId": "pc-3f3e95189caccc1c",
+      "stem": "Which port does HTTPS use?",
+      "targetTopic": "Application Layer Services & Protocols"
+    },
+    {
+      "questionId": "pc-534a0f48bd36daf7",
+      "stem": "What is the default port for HTTP?",
+      "targetTopic": "Application Layer Services & Protocols"
+    },
+    {
+      "questionId": "pc-618e81e271452028",
+      "stem": "What is a web server’s role?",
+      "targetTopic": "Application Layer Services & Protocols"
+    },
+    {
+      "questionId": "pc-735029960f666c21",
+      "stem": "The client in socket programming must know which information?",
+      "targetTopic": "Application Layer Services & Protocols"
+    },
+    {
+      "questionId": "pc-7bcafaf36c1b1ac1",
+      "stem": "Which protocol does a web server use?",
+      "targetTopic": "Application Layer Services & Protocols"
+    },
+    {
+      "questionId": "pc-aeebf820fa532c8b",
+      "stem": "What is the purpose of \"shellcode\" in exploit development?",
+      "targetTopic": "Application Layer Services & Protocols"
+    },
+    {
+      "questionId": "pc-cfef83a33cb2d6ee",
+      "stem": "What does ROP stand for in exploit dev?",
+      "targetTopic": "Application Layer Services & Protocols"
+    },
+    {
+      "questionId": "pc-d076e528417c83a6",
+      "stem": "What does the term “stateless protocol” mean?",
+      "targetTopic": "Application Layer Services & Protocols"
+    },
+    {
+      "questionId": "pc-d366a9dae212c44c",
+      "stem": "In client-server model, what handles database?",
+      "targetTopic": "Application Layer Services & Protocols"
+    },
+    {
+      "questionId": "pc-d515981978d8d4f6",
+      "stem": "What is a major opportunity offered by SDN?",
+      "targetTopic": "Network Layer & Routing"
+    },
+    {
+      "questionId": "pc-df04ea9b994a79cb",
+      "stem": "Which protocol does socket use by default?",
+      "targetTopic": "Application Layer Services & Protocols"
+    },
+    {
+      "questionId": "pc-ebdcb4092872eec2",
+      "stem": "Which layer does HTTP work on?",
+      "targetTopic": "Application Layer Services & Protocols"
+    },
+    {
+      "questionId": "pc-f3323aeb455f055a",
+      "stem": "What is the primary role of an SDN northbound API?",
+      "targetTopic": "Network Layer & Routing"
+    },
+    {
+      "questionId": "pc-fdfb4b593a92f443",
+      "stem": "Which tool helps inspect HTTP traffic between client and server?",
+      "targetTopic": "Application Layer Services & Protocols"
+    }
+  ],
+  "movedToCOSA": [
+    {
+      "questionId": "pc-00c15eda91c73464",
+      "stem": "Which of the following is the full form of NTFS?",
+      "targetTopic": "Windows Server & Active Directory"
+    },
+    {
+      "questionId": "pc-028ffdc6f38cb89c",
+      "stem": "What type of database is used by ADDS?",
+      "targetTopic": "Windows Server & Active Directory"
+    },
+    {
+      "questionId": "pc-0d03f15fb427e655",
+      "stem": "The term \"NTFS\" refers to which one of the following?",
+      "targetTopic": "Windows Server & Active Directory"
+    },
+    {
+      "questionId": "pc-1882929ac68ab656",
+      "stem": "What is the role of a binding in IIS?",
+      "targetTopic": "Linux Storage & File Systems"
+    },
+    {
+      "questionId": "pc-1f55fa27a9d7e820",
+      "stem": "Which database recovery model does Exchange use?",
+      "targetTopic": "Linux Storage & File Systems"
+    },
+    {
+      "questionId": "pc-5811bac753d60eb3",
+      "stem": "What is NTDS.dit?",
+      "targetTopic": "Linux Storage & File Systems"
+    },
+    {
+      "questionId": "pc-6359305b496399b6",
+      "stem": "In Exchange DAG, what is the maximum number of mailbox database copies supported",
+      "targetTopic": "Linux Storage & File Systems"
+    },
+    {
+      "questionId": "pc-88a72d1305adade3",
+      "stem": "What is the purpose of a Member Server?",
+      "targetTopic": "Linux Storage & File Systems"
+    },
+    {
+      "questionId": "pc-a795b3f74dd19bef",
+      "stem": "What is the function of slapcat in OpenLDAP?",
+      "targetTopic": "Linux Storage & File Systems"
+    },
+    {
+      "questionId": "pc-ad5dfd6cb9b80ffc",
+      "stem": "Which of the following does NOT occur during a successful system state restore?",
+      "targetTopic": "Linux Storage & File Systems"
+    },
+    {
+      "questionId": "pc-c26e9300ba8b3669",
+      "stem": "What is Microsoft Exchange Server primarily used for?",
+      "targetTopic": "Linux Storage & File Systems"
+    },
+    {
+      "questionId": "pc-d7c71ee571ef9213",
+      "stem": "Which of these is NOT a supported mailbox database replication method in Exchang",
+      "targetTopic": "Linux Storage & File Systems"
+    },
+    {
+      "questionId": "pc-dc908c62484cdc0a",
+      "stem": "Which of the following can be considered as the maximum size that is\nsupported b",
+      "targetTopic": "Windows Server & Active Directory"
+    },
+    {
+      "questionId": "pc-f0c26d17a5f66d61",
+      "stem": "The term \"FAT\" is stands for_____",
+      "targetTopic": "Linux Storage & File Systems"
+    },
+    {
+      "questionId": "pc-f5959613dba06610",
+      "stem": "What feature allows Exchange to provide high availability for mailbox databases?",
+      "targetTopic": "Linux Storage & File Systems"
+    },
+    {
+      "questionId": "pc-f95256096fe8270b",
+      "stem": "What is the main function of the Windows Registry?",
+      "targetTopic": "Linux Storage & File Systems"
+    }
+  ],
+  "quarantinedStandaloneC": [
+    {
+      "questionId": "pc-ff0f5c0ed09f6de4",
+      "stem": "print(*word)\nWhat will be the output of this program?"
+    }
+  ],
+  "reclassifiedPython": [
+    {
+      "questionId": "pc-0060b1f3798ac996",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-00eb05679f2490d7",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-028e834e4dcacf9e",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-03b1214d4fb450c0",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-0513ea28e318df29",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-06e6f0364afc1211",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-0abfa47026256203",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-0ac19df28b405eb2",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-0ad5123bdb2d8bed",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-0b922bb4a43c0cc1",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-0b92f162879b0c94",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-0bd15d32a0acbc28",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-0c18b26b407cb3bb",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-0c9112b5587d5622",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-0cc58d39f00e662d",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-0d40fb25b8372020",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-0f616747a9a166fe",
+      "oldCategory": "C Arrays, Pointers & Memory",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-11124b7bf82ac5fa",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-11f9df3e57697f9c",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-12ee352df5dc957c",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-13072419f03c91f6",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-14500f7cf480af5b",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-16c2cb0897a8fb99",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-172fae1882c2ba1d",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-17dc245c784bbc98",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-187cc3d955bb4292",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-1ad9f62c07c63b4e",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-1ce9917e84660406",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-1f817fd8882d7999",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-1fd814918946920f",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-213748888f21834f",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-2275a75631d1e6b6",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-2304601e3e93abcd",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-2421c6f2c0bc3b75",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-246c566a4b32f2ff",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-24f2b46319fc8992",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-24f547023429c9cc",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-25043b21a5f50b9e",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-252bb81927bf50ab",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-262521334a5ad899",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-27bbfcd82e59c964",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-288e5bf2c98cb2a4",
+      "oldCategory": "C Arrays, Pointers & Memory",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-28c3feb0c374f8d7",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-2a94c25ffffd4d4d",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-2b356a2753e41364",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-2eb6b6ef1d3376e7",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-311744fac89d0540",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-32999385dfd0baf2",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-34948d8566e9ac6d",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-3585d5f552a14a27",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-3648ec3f4afffbe3",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-366fbe8fbdec26b1",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-37ea02788de7abd6",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-383f80f3d4579e27",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-387f63da07fed726",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-3917f68b963d5869",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-3a49f27a33f527d7",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-3d4991ee4e1a4506",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-3d6a7ad6ea7ece26",
+      "oldCategory": "C Arrays, Pointers & Memory",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-3dac2fed02ca3168",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-3e004cffea0315d1",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-3fbee0212b05e8ac",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-3fd6557b7fd314bc",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-41379c58b7d05d85",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-41a711cbcb8792e1",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-4234f8cc9e28be97",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-42931012ddd494d3",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-42acd0521e96bc99",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-42fae4e65cbf846b",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-43d15840ae8087b1",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-4597f93c721ca920",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-47a24d6b62938d3f",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-47fe9374928defb8",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-4811a2b6bb9f2363",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-481547445ba70821",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-483524f3658d3128",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-488c467c331e7b3a",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-492b4b7638597b4f",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-495a60d286767265",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-4a90a90a59648bce",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-4c5b974e515a8cbe",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-4c644a7bd174b3d8",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-4d1a7baa58996516",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-4ddd3fd8eb4d7f71",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-4e5295c28368ec7c",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-4e7cebc1b39c4109",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-4eb9b10b34500392",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-4edff65828bb841a",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-5096934544bffe52",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-52b708a2631e7bd2",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-54cb74bcfd6e0556",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-56626c74aa8cd6cd",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-56b796273d41765d",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-5715c319539f4d9b",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-5976ad3be94e6151",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-597a2a805f496b54",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-5edd969b76a6847c",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-5ef00ba46a65028d",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-6179feee8027a388",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-61ec6e555b02bf61",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-6476bce5d3c8d8c1",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-65e4f535e06fc860",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-68b1b9732a4f1d39",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-6a86877dd90dad0d",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-6c7575f271533206",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-6e45df23e1103b62",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-6f17680902dccad6",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-6f53a28497c2a802",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-716c9f3260409f3b",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-71a6d2dab455563f",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-7210c71da5ec2f69",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-726204397fa88cd1",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-72c7d4a33afb3158",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-73c1e013f3485d5f",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-748a769143b11268",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-74913b418e0a2ad8",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-74b2867c3fdb7db4",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-7a1eb9e35b83e03e",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-7c43ca69fafae709",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-7d9f46748645cf38",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-7fe54a9a53c78a3f",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-800867d323d6c610",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-80f4da9bcac6c50b",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-8120ff975c68837e",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-81cdfbf3b33835d8",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-828e7f64719c8313",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-83d9b3a7d8771dfc",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-853a6fc5e0576926",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-85b812b46e251a1c",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-85cf1a166cd731bb",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-8790ba78aa8a586c",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-8a25bccf7fd32d53",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-8a54b92f23b838e4",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-8b0bc87fe837a66f",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-8b5e55a4bbe212ed",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-8d89e87f804a0a4f",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-8db23f8148b73e7b",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-8eb960b7aac3c4fb",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-919e9d8cce0fa5ef",
+      "oldCategory": "C Arrays, Pointers & Memory",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-941ad2351f9e84ff",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-949c88c7b2a0235e",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-94d469eb6884b9ee",
+      "oldCategory": "C Arrays, Pointers & Memory",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-94d839687649d639",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-95f67056db54aefd",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-97d482c3b138d264",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-98d20682d0da90cf",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-98f76300f270c6c8",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-994d0b72c8804964",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-99b294be56450efe",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-9b02502e3c3cce53",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-9bac2c9ac6dad609",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-9bc369b52d27f986",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-9cebfa64b6891d79",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-9e1f6f65df834a86",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-9e7a287e4d540e3b",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-a02c49ed278531c4",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-a1d7d52a165666e8",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-a233e1b2b1838bb9",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-a30ccf2e1b717dce",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-a364411328b0044c",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-a371bfce06508c5c",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-a42753d1ce1f2e67",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-a53c73353c3c1731",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-a592ff4266ba58b7",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-a7397d8ec172b57b",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-a81e6c35fe6b768e",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-a8b81bf58a35ad3c",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-a9b3dd0906e70a33",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-a9fde0331ea10300",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-abb11dcab3c1524c",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-abc896afa0022654",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-ad12b81c2c5b75a4",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-ad1a45394eb113a6",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-ad8e1be9db0130ac",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-aeb331e728e948a9",
+      "oldCategory": "C Arrays, Pointers & Memory",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-b0c283e021ee1e3b",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-b1cf24274ba0b4a5",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-b22a7d739420eff8",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-b32c347282c49d24",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-b457c8385aef67d2",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-b7e09312ea946a5b",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-b8eb5c751479d5ef",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-bae487384effce43",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-bbc76f791d3f05cb",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-bc9c116c8edd9afb",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-bd9ae6d6e39e48bd",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-bebcd99538526a82",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-c065ab7c34821a97",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-c1444b6ed367f1cb",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-c3529c199cef5b89",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-c4662dd1df0ce6a1",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-c60cfc8a6c494c14",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-c831355b67dcaa7a",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-c94b103bfa2c0145",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-ca1a693b141814c4",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-cc9b5299cc813986",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-cd171c5de07c0dd8",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-cdb4c05ebca43ee6",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-cea17eb5e21ae95d",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-cead21c5682d80d6",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-d0c95022b8202941",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-d0ce220b431d7b9f",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-d1a8a239ca8b7d55",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-d257e04ff169628c",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-d2b514d2f50d302f",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-d34704c9726b3084",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-d37e5bb230611041",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-d4fcc1cd69beba7a",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-d57c759122608bda",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-d5c231257e02e99b",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-d6154b3434bcddee",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-d6daa286dd30be88",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-d7f0a537d4d25860",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-d7fc51f454ed28c3",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-d9f1408713840e46",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-da9449fc068d10be",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-db052949cf538cf4",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-db6cfca796095fc9",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-dc5f286a2e99bdba",
+      "oldCategory": "C Arrays, Pointers & Memory",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-dce9bc1ebe916b3e",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-e0372fe25ee4f608",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-e39c18f4f129eccf",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-e44959d546226481",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-e45b2f08ef073f90",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-e48333043f8fd060",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-e53ad7af5be62adc",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-e75001ba8f52ae02",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-e9b0b374d374c1b8",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-ebdd85eac7512249",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-ed017c00af6469da",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-ed04251e2f37c56d",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-ed7fdebce9c1b377",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-edc6934a5abbe311",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-ee7f83891a1ea321",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-eed69f223b6b4297",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-ef49ce756c219a75",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-f0ae6530a6080380",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-f0c3e25f4b8dee75",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-f54278774aefeb06",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-f551ed418a73fc2b",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-f6535097020b4c15",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-f689284fdff9e107",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Advanced & Object-Oriented"
+    },
+    {
+      "questionId": "pc-f72a8b9cbab7e08d",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-fb8ed762fae49d2f",
+      "oldCategory": "C Arrays, Pointers & Memory",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-fb996005eccb9a77",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-fc76c76411dacc69",
+      "oldCategory": "C Arrays, Pointers & Memory",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-ff01627eb579658c",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Python Language Essentials"
+    },
+    {
+      "questionId": "pc-ff553fd214ccfd0d",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Python Language Essentials"
+    }
+  ],
+  "reclassifiedMySQL": [
+    {
+      "questionId": "pc-04c97123bd9a0bf2",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-09bbb90b56fa3602",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-09ec9dc34dc20abe",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-0af6733c5e928646",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-0bed52c8039f6d5b",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-0cf5c249975d1f1a",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-0db75f872b8daf84",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-11194f650fb07ba4",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-1162f6140b21485b",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-11eb27e26b3999a3",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-13f9e1124998b8b8",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-158a694a10768216",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-1644721e001b05ff",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-18742d619d0c2935",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-19d44527ccb4c7e7",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-1b728e961ac1d6d3",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-1c049db1ecc22397",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-1e2bd29c47d823be",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-1e922b6eab81700e",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-2036daaf759c6066",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-223fff89fea39581",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-2241d6e9c166557d",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-24655755dbea41fb",
+      "oldCategory": "C Arrays, Pointers & Memory",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-24a063500e8f6c4d",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-25e5275a1a2a3637",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-25f9df85f7570a23",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-2693e36ee7dcb5f1",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-2782a12a0cc01f26",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-285d59fcfb520da0",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-3213a589f1abd406",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-321e5dea6bb0d4b7",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-33e4cd8e9ef1131f",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-3470496a0b7e6277",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-34c1d28d971cb607",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-35ca78a8e7488fe8",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-3e2ac407f8fb199b",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-42f55602b1c82e22",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-4353048d6a0f8c5a",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-43fca6d6dc5b140c",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-468a7be8c03caaf0",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-478749f363f1cd81",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-4a6c06c77bf8fb76",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-4b02e274dbebc96d",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-4b9d95ae757ddc99",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-4c0526a6ff05b4c5",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-4e514daf01636c13",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-4fc916242ecf9ac0",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-5121f412eedd169c",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-567bb34d5225cea4",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-5ab0e505cf3487ea",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-5aba36da9b2999b5",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-5ad0110455279289",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-5b8ac2a604005f5c",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-5c18188637741e9d",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-6098a010a9363c9f",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-63221a8afecd1272",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-638a9d0b4143bac5",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-64ca0141714f368e",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-653dade655b3d89c",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-66f749e3aa5223fe",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-687d9e07b229251e",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-6a10badd64380d25",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-6a14e54f6647cad0",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-6f542d65019363be",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-74cc6895be7240e2",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-754e815816dd5acc",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-776f19b99b6f0f3d",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-7970eab545016f28",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-79df23d9d0286242",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-7b600ab88829a980",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-7bb5eba49a65be5f",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-817942fc05f866b5",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-818fbfe263a07df7",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-8204e870003397a8",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-83f9b343d952878b",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-85f22454edb6594f",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-87f27f432247ec9d",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-88676aa5fb89b6ac",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-895750b1264adffa",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-89904b8cbf6a467a",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-8b9fd296d20cea15",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-8d0fefd4c815c1da",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-8dbb8403b4bc4c12",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-8deb40695e097f2e",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-907eaf1854b4f02f",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-9160457b0dd3af80",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-943ea271afc42cfa",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-9632e94876db5a8d",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-9635f3df631c2a38",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-96f31be517e84b43",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-990acf4c300b9ab1",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-997ec573aff52ec9",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-9a11ad54b97faa2a",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-9b5758ac888f3d7c",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-9ba074214e62a8c5",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-9be86f9306e544ac",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-9c5d1e4d2b81eb51",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-a012adb6d5cbf27f",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-a09ba9f2f6126585",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-a4b8e292dad53ca8",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-a5e08c873f4bc58a",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-a5eea6f6e01bccb4",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-adab226dd4c04e1c",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-aec6716453b9bd10",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-b03f18ec17b86089",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-b1278466f21920ac",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-b31bd64366704841",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-b3593ac9d1b0cff2",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-b3c41d2199c63889",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-b57cbe12c66566b1",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "SQL Queries & DDL/DML"
+    },
+    {
+      "questionId": "pc-b63c93ae90b6419c",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-b66a27cad7ea3799",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-b6c2164cabbb2f61",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "SQL Queries & DDL/DML"
+    },
+    {
+      "questionId": "pc-b783c1ee60e7199f",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-b7aec0f023bafece",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-b81c859e03f632ab",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-b8a030aa2e58f411",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-b947cddc70573ae3",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-b9e047a082d18c3b",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-bbf420751ca4bfe0",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-bc62224368c6b705",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "SQL Queries & DDL/DML"
+    },
+    {
+      "questionId": "pc-c00e29d06c360ce7",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-c0d1a23ee98a2f5c",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-c230232dc34250bf",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-c68921824eb6b62e",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-c7a4c9ed562b9d8c",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-c85cd110fea6dedb",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-cb0ef93f51c28fe9",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-cb899f708f38cc85",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-cd0c1af1db0e07e3",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-ce863ff6d95d9a8b",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-d342028e0c149cd9",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-d410d7367a767a7d",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-d4a2528f3f87dfc4",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-d4d6b2b56f26325b",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-d53e3fd821cbe7a7",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-d6903bc502457c8e",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "SQL Queries & DDL/DML"
+    },
+    {
+      "questionId": "pc-d69e9c2429280d1d",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-d75645298e2fb697",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-d8dfac9e35228f4e",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-d9702d2255f6a21a",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-d9a6bd97649b1b16",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-dbde0bc91df92035",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-dbfb39f945ee3c39",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-dc71877b3610e2bc",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "SQL Queries & DDL/DML"
+    },
+    {
+      "questionId": "pc-dd67a66e594f1871",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-ddb72b4853a08f06",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-e02684c5f247a87b",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-e0f8e58555e2eaf6",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-e1502c59ec7aa8eb",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-e214893dd59f18e7",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-e36f6637078328a8",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-e3c6b771e433c9b5",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-e865da43ea1c7bb1",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-e9964ebfed6f3f0f",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "SQL Queries & DDL/DML"
+    },
+    {
+      "questionId": "pc-e9eba22c41d016cb",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-eb0dba9533ae1fdb",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-ed751f4b87009d8b",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-f09714cb996d2c94",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-f59090e9c307785c",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-f798de2cb1a0304e",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-f81db2db230bc240",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-f8933e9b11510b01",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-fb3e7d0c1a0f5ea3",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-fcd5a55950b19f8e",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-fd0444282e3e6188",
+      "oldCategory": "C Language Fundamentals",
+      "newTopic": "Database Management Systems & Relational Model"
+    },
+    {
+      "questionId": "pc-fde95c9a5dd10c96",
+      "oldCategory": "C Structures & File Systems",
+      "newTopic": "Database Management Systems & Relational Model"
+    }
+  ],
+  "optionDistillations": [
+    {
+      "questionId": "fcn-365b688e028cc140",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "fcn-398f248a349dd033",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "fcn-566d0714d2728c7f",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('© None of the above')."
+    },
+    {
+      "questionId": "fcn-6a958b9af11819b0",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "fcn-7ab01a475305d77b",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('None of the above')."
+    },
+    {
+      "questionId": "fcn-807014f4e1b1d641",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "fcn-80b9f88217bcf0d3",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('© None of the above')."
+    },
+    {
+      "questionId": "fcn-c9050a89512cea8e",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('_Itis an application specific ')."
+    },
+    {
+      "questionId": "fcn-de1c9fa210788c04",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "fcn-e3f422c7edf75492",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('None of the above')."
+    },
+    {
+      "questionId": "fcn-ec5ba282b461ff76",
+      "oldOptionCount": 84,
+      "newOptionCount": 4,
+      "action": "Distilled 84 agglomerated options to canonical 4 choices."
+    },
+    {
+      "questionId": "cosa-018d6b0913601247",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('None of the above')."
+    },
+    {
+      "questionId": "cosa-03ba10daa289ffff",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-03d5d55c72eff43f",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-06fa9e6971ee5046",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-0840a4a7a5941de6",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-15b17ba30facba14",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-2056fa1322f8f519",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('© None of the above')."
+    },
+    {
+      "questionId": "cosa-29971d720fa37113",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-2a149ef556f25dc9",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-2df0716a47e4644b",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('© None of the above')."
+    },
+    {
+      "questionId": "cosa-3269ac768143620e",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-34957c20ac99e449",
+      "oldOptionCount": 6,
+      "newOptionCount": 2,
+      "action": "Premise-combination normalized: 4 statements embedded into stem; 2 choices standardized to A-D (old answer E -> A)."
+    },
+    {
+      "questionId": "cosa-42cdb23316b89219",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-460bc65d2880c88e",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('CTL-ALT-DEL\nPage 4 of 6')."
+    },
+    {
+      "questionId": "cosa-4cc97680b819c602",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-530d24efe4683802",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('© None of the above')."
+    },
+    {
+      "questionId": "cosa-60283b1f3f5dbec6",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('© None of the above\nSection 2')."
+    },
+    {
+      "questionId": "cosa-61fa15bc74c8b4ec",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-64c2371afd7f50fd",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-6a45fafdec1cc546",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-6ae7b62209a76470",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('O None of the above')."
+    },
+    {
+      "questionId": "cosa-6c0d449830aedc33",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-6f22870991a4af95",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-741f1217425dabab",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-7732818159e05867",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-81c2440bf70b925d",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-835ebcf7e8c8405e",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-855db89af703922c",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-8976658b57469ce4",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-8be29a87e07f7b07",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('None of the Above')."
+    },
+    {
+      "questionId": "cosa-8d0353659416a2e9",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-8fe545e33f9c13a3",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-907005ed19cad5d3",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-9192a453ac32b074",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('© None of the above')."
+    },
+    {
+      "questionId": "cosa-93b51361517ca581",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('None are likely problems')."
+    },
+    {
+      "questionId": "cosa-93beb87f24e83a49",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-9ccd6352e12b60e8",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-9d0533c4ed7c3b40",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('None of the above\nPage 15')."
+    },
+    {
+      "questionId": "cosa-a3ad9f0a67453ca3",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('© None of the above')."
+    },
+    {
+      "questionId": "cosa-a601b2eb78f4314f",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('None of the above')."
+    },
+    {
+      "questionId": "cosa-a917a03a1720f902",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-a9be933d355f3383",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('None of the above')."
+    },
+    {
+      "questionId": "cosa-a9dacd1e4b24ed28",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-aa7cd7e1572a654a",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-ab9e778ad4e18d33",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('None of the above\nLINUX MCQ')."
+    },
+    {
+      "questionId": "cosa-b06c98f3e64cbca9",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-b3678cc075929a4b",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-b8d6e4ad2fa6dcb5",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-c327dc5ac9009668",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('© None of the above')."
+    },
+    {
+      "questionId": "cosa-c7609048f45406eb",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-cb17dc69c69a0812",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('None of the above')."
+    },
+    {
+      "questionId": "cosa-ce8676a76f5631f3",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('None of the above')."
+    },
+    {
+      "questionId": "cosa-d25b4da36ae85bfe",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('© None of the above')."
+    },
+    {
+      "questionId": "cosa-d2cbb735ca9c8ab2",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('© None of the above')."
+    },
+    {
+      "questionId": "cosa-d3bc54446d2f216e",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('© None of the above')."
+    },
+    {
+      "questionId": "cosa-de7050b38d3ed17e",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-dfec631086eafa2b",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-f0e24c290c74a54c",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('Exo kernels')."
+    },
+    {
+      "questionId": "cosa-f1b28adb7c2e8536",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-f23e7adcbb190b61",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "cosa-f62674fabd2f1fba",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-0623b317b946bb13",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('ellipse\nDatabase Management Sy')."
+    },
+    {
+      "questionId": "pc-0b9ef20a2d98ba84",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-0d40fb25b8372020",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-0fea770c98c7e7e1",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('Combination of projection and ')."
+    },
+    {
+      "questionId": "pc-12ee352df5dc957c",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('Error')."
+    },
+    {
+      "questionId": "pc-1817c0d196edd5a3",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('All of the above')."
+    },
+    {
+      "questionId": "pc-1b251e455f35110a",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('MasterClasses Question Bank [=')."
+    },
+    {
+      "questionId": "pc-1c2347352150c8f6",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('View\nDatabase Management Syste')."
+    },
+    {
+      "questionId": "pc-253e0cf5169748cc",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-285d59fcfb520da0",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('particular person. Therefore t')."
+    },
+    {
+      "questionId": "pc-287baf0d46d3cd67",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-287ec1e351fd9c60",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('the external view.\nDatabase Ma')."
+    },
+    {
+      "questionId": "pc-2b4668965912c843",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-308be8ce2989cc67",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-354a89c1b558e38a",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-35ece3f787de3ee5",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-39b571c923cbf47b",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-3bf39bed32beadb4",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-41379c58b7d05d85",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-47038cf0421ee7bd",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('Combination of projection and ')."
+    },
+    {
+      "questionId": "pc-47c151712e8a3536",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('is much more data independence')."
+    },
+    {
+      "questionId": "pc-489ed79a7dd61176",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('Self Join\nDatabase Management ')."
+    },
+    {
+      "questionId": "pc-4da7d3b5627bf6a7",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-4f22f5be28917375",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('[1, 2, 3, 4, 5]\nThe above code')."
+    },
+    {
+      "questionId": "pc-4f87500a2c101965",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-525eec1253bc49ef",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-54ebe83747cdd179",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-5703d001e07b9975",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-58bbd7eae5eeb32a",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('None')."
+    },
+    {
+      "questionId": "pc-590794d30f1a8b10",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('Data elements in the database ')."
+    },
+    {
+      "questionId": "pc-5ad0110455279289",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-5af604d2a9c4341f",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-5ef2938f08b27dd6",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-6f53a28497c2a802",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-716c9f3260409f3b",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-723403ab5b0ee4bd",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-74a8b4e3c7f54eb1",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-751c0f294cf4bc49",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-78099297c3adc02b",
+      "oldOptionCount": 8,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 4 statements embedded into stem; 4 choices standardized to A-D (old answer E -> A)."
+    },
+    {
+      "questionId": "pc-7970eab545016f28",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('MactarClasees Question Bank to')."
+    },
+    {
+      "questionId": "pc-7e3ef6ddc6ab9684",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('strings in python are a method')."
+    },
+    {
+      "questionId": "pc-7ed26f5d39403d3b",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-85d6bfa821fdcf43",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('all the tuples of R1 and R2 wh')."
+    },
+    {
+      "questionId": "pc-89323ea5e7dd3b7e",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('If')."
+    },
+    {
+      "questionId": "pc-8c7f36876babf8dd",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('Error\nSession 11: Regular Expr')."
+    },
+    {
+      "questionId": "pc-9167bbb7235b9f56",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-93157eaa1c5ba78d",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-934daded8bc6034a",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-95f260999f81b22e",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('python code block is indicated')."
+    },
+    {
+      "questionId": "pc-97c602893e9b558d",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-9cebfa64b6891d79",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-9d871dde1525a34d",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('Child')."
+    },
+    {
+      "questionId": "pc-a23d940a8130279d",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('confirming an action or trigge')."
+    },
+    {
+      "questionId": "pc-a46414cbd2fad210",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-a5eea6f6e01bccb4",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-aa28c58dee65c189",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('MOD\nDatabase Management System')."
+    },
+    {
+      "questionId": "pc-aeecb63c005adc97",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('view definition is permanently')."
+    },
+    {
+      "questionId": "pc-b57cbe12c66566b1",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-b5c77f8a2a221bfe",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-b97828a4ef0b4aa7",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-bdc3d662adcc96ab",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('Parent-Child relation ship bet')."
+    },
+    {
+      "questionId": "pc-beaed0a2821dea9e",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-c35df619d6478b75",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('Error')."
+    },
+    {
+      "questionId": "pc-c8e3ea94ca9d8b43",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-ca6e4ca0fb13df18",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('independent of both hardware a')."
+    },
+    {
+      "questionId": "pc-cb22ba07881c1af0",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('involves modelling independent')."
+    },
+    {
+      "questionId": "pc-cdcd1eb25a0b1937",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('data is integrated and can be ')."
+    },
+    {
+      "questionId": "pc-cf4b34bc72afe635",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('All of the above\nDatabase Mana')."
+    },
+    {
+      "questionId": "pc-d4a2528f3f87dfc4",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-d7fc51f454ed28c3",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-d9608b99a1669762",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-da69fe352b7ff8a7",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('MarterClesses Question Bank & ')."
+    },
+    {
+      "questionId": "pc-dc71877b3610e2bc",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-e3927566bc55e47e",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-e660e7a0b155eff9",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('Parent-Child relationship betw')."
+    },
+    {
+      "questionId": "pc-f1861f696285536f",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('— not superset\net\nIndia's #1 L')."
+    },
+    {
+      "questionId": "pc-f2abb6f8a486218a",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('new higher-level entity such a')."
+    },
+    {
+      "questionId": "pc-f3ab5e25269dc8d9",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-f6535097020b4c15",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-fa4208228f1c603c",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('view definition is permanently')."
+    },
+    {
+      "questionId": "pc-fa45bd5fb4ec2af3",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "pc-fbd506ca8695738d",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('Alter\nDatabase Management Syst')."
+    },
+    {
+      "questionId": "pc-fcd5a55950b19f8e",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('general file or document is no')."
+    },
+    {
+      "questionId": "iimd-02269c35e760fd3c",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-030b5b11d90e95b7",
+      "oldOptionCount": 8,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 4 statements embedded into stem; 4 choices standardized to A-D (old answer F -> B)."
+    },
+    {
+      "questionId": "iimd-03f780998dbf4a03",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-057f59c23423fd75",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-0582c115d5f2a210",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-062edb7621532037",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-07b5f94e9b9e5283",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-0834d8a116f8e0e9",
+      "oldOptionCount": 8,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 4 statements embedded into stem; 4 choices standardized to A-D (old answer E -> A)."
+    },
+    {
+      "questionId": "iimd-087e00bfb4543e51",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-0c41a26c94097503",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-0d0de00640029919",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-0f9a2481c5749843",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-0fe6eed3ee0afc7d",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-103bca14380a1c7f",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-10decc7cd172ac1c",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-10e5f5a8b2c3ad19",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-1238c829c8756e8d",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-1331d128bd1e12a3",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-1353a321a704411d",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-142a6d552e7e0fd8",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-147ed6834d93ce73",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-149d0ca3eeeb3ba6",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-173261de2ac51c52",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-17f229044f702894",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-1d5f9bf796c43e83",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-1d66a1cf3819858b",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-1dfda4fc52f5c7cc",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-21089ae5d9ef271f",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-215f0e9f9c205a17",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-227fa76d0691f3b5",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-23ab9c5cf32c67c3",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-24286fb4da2641cf",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-24be8506cefa21e9",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-24f8d91684d23490",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-2581a39b7395ad1d",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-25bb6fc2d87011ae",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-25daba56fcbc51cc",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-2622841feb04ae73",
+      "oldOptionCount": 8,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 4 statements embedded into stem; 4 choices standardized to A-D (old answer H -> D)."
+    },
+    {
+      "questionId": "iimd-265a85dad6d2cccc",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-265ee6bab3b9c561",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-267537a205ec6d91",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-26feb1e0bd919393",
+      "oldOptionCount": 8,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 4 statements embedded into stem; 4 choices standardized to A-D (old answer F -> B)."
+    },
+    {
+      "questionId": "iimd-280364d6fd596c6f",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-2856385f1535bb9a",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-2967318fb9d0b917",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-2b235237bc1cea7a",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-2bb3ab3dc943bbf4",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-2e346d9696032a19",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-2e41dc04299c6924",
+      "oldOptionCount": 8,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 4 statements embedded into stem; 4 choices standardized to A-D (old answer G -> C)."
+    },
+    {
+      "questionId": "iimd-2e4b5711cd8671c4",
+      "oldOptionCount": 6,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 2 statements embedded into stem; 4 choices standardized to A-D (old answer E -> C)."
+    },
+    {
+      "questionId": "iimd-2fb83726d9da8712",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-2fe3db20f32b4b8d",
+      "oldOptionCount": 8,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 4 statements embedded into stem; 4 choices standardized to A-D (old answer H -> D)."
+    },
+    {
+      "questionId": "iimd-2ff6928894a7255e",
+      "oldOptionCount": 6,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 2 statements embedded into stem; 4 choices standardized to A-D (old answer C -> A)."
+    },
+    {
+      "questionId": "iimd-303269b5dc87b9b2",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-32a0c3dfd0ff501e",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-337014c9761a4ad6",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-3379bc6fcfc8913f",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-3425d24da34514ee",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-345156c6bf17e006",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-34dd991df60c81bd",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-354f4f2ec7e5c177",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-36099005db016704",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-36399bdc03bfc3d9",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-363c110ec66604a3",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-364487a7b3a865ff",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-3687987b05edb506",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-36c46221f401d311",
+      "oldOptionCount": 8,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 4 statements embedded into stem; 4 choices standardized to A-D (old answer H -> D)."
+    },
+    {
+      "questionId": "iimd-39034187c01c4832",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-396b2a86c252822f",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-3b09c0cb07b92cdd",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-3b0e2e5dcd8a83a8",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-3ce709312f7c7064",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-3e22d7ac58ed044d",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-3f10881fca2f8283",
+      "oldOptionCount": 7,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 3 statements embedded into stem; 4 choices standardized to A-D (old answer G -> D)."
+    },
+    {
+      "questionId": "iimd-3f62518a84732874",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-3fb342aff2dd2dab",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-40245ca17e4f89a2",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-40ac028263d99f55",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-424840328ed3abf7",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-42749d127cbc3d0b",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-45bc638d7a4f0561",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-486cbaf031ea5600",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('Implement ITIL across the orga')."
+    },
+    {
+      "questionId": "iimd-48c82eb9ff4b0147",
+      "oldOptionCount": 7,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 3 statements embedded into stem; 4 choices standardized to A-D (old answer G -> D)."
+    },
+    {
+      "questionId": "iimd-49c5bb930e20b464",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-49e5b22d338507da",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-4b765c9512ca4270",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-4bac1345db8e8f60",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-4bce4069246bc14d",
+      "oldOptionCount": 7,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 3 statements embedded into stem; 4 choices standardized to A-D (old answer F -> C)."
+    },
+    {
+      "questionId": "iimd-4beb0c081f04449f",
+      "oldOptionCount": 7,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 3 statements embedded into stem; 4 choices standardized to A-D (old answer F -> C)."
+    },
+    {
+      "questionId": "iimd-4c570fd58b4eae87",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-4ce822118f11d41e",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-4d1edb8cb21fd828",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-4d288109acd53ed8",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-4d9fd4bff44723f2",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-4e0151f0895fcd19",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-4e14d50e0c52f7a2",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-4e7a2cea887f880d",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-4f8894060337f40a",
+      "oldOptionCount": 6,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 2 statements embedded into stem; 4 choices standardized to A-D (old answer E -> C)."
+    },
+    {
+      "questionId": "iimd-4f8e0b87d6dde0c6",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-5292fe2a71c7b48b",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-52ab640d82860af6",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-52eb43cade733554",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-52f7c3aab4353d08",
+      "oldOptionCount": 7,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 3 statements embedded into stem; 4 choices standardized to A-D (old answer D -> A)."
+    },
+    {
+      "questionId": "iimd-531cbbba73bf40bc",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-532ece99e771cc87",
+      "oldOptionCount": 6,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 2 statements embedded into stem; 4 choices standardized to A-D (old answer E -> C)."
+    },
+    {
+      "questionId": "iimd-53ae345051395396",
+      "oldOptionCount": 8,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 4 statements embedded into stem; 4 choices standardized to A-D (old answer F -> B)."
+    },
+    {
+      "questionId": "iimd-5411b8aa330fb81e",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-568cc274908ddb73",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-5a83e44c99435b46",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-5b923eb72ff4f73c",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-5be4e16fcde6906e",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-5c2618ffa78e64d3",
+      "oldOptionCount": 7,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 3 statements embedded into stem; 4 choices standardized to A-D (old answer G -> D)."
+    },
+    {
+      "questionId": "iimd-5ddb05d55ee0dc8e",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-5f4539e6e261855d",
+      "oldOptionCount": 6,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 2 statements embedded into stem; 4 choices standardized to A-D (old answer D -> B)."
+    },
+    {
+      "questionId": "iimd-6002dec8896e9d96",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-60132e6415025feb",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-613d05b8a52ef86f",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-61c890da4433a010",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-624aeb5f36b6f62e",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-629b113e75a735c7",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-62bd66c88fc5d77e",
+      "oldOptionCount": 6,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 2 statements embedded into stem; 4 choices standardized to A-D (old answer C -> A)."
+    },
+    {
+      "questionId": "iimd-6462363aaa0b2fc5",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-64d9eea80dc32752",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-66b076b6924a658b",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-66eb9bb3264e7bd0",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-67160e3cf6bf5688",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-69dd2fa713ae2e05",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-69f8617c66de9fec",
+      "oldOptionCount": 7,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 3 statements embedded into stem; 4 choices standardized to A-D (old answer E -> B)."
+    },
+    {
+      "questionId": "iimd-6a262e7381a4e100",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-6c40acec57247cfa",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-6e3187fcb5f439e4",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-6fb931e5de7e773d",
+      "oldOptionCount": 6,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 2 statements embedded into stem; 4 choices standardized to A-D (old answer F -> D)."
+    },
+    {
+      "questionId": "iimd-6feaa8339eb7c049",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-706f88cb85ec94a4",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-70e33de1ac1cb862",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-710e53c9d89053b0",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-71a0c79912c6003b",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-7216d93318007e96",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-747c33550268a632",
+      "oldOptionCount": 8,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 4 statements embedded into stem; 4 choices standardized to A-D (old answer E -> A)."
+    },
+    {
+      "questionId": "iimd-74c2dc1e5c69fff7",
+      "oldOptionCount": 8,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 4 statements embedded into stem; 4 choices standardized to A-D (old answer H -> D)."
+    },
+    {
+      "questionId": "iimd-75bdca1d1c08fd1d",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-76990834c3f9d35c",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-771a2852ae73921a",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-78211fcee965fa78",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-78736be9c2777a89",
+      "oldOptionCount": 8,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 4 statements embedded into stem; 4 choices standardized to A-D (old answer G -> C)."
+    },
+    {
+      "questionId": "iimd-790ab6fe8f6ae09e",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-7940159aad62a556",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-7e084725db12f863",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-7f1deedd4d3b22d9",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-8022e18a4995495b",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-80292aa52195fa34",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-80b6762990e551fd",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-8349cd43522c5b06",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-83b396cae4e2dc5a",
+      "oldOptionCount": 7,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 3 statements embedded into stem; 4 choices standardized to A-D (old answer F -> C)."
+    },
+    {
+      "questionId": "iimd-852918b40ef6ae05",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-857da76b801c6abb",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-87622be0578bac8f",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-88e5577e2ee8a002",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-8969a94deb72675b",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-8a6ac56c8dcae884",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-8c9a88776994ca0a",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-8da836f79a68e2db",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-8dbc382ed57cd0cc",
+      "oldOptionCount": 7,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 3 statements embedded into stem; 4 choices standardized to A-D (old answer F -> C)."
+    },
+    {
+      "questionId": "iimd-8fb9441677cc8d35",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-90a15a24d02471bb",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-90a1749b40f3ecbf",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-90fa603c7efd4f46",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-922a762feef9ac3a",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-92f738a04624e2ad",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-949260a0f7ecbf7c",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-94a24ed718b32033",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-94df97fd9ec8dedf",
+      "oldOptionCount": 6,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 2 statements embedded into stem; 4 choices standardized to A-D (old answer E -> C)."
+    },
+    {
+      "questionId": "iimd-98ccbddbc44d4700",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-9a36f9ea11522f8e",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-9a7bd93be3da3aa4",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-9b07361a739f02d8",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-9b28842912b59410",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-9ce29f0b8496cf34",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-9d081373d86d2a9d",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-9f0344f6dd251eb1",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-a0143e2ad575fb82",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-a0fba89b87018876",
+      "oldOptionCount": 6,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 2 statements embedded into stem; 4 choices standardized to A-D (old answer F -> D)."
+    },
+    {
+      "questionId": "iimd-a19740790a739b34",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-a390b8cf3ff32608",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-a3bd49882353c397",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-a4715aeb1f2bfa13",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-a49960a9a45c23be",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-a4c94498c352e9f2",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-a5dd1cec90a02126",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-a6072d9778a27df5",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-a79e468dd084d243",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-a7ba32ea1b8b3063",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-aa26c597af2f57b6",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-ab2dd83fa5e978b5",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-aee010d6145c726e",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-afa5420b7d48fbc9",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-b008b0aacc584476",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-b2a699c4fa298ae2",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-b2dccd94b807f325",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-b3c316db5678b36c",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-b4aac2d049d3483c",
+      "oldOptionCount": 8,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 4 statements embedded into stem; 4 choices standardized to A-D (old answer H -> D)."
+    },
+    {
+      "questionId": "iimd-b538d429890b7d63",
+      "oldOptionCount": 6,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 2 statements embedded into stem; 4 choices standardized to A-D (old answer D -> B)."
+    },
+    {
+      "questionId": "iimd-b5fe0b85abdc8e4d",
+      "oldOptionCount": 6,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 2 statements embedded into stem; 4 choices standardized to A-D (old answer D -> B)."
+    },
+    {
+      "questionId": "iimd-b61a566c0bc1ed79",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-b65ebba297f09e38",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-b683e8833b9b843c",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-b6abea0303d31686",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-b8c321cd921da365",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-bba21ce06b6af026",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-bbd77c19c0590bcc",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-be51da983c3b55df",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-bebb29815a16f6da",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-bee7c9f02f706811",
+      "oldOptionCount": 8,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 4 statements embedded into stem; 4 choices standardized to A-D (old answer F -> B)."
+    },
+    {
+      "questionId": "iimd-c16c8e9aa0398480",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-c16ce2f99031c8f6",
+      "oldOptionCount": 6,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 2 statements embedded into stem; 4 choices standardized to A-D (old answer D -> B)."
+    },
+    {
+      "questionId": "iimd-c28b8032f07d22f0",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-c2c7156619fd5fbd",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-c443d732edbe3fce",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-c498bc0e7a5d260f",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-c50572d3435569ce",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-c51758e1b2da9798",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-c5ed9a226525e7c8",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-c6a6f6e16a3d7b1b",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-c765ea2dd8ec5381",
+      "oldOptionCount": 7,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 3 statements embedded into stem; 4 choices standardized to A-D (old answer E -> B)."
+    },
+    {
+      "questionId": "iimd-ca24e8c1866bda65",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-cb0fe0e745ec9e31",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-cb7efe3f72eee6d5",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-cc35298bc4e2b789",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-ccb155f89ae0508a",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('Both of the above')."
+    },
+    {
+      "questionId": "iimd-ce0a8b3f35f68e5b",
+      "oldOptionCount": 8,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 4 statements embedded into stem; 4 choices standardized to A-D (old answer H -> D)."
+    },
+    {
+      "questionId": "iimd-ce57c7d298246b1a",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-ce9f04c0b1607d31",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-cfc11c55d6ffa3aa",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-d035688438df2700",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-d085c5eff16a8e62",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-d0cde7ccd4d2228a",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-d18eae511a6fcda4",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-d1eb968912f4de6e",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-d2b97046769107ac",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-d31cf011fc92aaa9",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-d53703764996eabd",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-d648919d898fc976",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-d689c7b2eda487b3",
+      "oldOptionCount": 7,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 3 statements embedded into stem; 4 choices standardized to A-D (old answer D -> A)."
+    },
+    {
+      "questionId": "iimd-d74e1f557a360a81",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-d790af2340e25add",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-d9700a2214810397",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-da91260817bc5e64",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-dc0b6f724757ddd6",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-e2430e7cfe5e6380",
+      "oldOptionCount": 6,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 2 statements embedded into stem; 4 choices standardized to A-D (old answer D -> B)."
+    },
+    {
+      "questionId": "iimd-e387bcde7139e058",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-e3f898e2b2e52dfe",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-e4ae9001827e785d",
+      "oldOptionCount": 6,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 2 statements embedded into stem; 4 choices standardized to A-D (old answer E -> C)."
+    },
+    {
+      "questionId": "iimd-e4be07c8931f4255",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-e693fb667680302d",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-e70bc8621bc43c00",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-e7e3f1b9d9290ead",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-e99a5eed145cbe53",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-e9a3b04d93988ac3",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-ea09dcd5d23b5fde",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-eaa18adb8309e3cf",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-ec1f918479dcf23b",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-ec2ea89afdfbee4f",
+      "oldOptionCount": 8,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 4 statements embedded into stem; 4 choices standardized to A-D (old answer H -> D)."
+    },
+    {
+      "questionId": "iimd-ec5bd8a7a6d483ee",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-ec9b15c8ba47fd1a",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-ecd66a4e450b142d",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-ed0b7afa76c56295",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-ee317bea77012baa",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-ee9aaf3b5ea1b478",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-f0d523fd8d267530",
+      "oldOptionCount": 6,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 2 statements embedded into stem; 4 choices standardized to A-D (old answer D -> B)."
+    },
+    {
+      "questionId": "iimd-f0e4cef47e50caaf",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-f1d038b3844e7a93",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-f246c3555c084967",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-f3fd55ccce202db4",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-f44b3aab24029f81",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-f6b08775b18c0fad",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-f71a22e785cc0631",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-f9567c91efdf0acb",
+      "oldOptionCount": 5,
+      "newOptionCount": 4,
+      "action": "Pruned extraneous 5th option E ('1, 3 and 4 only')."
+    },
+    {
+      "questionId": "iimd-fb32ac13ad4888bb",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-fbcee62c48d8b191",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-fbe694ed3ea47cf6",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-fd8706990a311589",
+      "oldOptionCount": 8,
+      "newOptionCount": 4,
+      "action": "Premise-combination normalized: 4 statements embedded into stem; 4 choices standardized to A-D (old answer F -> B)."
+    },
+    {
+      "questionId": "iimd-fdd7a01c98ac3b3f",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    },
+    {
+      "questionId": "iimd-ffddf34dd93a06ad",
+      "oldOptionCount": 3,
+      "newOptionCount": 4,
+      "action": "Added standard canonical 4th distractor D (None of the above)."
+    }
+  ],
+  "answerCorrections": [],
+  "difficultyEnrichments": 7667
+}

@@ -60,9 +60,9 @@ export const APP_CONFIG: AppConfig = {
     },
     'programming-concepts': {
       id: 'programming-concepts',
-      name: 'Programming Concepts',
+      name: 'Advanced Programming Concepts',
       shortTitle: 'Programming',
-      description: 'C syntax, pointers & dynamic memory, Python OOP, data structures, relational database modeling, SQL queries, and ACID transactions.',
+      description: 'Relational database modeling with MySQL, SQL DDL/DML, queries, normalization, ACID transactions, Python core syntax, data structures, OOP principles, regular expressions, system administration scripting, socket programming, and exploit fundamentals.',
       icon: 'Code2',
       badgeColor: 'border-violet-500/30 text-violet-400 bg-violet-500/10',
     },

@@ -209,6 +209,67 @@ export const PracticeSetupPage: React.FC = () => {
     let isMounted = true;
     const calculateEligible = async () => {
       try {
+        if (allQuestions.length > 0 && selection === 'all') {
+          let list = allQuestions;
+          if (subject !== 'all') {
+            if (subject === 'cosa') {
+              list = list.filter(
+                (q) =>
+                  q.subject === 'cosa' ||
+                  q.subject === 'linux' ||
+                  q.subject === 'windows' ||
+                  q.subject === 'cross_platform'
+              );
+            } else if (subject === 'fundamental-computer-networks' || subject === 'fcn') {
+              list = list.filter(
+                (q) => q.subject === 'fundamental-computer-networks' || q.subject === 'fcn'
+              );
+            } else if (subject === 'programming-concepts' || subject === 'pc') {
+              list = list.filter(
+                (q) => q.subject === 'programming-concepts' || q.subject === 'pc'
+              );
+            } else if (
+              subject === 'it-infrastructure-devops' ||
+              subject === 'itid' ||
+              subject === 'iimd'
+            ) {
+              list = list.filter(
+                (q) =>
+                  q.subject === 'it-infrastructure-devops' ||
+                  q.subject === 'itid' ||
+                  q.subject === 'iimd'
+              );
+            } else {
+              list = list.filter((q) => q.subject === subject);
+            }
+          }
+          if (selectedTopics.length > 0) {
+            const topSet = new Set(selectedTopics);
+            list = list.filter(
+              (q) =>
+                topSet.has(q.topic) ||
+                topSet.has(q.topic_id) ||
+                (q.topicId && topSet.has(q.topicId))
+            );
+          }
+          if (selectedSubtopics.length > 0) {
+            const subSet = new Set(selectedSubtopics);
+            list = list.filter(
+              (q) =>
+                subSet.has(q.subtopic) ||
+                subSet.has(q.subtopic_id) ||
+                (q.subtopicId && subSet.has(q.subtopicId))
+            );
+          }
+          if (difficulty !== 'mixed') {
+            list = list.filter((q) => q.difficulty === difficulty);
+          }
+          if (isMounted) {
+            setEligibleCount(list.length);
+          }
+          return;
+        }
+
         const matches = await questionRepository.getQuestions({
           subject,
           topics: selectedTopics.length > 0 ? selectedTopics : undefined,
@@ -227,7 +288,7 @@ export const PracticeSetupPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [subject, selectedTopics, selectedSubtopics, difficulty, selection]);
+  }, [subject, selectedTopics, selectedSubtopics, difficulty, selection, allQuestions]);
 
   // Filtered topics for search
   const filteredTopics = useMemo(() => {
@@ -328,10 +389,10 @@ export const PracticeSetupPage: React.FC = () => {
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
               {[
-                { id: 'all', label: 'All CMCE', count: '7,783', icon: Sparkles, color: 'text-nexus-accent' },
-                { id: 'fundamental-computer-networks', label: 'Networks (FCN)', count: '2,103', icon: Network, color: 'text-blue-400' },
-                { id: 'programming-concepts', label: 'Programming (PC)', count: '1,734', icon: Code2, color: 'text-violet-400' },
-                { id: 'cosa', label: 'OS & Admin (COSA)', count: '2,680', icon: Monitor, color: 'text-indigo-400' },
+                { id: 'all', label: 'All CMCE', count: '7,782', icon: Sparkles, color: 'text-nexus-accent' },
+                { id: 'fundamental-computer-networks', label: 'Networks (FCN)', count: '2,123', icon: Network, color: 'text-blue-400' },
+                { id: 'programming-concepts', label: 'Programming (PC)', count: '1,697', icon: Code2, color: 'text-violet-400' },
+                { id: 'cosa', label: 'OS & Admin (COSA)', count: '2,696', icon: Monitor, color: 'text-indigo-400' },
                 { id: 'it-infrastructure-devops', label: 'Infra & DevOps (IIMD)', count: '1,266', icon: Cloud, color: 'text-sky-400' },
               ].map((sub) => {
                 const Icon = sub.icon;

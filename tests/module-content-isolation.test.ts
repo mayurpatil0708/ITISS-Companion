@@ -59,9 +59,9 @@ describe('ITISS Companion: Strict Module Content Isolation', () => {
 
       const categoryIds = categories.map((c) => c.id);
       expect(categoryIds).toEqual([
-        'pc-c-programming',
-        'pc-python-scripting',
         'pc-database-sql',
+        'pc-python-scripting',
+        'pc-python-advanced',
       ]);
 
       for (const cat of categories) {

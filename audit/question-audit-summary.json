@@ -1,0 +1,93 @@
+{
+  "auditProject": "ITISS Companion CMCE Question Bank Audit",
+  "auditPhase": "Phase 2",
+  "timestamp": "2026-10-25T07:17:08.326208+00:00",
+  "totalAuditedQuestions": 8208,
+  "runtimeActiveQuestions": 7783,
+  "quarantinedQuestions": 425,
+  "questionsRequiringManualReview": 904,
+  "duplicateOccurrencesCount": 1884,
+  "moduleBreakdown": {
+    "ITISS01": 2221,
+    "ITISS02": 2881,
+    "ITISS03": 1755,
+    "ITISS04": 1351
+  },
+  "syllabusScopeDistribution": {
+    "IN_SCOPE_PRACTICAL": 6067,
+    "IN_SCOPE_EXPLICIT": 1564,
+    "IN_SCOPE_SUPPORTING": 540,
+    "WRONG_MODULE": 36,
+    "OUT_OF_SCOPE": 1
+  },
+  "technicalAnswerStatusDistribution": {
+    "VERIFIED_CORRECT": 7659,
+    "ANSWER_KEY_INCORRECT": 11,
+    "NEEDS_MANUAL_REVIEW": 422,
+    "AMBIGUOUS_QUESTION": 66,
+    "MULTIPLE_VALID_OPTIONS": 50
+  },
+  "cognitiveDifficultyDistribution": {
+    "intermediate": 2115,
+    "foundational": 5954,
+    "advanced": 139
+  },
+  "bloomTaxonomyDistribution": {
+    "Apply": 2115,
+    "Remember": 5954,
+    "Analyze": 139
+  },
+  "optionCountDistribution": {
+    "0": 151,
+    "1": 106,
+    "2": 112,
+    "3": 341,
+    "4": 7291,
+    "5": 76,
+    "6": 37,
+    "7": 20,
+    "8": 45,
+    "9": 3,
+    "10": 2,
+    "11": 4,
+    "12": 3,
+    "13": 1,
+    "14": 3,
+    "16": 2,
+    "18": 1,
+    "20": 2,
+    "38": 1,
+    "53": 1,
+    "71": 1,
+    "84": 1,
+    "92": 1,
+    "100": 1,
+    "106": 1,
+    "143": 1
+  },
+  "cLanguageDispositionBreakdown": {
+    "RECLASSIFY_APC_PYTHON": 248,
+    "WRONG_MODULE_SHOULD_BE_COSA": 16,
+    "WRONG_MODULE_SHOULD_BE_FCN": 20,
+    "RECLASSIFY_APC_MYSQL": 167,
+    "OUT_OF_SCOPE_STANDALONE_C": 1
+  },
+  "anomalousOptionCounts": {
+    "count_84_options": 1,
+    "count_8_options": 45,
+    "count_7_options": 20,
+    "count_6_options": 37,
+    "count_5_options": 76,
+    "count_3_options": 341,
+    "count_2_options_valid_tf": 112,
+    "count_4_options_canonical": 7291,
+    "count_0_or_1_options_malformed": 257
+  },
+  "artifactsGenerated": [
+    "audit/question-audit-ledger.jsonl",
+    "audit/duplicate-candidates.jsonl",
+    "audit/manual-review-queue.jsonl",
+    "audit/question-audit-summary.json",
+    "audit/question-audit-report.md"
+  ]
+}

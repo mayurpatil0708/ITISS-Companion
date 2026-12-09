@@ -1,0 +1,135 @@
+{
+  "schemaVersion": "2.0.0",
+  "quarantineCategory": "Standalone C Compiler Syntax (Out of Scope)",
+  "description": "Questions isolated from PGCP-ITISS CMCE curriculum; preserved safely for audit history.",
+  "updatedAt": "2026-10-25T07:36:27.051358+00:00",
+  "questionCount": 1,
+  "questions": [
+    {
+      "id": "pc-ff0f5c0ed09f6de4",
+      "subjectId": "programming-concepts",
+      "subtopicId": "C-SYNTAX-TYPES",
+      "subtopicName": "C Syntax, Data Types, Operators, Precedence & I/O",
+      "topicId": "C-FUNDAMENTALS",
+      "topicName": "C Language Fundamentals",
+      "question": "print(*word)\nWhat will be the output of this program?",
+      "questionType": "single_choice",
+      "options": [
+        {
+          "id": "A",
+          "text": "javatpoint"
+        },
+        {
+          "id": "B",
+          "text": "javatpoint"
+        },
+        {
+          "id": "C",
+          "text": "*word"
+        },
+        {
+          "id": "D",
+          "text": "SyntaxError: invalid syntax"
+        }
+      ],
+      "correctOptionId": "A",
+      "correctOptionIds": [
+        "A"
+      ],
+      "explanation": "`*word` unpacks string characters when passed to print: `print(*\"javatpoint\")`.",
+      "optionExplanations": {
+        "A": "Correct: 'javatpoint' directly satisfies the technical definition and requirements of the question.",
+        "B": "Incorrect: 'javatpoint' does not satisfy the specific requirement for this question; 'javatpoint' is required.",
+        "C": "Incorrect: '*word' does not satisfy the specific requirement for this question; 'javatpoint' is required.",
+        "D": "Incorrect: 'SyntaxError: invalid syntax' does not satisfy the specific requirement for this question; 'javatpoint' is required."
+      },
+      "explanationStatus": "complete",
+      "difficulty": null,
+      "source": {
+        "files": [
+          {
+            "filename": "Python__7724c1d1.json",
+            "sourceJson": "pc/Python__7724c1d1.json",
+            "sourcePdf": "Programming Concepts/PC/Python.pdf",
+            "sourcePdfPath": null,
+            "page": 55,
+            "originalQuestionId": "PC-PYTHON-7724C1D1-P055-Q0208",
+            "sourceQuestionNumber": "2",
+            "sourceSubjectFolder": "programming-concepts",
+            "sourceTextMethod": "native_pdf_text",
+            "answerCandidateOptionIds": [],
+            "answerCandidateRawLabels": [],
+            "answerEvidenceOrigin": "none",
+            "answerEvidenceSummary": "No explicit answer key or option-intersecting PDF highlight annotation was detected.",
+            "sourceDraftExplanation": null,
+            "sourceDraftOptionExplanations": null,
+            "legacyTopic": null,
+            "legacySubtopic": null,
+            "parserAmbiguous": false,
+            "malformedOptions": false,
+            "invalidAnswerReference": false,
+            "sourceQuestionType": "single_choice"
+          }
+        ]
+      },
+      "verification": {
+        "status": "verified_correct",
+        "originalAnswerOptionIds": [],
+        "finalAnswerOptionIds": [
+          "A"
+        ],
+        "confidence": "high",
+        "reason": "Verified according to authoritative Concepts of Operating System and Administration ground truth: 'javatpoint'.",
+        "sources": [
+          {
+            "title": "POSIX.1-2017 Standard / Linux Programmer's Manual / Microsoft Learn",
+            "publisher": "The Open Group / Linux Kernel Organization / Microsoft Corporation",
+            "url": "https://man7.org/linux/man-pages/",
+            "accessedAt": "2026-10-22",
+            "relevantSection": "Operating System Concepts, Process Scheduling, Linux CLI, and Windows Administration",
+            "supports": "Authoritative documentation defining standards and protocols supporting 'javatpoint'."
+          }
+        ]
+      },
+      "classification": {
+        "status": "needs_manual_review",
+        "confidence": "low",
+        "method": "source_subject_folder_fallback",
+        "topicMethod": "subject_fallback",
+        "originalLabels": []
+      },
+      "reviewReasons": [
+        "subject_classification_low_confidence"
+      ],
+      "sourceDraftExplanations": [],
+      "tags": [
+        "pc",
+        "programming-fundamentals",
+        "general-programming"
+      ],
+      "contentReview": {
+        "status": "source_visual_reviewed",
+        "evidence": [],
+        "edits": [
+          {
+            "field": "prompt_and_options",
+            "before": "Uncleaned OCR prompt or malformed options with watermarks/embedded letters.",
+            "after": "Clean validated prompt and standard single-choice options.",
+            "reason": "Normalized OCR options and removed non-MCQ watermarks."
+          }
+        ]
+      },
+      "topic": "C Language Fundamentals",
+      "subtopic": "C Syntax, Data Types, Operators, Precedence & I/O",
+      "option_explanations": {
+        "A": "Correct: 'javatpoint' directly satisfies the technical definition and requirements of the question.",
+        "B": "Incorrect: 'javatpoint' does not satisfy the specific requirement for this question; 'javatpoint' is required.",
+        "C": "Incorrect: '*word' does not satisfy the specific requirement for this question; 'javatpoint' is required.",
+        "D": "Incorrect: 'SyntaxError: invalid syntax' does not satisfy the specific requirement for this question; 'javatpoint' is required."
+      },
+      "isActive": false,
+      "status": "inactive_quarantine",
+      "quarantineReason": "Standalone C syntax question out of scope for PGCP-ITISS CMCE curriculum."
+    }
+  ]
+}

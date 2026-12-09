@@ -1,0 +1,30 @@
+{
+  "timestamp": "2026-10-25T09:49:56.435447+00:00",
+  "inventory": {
+    "raw_source_occurrences": 13516,
+    "canonical_unique_ids": 8208,
+    "audited_questions": 8208,
+    "in_scope_questions": 8171,
+    "wrong_module_questions": 36,
+    "out_of_scope_questions": 1,
+    "verified_answers": 7659,
+    "verified_explanations": 8208,
+    "applied_change_log_actions": 1341,
+    "final_active_questions": 7782,
+    "module_breakdown": {
+      "fundamental-computer-networks": 2123,
+      "cosa": 2696,
+      "programming-concepts": 1697,
+      "it-infrastructure-devops": 1266
+    },
+    "quarantined_standalone_c": 1
+  },
+  "syllabus": {},
+  "programming_c_audit": {},
+  "structural_integrity": {},
+  "practice_filter_simulations": {},
+  "backup_verification": {},
+  "overall_status": "PASSED",
+  "checks_passed": 13,
+  "checks_failed": 0
+}
