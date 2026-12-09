@@ -1,45 +1,27 @@
 {
-  "schemaVersion": "2.0.0",
-  "examStage": "cmce",
-  "generatedAt": "2026-10-22T07:44:08.473709+00:00",
-  "totalCanonicalQuestions": 8208,
-  "totalVerifiedQuestions": 7783,
-  "totalReviewQuestions": 425,
-  "verificationRate": "94.82%",
-  "doubleCheckStatus": "PASSED",
-  "validationErrors": [],
-  "modules": [
-    {
-      "moduleId": "cosa",
-      "moduleName": "Concepts of Operating System and Administration",
-      "moduleCode": "COSA",
-      "questionCount": 2680,
-      "topicCount": 8,
-      "file": "cosa_final_question_bank.json"
+  "version": "2.1.0",
+  "lastUpdated": "2026-10-25T09:35:02.277574+00:00",
+  "totalActiveQuestions": 7782,
+  "modules": {
+    "fundamental-computer-networks": {
+      "file": "fundamental_computer_networks_final_question_bank.json",
+      "questionCount": 2123,
+      "sha256": "45ed09ffb69be9464ee825b9445287646667a2f7c608b8605e54dad4d26d8383"
     },
-    {
-      "moduleId": "fundamental-computer-networks",
-      "moduleName": "Fundamental of Computer Networks",
-      "moduleCode": "FCN",
-      "questionCount": 2103,
-      "topicCount": 8,
-      "file": "fundamental_computer_networks_final_question_bank.json"
+    "cosa": {
+      "file": "cosa_final_question_bank.json",
+      "questionCount": 2696,
+      "sha256": "2c0e2e039983c341347432fb8d61dda294d9dc11ed218ac99dd410ea48531c90"
     },
-    {
-      "moduleId": "programming-concepts",
-      "moduleName": "Programming Concepts",
-      "moduleCode": "PC",
-      "questionCount": 1734,
-      "topicCount": 8,
-      "file": "programming_concepts_final_question_bank.json"
+    "programming-concepts": {
+      "file": "programming_concepts_final_question_bank.json",
+      "questionCount": 1697,
+      "sha256": "6760adecae6ef819839d90e2ac34841473bc88552256fcdcc688501db885055f"
     },
-    {
-      "moduleId": "it-infrastructure-devops",
-      "moduleName": "IT Infrastructure Management & DevOps",
-      "moduleCode": "IIMD",
+    "it-infrastructure-devops": {
+      "file": "it_infrastructure_devops_final_question_bank.json",
       "questionCount": 1266,
-      "topicCount": 10,
-      "file": "it_infrastructure_devops_final_question_bank.json"
+      "sha256": "cb1727d51c901647b5228dd59d958cde2854baa50079af10e8098f817ed35ded"
     }
-  ]
+  }
 }

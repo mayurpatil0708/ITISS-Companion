@@ -209,6 +209,67 @@ export const PracticeSetupPage: React.FC = () => {
     let isMounted = true;
     const calculateEligible = async () => {
       try {
+        if (allQuestions.length > 0 && selection === 'all') {
+          let list = allQuestions;
+          if (subject !== 'all') {
+            if (subject === 'cosa') {
+              list = list.filter(
+                (q) =>
+                  q.subject === 'cosa' ||
+                  q.subject === 'linux' ||
+                  q.subject === 'windows' ||
+                  q.subject === 'cross_platform'
+              );
+            } else if (subject === 'fundamental-computer-networks' || subject === 'fcn') {
+              list = list.filter(
+                (q) => q.subject === 'fundamental-computer-networks' || q.subject === 'fcn'
+              );
+            } else if (subject === 'programming-concepts' || subject === 'pc') {
+              list = list.filter(
+                (q) => q.subject === 'programming-concepts' || q.subject === 'pc'
+              );
+            } else if (
+              subject === 'it-infrastructure-devops' ||
+              subject === 'itid' ||
+              subject === 'iimd'
+            ) {
+              list = list.filter(
+                (q) =>
+                  q.subject === 'it-infrastructure-devops' ||
+                  q.subject === 'itid' ||
+                  q.subject === 'iimd'
+              );
+            } else {
+              list = list.filter((q) => q.subject === subject);
+            }
+          }
+          if (selectedTopics.length > 0) {
+            const topSet = new Set(selectedTopics);
+            list = list.filter(
+              (q) =>
+                topSet.has(q.topic) ||
+                topSet.has(q.topic_id) ||
+                (q.topicId && topSet.has(q.topicId))
+            );
+          }
+          if (selectedSubtopics.length > 0) {
+            const subSet = new Set(selectedSubtopics);
+            list = list.filter(
+              (q) =>
+                subSet.has(q.subtopic) ||
+                subSet.has(q.subtopic_id) ||
+                (q.subtopicId && subSet.has(q.subtopicId))
+            );
+          }
+          if (difficulty !== 'mixed') {
+            list = list.filter((q) => q.difficulty === difficulty);
+          }
+          if (isMounted) {
+            setEligibleCount(list.length);
+          }
+          return;
+        }
+
         const matches = await questionRepository.getQuestions({
           subject,
           topics: selectedTopics.length > 0 ? selectedTopics : undefined,
@@ -227,7 +288,7 @@ export const PracticeSetupPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [subject, selectedTopics, selectedSubtopics, difficulty, selection]);
+  }, [subject, selectedTopics, selectedSubtopics, difficulty, selection, allQuestions]);
 
   // Filtered topics for search
   const filteredTopics = useMemo(() => {
@@ -306,16 +367,9 @@ export const PracticeSetupPage: React.FC = () => {
     <div className="space-y-6 animate-fadeIn max-w-5xl mx-auto pb-12">
       {/* Page Header */}
       <div>
-        <div className="flex items-center gap-2">
-          <Badge variant="primary">Practice Engine</Badge>
-          <span className="text-xs font-mono text-nexus-text-muted">CDAC CMCE Assessment Suite</span>
-        </div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-nexus-text tracking-tight mt-1">
-          Custom Practice Configuration
-        </h1>
-        <p className="text-xs sm:text-sm text-nexus-text-secondary mt-1">
-          Tailor your study session by curriculum domain, specific topics, target difficulty, and feedback mode.
-        </p>
+        <h1 className="workspace-title">Set up practice</h1>
+          <p className="workspace-description">Choose a module, adjust your question set, and start when you’re ready.</p>
+        <a className="module-practice mt-3 lg:hidden" href="#session-summary">Jump to session summary</a>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -328,10 +382,10 @@ export const PracticeSetupPage: React.FC = () => {
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
               {[
-                { id: 'all', label: 'All CMCE', count: '7,783', icon: Sparkles, color: 'text-nexus-accent' },
-                { id: 'fundamental-computer-networks', label: 'Networks (FCN)', count: '2,103', icon: Network, color: 'text-blue-400' },
-                { id: 'programming-concepts', label: 'Programming (PC)', count: '1,734', icon: Code2, color: 'text-violet-400' },
-                { id: 'cosa', label: 'OS & Admin (COSA)', count: '2,680', icon: Monitor, color: 'text-indigo-400' },
+                { id: 'all', label: 'All CMCE', count: '7,782', icon: Sparkles, color: 'text-nexus-accent' },
+                { id: 'fundamental-computer-networks', label: 'Networks (FCN)', count: '2,123', icon: Network, color: 'text-blue-400' },
+                { id: 'programming-concepts', label: 'Programming (PC)', count: '1,697', icon: Code2, color: 'text-violet-400' },
+                { id: 'cosa', label: 'OS & Admin (COSA)', count: '2,696', icon: Monitor, color: 'text-indigo-400' },
                 { id: 'it-infrastructure-devops', label: 'Infra & DevOps (IIMD)', count: '1,266', icon: Cloud, color: 'text-sky-400' },
               ].map((sub) => {
                 const Icon = sub.icon;
@@ -664,15 +718,15 @@ export const PracticeSetupPage: React.FC = () => {
         </div>
 
         {/* Right 1 Column: Session Summary & Launch Panel */}
-        <div className="space-y-5">
+        <div id="session-summary" className="space-y-5 scroll-mt-20">
           <Card variant="elevated" padding="lg" className="sticky top-20 border-t-2 border-t-nexus-accent">
             <h3 className="text-sm font-semibold text-nexus-text uppercase tracking-wider mb-4">
-              Session Manifest
+              Your session
             </h3>
 
             {/* Eligible Questions Preview Count */}
             <div className="p-4 rounded bg-nexus-surface border border-nexus-border text-center mb-5">
-              <div className="text-xs text-nexus-text-secondary">Matching Questions in Bank</div>
+              <div className="text-xs text-nexus-text-secondary">Available questions</div>
               <div className="text-3xl font-bold font-mono text-nexus-cyan mt-1">
                 {eligibleCount}
               </div>
@@ -686,7 +740,7 @@ export const PracticeSetupPage: React.FC = () => {
               <div className="flex items-center justify-between text-xs">
                 <span className="text-nexus-text-secondary">Session Question Count:</span>
                 <span className="font-mono font-bold text-nexus-text">
-                  {Math.min(customQuestionCount, eligibleCount || 1)}
+                  {Math.min(customQuestionCount, eligibleCount)}
                 </span>
               </div>
               <input
@@ -697,7 +751,7 @@ export const PracticeSetupPage: React.FC = () => {
                 value={Math.min(customQuestionCount, eligibleCount || 5)}
                 onChange={(e) => setCustomQuestionCount(Number(e.target.value))}
                 disabled={eligibleCount === 0}
-                className="w-full accent-nexus-accent"
+                aria-label="Session question count" className="w-full accent-nexus-accent"
               />
               <div className="flex justify-between text-[10px] font-mono text-nexus-text-muted">
                 <span>5</span>
@@ -734,7 +788,7 @@ export const PracticeSetupPage: React.FC = () => {
             </div>
 
             {/* Launch Button or Empty Warning */}
-            {eligibleCount > 0 ? (
+            {isLoading ? <p role="status">Loading questions…</p> : eligibleCount > 0 ? (
               <Button
                 variant="primary"
                 size="lg"

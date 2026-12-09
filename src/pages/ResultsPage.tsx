@@ -146,15 +146,19 @@ export const ResultsPage: React.FC = () => {
             {attempt.title} Results
           </h1>
           <p className="text-xs sm:text-sm text-nexus-text-secondary leading-relaxed max-w-xl">
-            Performance snapshot across {breakdown.total} questions. Benchmark threshold is set to {preferences.practicePassingThreshold}%.
+            Score · {breakdown.correctCount} of {breakdown.total} correct ({breakdown.accuracyPct}%).
           </p>
         </div>
 
         {/* Quick Action Buttons */}
         <div className="flex flex-wrap items-center gap-3">
+          {breakdown.incorrectCount > 0 && <Button onClick={() => {
+            setFilter('incorrect');
+            document.getElementById('answer-review')?.focus();
+          }}>Review mistakes</Button>}
           {breakdown.incorrectCount > 0 && (
             <Button
-              variant="cyan"
+              variant="outline"
               size="md"
               icon={<RotateCcw className="w-4 h-4" />}
               onClick={handleRetryIncorrect}
@@ -289,9 +293,9 @@ export const ResultsPage: React.FC = () => {
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-nexus-border">
           <div>
-            <h2 className="text-lg font-bold text-nexus-text">Item-by-Item Review</h2>
+            <h2 id="answer-review" tabIndex={-1} className="scroll-mt-20 text-lg font-bold text-nexus-text">Answer review</h2>
             <p className="text-xs text-nexus-text-secondary">
-              Examine user selection, key solutions, and deep distractor rationales
+              Compare your answers with the correct choices and explanations.
             </p>
           </div>
 

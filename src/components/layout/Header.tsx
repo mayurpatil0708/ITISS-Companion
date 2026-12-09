@@ -24,7 +24,7 @@ interface HeaderProps {
   isMobileSidebarOpen: boolean;
 }
 
-export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
+export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, isMobileSidebarOpen }) => {
   const { setCommandPaletteOpen, notifications, dismissNotification, preferences } = useApp();
   const { theme, toggleTheme } = useTheme();
   const { currentStage } = useExamStage();
@@ -99,7 +99,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
         <button
           onClick={onToggleSidebar}
           className="lg:hidden p-1.5 rounded-lg text-nexus-text-secondary hover:text-nexus-text hover:bg-nexus-elevated transition-colors"
-          aria-label="Toggle Navigation Menu"
+          aria-label="Toggle Navigation Menu" aria-controls="study-navigation" aria-expanded={isMobileSidebarOpen}
         >
           <Menu className="w-5 h-5" />
         </button>

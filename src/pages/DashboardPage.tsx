@@ -87,15 +87,11 @@ export const DashboardPage: React.FC = () => {
       <div className="relative overflow-hidden rounded-xl bg-nexus-surface border border-nexus-border p-6 sm:p-8 shadow-subtle">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-nexus-accent/10 border border-nexus-accent/20 text-nexus-accent text-xs font-mono font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-nexus-accent" />
-              CDAC CMCE / CCEE Certified Curriculum
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-nexus-text tracking-tight">
+            <h1 className="workspace-title">
               {getGreeting()}, <span className="text-nexus-accent">{preferences.userName}</span>.
             </h1>
             <p className="text-sm text-nexus-text-secondary leading-relaxed">
-              Your next session starts here. Master Linux process architectures, Windows Active Directory, and hybrid cross-platform administration.
+              Pick up your last session or choose a topic to practice.
             </p>
           </div>
 
