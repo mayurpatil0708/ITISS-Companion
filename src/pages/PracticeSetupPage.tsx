@@ -367,16 +367,9 @@ export const PracticeSetupPage: React.FC = () => {
     <div className="space-y-6 animate-fadeIn max-w-5xl mx-auto pb-12">
       {/* Page Header */}
       <div>
-        <div className="flex items-center gap-2">
-          <Badge variant="primary">Practice Engine</Badge>
-          <span className="text-xs font-mono text-nexus-text-muted">CDAC CMCE Assessment Suite</span>
-        </div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-nexus-text tracking-tight mt-1">
-          Custom Practice Configuration
-        </h1>
-        <p className="text-xs sm:text-sm text-nexus-text-secondary mt-1">
-          Tailor your study session by curriculum domain, specific topics, target difficulty, and feedback mode.
-        </p>
+        <h1 className="workspace-title">Set up practice</h1>
+          <p className="workspace-description">Choose a module, adjust your question set, and start when you’re ready.</p>
+        <a className="module-practice mt-3 lg:hidden" href="#session-summary">Jump to session summary</a>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -725,15 +718,15 @@ export const PracticeSetupPage: React.FC = () => {
         </div>
 
         {/* Right 1 Column: Session Summary & Launch Panel */}
-        <div className="space-y-5">
+        <div id="session-summary" className="space-y-5 scroll-mt-20">
           <Card variant="elevated" padding="lg" className="sticky top-20 border-t-2 border-t-nexus-accent">
             <h3 className="text-sm font-semibold text-nexus-text uppercase tracking-wider mb-4">
-              Session Manifest
+              Your session
             </h3>
 
             {/* Eligible Questions Preview Count */}
             <div className="p-4 rounded bg-nexus-surface border border-nexus-border text-center mb-5">
-              <div className="text-xs text-nexus-text-secondary">Matching Questions in Bank</div>
+              <div className="text-xs text-nexus-text-secondary">Available questions</div>
               <div className="text-3xl font-bold font-mono text-nexus-cyan mt-1">
                 {eligibleCount}
               </div>
@@ -747,7 +740,7 @@ export const PracticeSetupPage: React.FC = () => {
               <div className="flex items-center justify-between text-xs">
                 <span className="text-nexus-text-secondary">Session Question Count:</span>
                 <span className="font-mono font-bold text-nexus-text">
-                  {Math.min(customQuestionCount, eligibleCount || 1)}
+                  {Math.min(customQuestionCount, eligibleCount)}
                 </span>
               </div>
               <input
@@ -758,7 +751,7 @@ export const PracticeSetupPage: React.FC = () => {
                 value={Math.min(customQuestionCount, eligibleCount || 5)}
                 onChange={(e) => setCustomQuestionCount(Number(e.target.value))}
                 disabled={eligibleCount === 0}
-                className="w-full accent-nexus-accent"
+                aria-label="Session question count" className="w-full accent-nexus-accent"
               />
               <div className="flex justify-between text-[10px] font-mono text-nexus-text-muted">
                 <span>5</span>
@@ -795,7 +788,7 @@ export const PracticeSetupPage: React.FC = () => {
             </div>
 
             {/* Launch Button or Empty Warning */}
-            {eligibleCount > 0 ? (
+            {isLoading ? <p role="status">Loading questions…</p> : eligibleCount > 0 ? (
               <Button
                 variant="primary"
                 size="lg"

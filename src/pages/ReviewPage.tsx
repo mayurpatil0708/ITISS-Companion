@@ -128,16 +128,8 @@ export const ReviewPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <Badge variant="warning">Remediation Suite</Badge>
-            <span className="text-xs font-mono text-nexus-text-muted">Mistakes & Targeted Recall</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-nexus-text tracking-tight mt-1">
-            Review & Remediation Hub
-          </h1>
-          <p className="text-xs sm:text-sm text-nexus-text-secondary mt-1">
-            Isolate incorrectly answered test items and starred concepts to reinforce system administration mastery.
-          </p>
+          <h1 className="workspace-title">Review mistakes</h1>
+          <p className="workspace-description">Revisit missed questions and bookmarks, then practice the ones you select.</p>
         </div>
 
         {targetQuestions.length > 0 && (

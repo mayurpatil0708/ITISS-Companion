@@ -211,16 +211,8 @@ export const TopicExplorerPage: React.FC = () => {
     <div className="space-y-6 animate-fadeIn max-w-5xl mx-auto pb-16">
       {/* Header */}
       <div>
-        <div className="flex items-center gap-2">
-          <Badge variant="cyan">Curriculum Explorer</Badge>
-          <span className="text-xs font-mono text-nexus-text-muted">CDAC CMCE Syllabus Structure</span>
-        </div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-nexus-text tracking-tight mt-1">
-          Topic & Subtopic Explorer
-        </h1>
-        <p className="text-xs sm:text-sm text-nexus-text-secondary mt-1">
-          Navigate the complete pedagogical taxonomy from curriculum subjects down to examinable concepts and live question banks.
-        </p>
+        <h1 className="workspace-title">Explore topics</h1>
+          <p className="workspace-description">Choose a subject to see its topics and available questions.</p>
       </div>
 
       {/* Filter Toolbar */}

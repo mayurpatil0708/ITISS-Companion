@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
   GraduationCap,
   ShieldCheck,
@@ -22,12 +22,16 @@ import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
 import { QuizService } from '@/services/quiz/quiz.service';
 import { questionRepository } from '@/services/storage/indexeddb.repository';
-import { APP_CONFIG } from '@/config/app.config';
+type ExamType = 'standard' | 'fcn' | 'pc' | 'cosa' | 'iimd';
 
 export const MockExamPage: React.FC = () => {
   const navigate = useNavigate();
   const [isLaunching, setIsLaunching] = useState(false);
-  const [examType, setExamType] = useState<'standard' | 'fcn' | 'pc' | 'cosa' | 'iimd'>('standard');
+  const { moduleSlug } = useParams();
+  const routeExam: ExamType = moduleSlug === 'itid' ? 'iimd'
+    : moduleSlug === 'fcn' || moduleSlug === 'pc' || moduleSlug === 'cosa' ? moduleSlug : 'standard';
+  const [examType, setExamType] = useState<ExamType>(routeExam);
+  useEffect(() => setExamType(routeExam), [routeExam]);
 
   const startMockExam = async () => {
     setIsLaunching(true);
@@ -78,16 +82,8 @@ export const MockExamPage: React.FC = () => {
     <div className="space-y-6 animate-fadeIn max-w-4xl mx-auto pb-12">
       {/* Header */}
       <div>
-        <div className="flex items-center gap-2">
-          <Badge variant="warning">Certification Simulation</Badge>
-          <span className="text-xs font-mono text-nexus-text-muted">CDAC CCEE Exam Environment</span>
-        </div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-nexus-text tracking-tight mt-1">
-          Full Mock Examination
-        </h1>
-        <p className="text-xs sm:text-sm text-nexus-text-secondary mt-1">
-          Simulate official CDAC CMCE / CCEE testing conditions with a timed, comprehensive assessment across all curriculum domains.
-        </p>
+        <h1 className="workspace-title">Mock exam</h1>
+          <p className="workspace-description">Choose your exam settings and complete a timed assessment.</p>
       </div>
 
       {/* Exam Standards Card */}

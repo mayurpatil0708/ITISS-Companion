@@ -353,6 +353,7 @@ export const ModuleWorkspacePage: React.FC = () => {
             <p className="text-sm text-nexus-text-secondary max-w-2xl leading-relaxed">
               {module.description}
             </p>
+            <Link className="module-practice" to={`/${targetStage}/${module.slug}/practice`}>Practice this module <ArrowUpRight size={16}/></Link>
           </div>
 
           {/* Quick Metrics */}
