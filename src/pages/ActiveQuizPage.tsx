@@ -258,7 +258,7 @@ export const ActiveQuizPage: React.FC = () => {
       {/* 1. Quiz Header Bar */}
       <div className="p-4 sm:p-5 rounded-2xl bg-nexus-surface/90 border border-nexus-border flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-card glass-sheen">
         {/* Left: Metadata & Breadcrumb */}
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <button
             onClick={() => setShowNavigatorDrawer(!showNavigatorDrawer)}
             className="lg:hidden p-2 rounded bg-nexus-elevated border border-nexus-border text-nexus-text-secondary hover:text-nexus-text"
@@ -266,8 +266,8 @@ export const ActiveQuizPage: React.FC = () => {
           >
             {showNavigatorDrawer ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
           </button>
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-mono font-semibold text-nexus-accent uppercase">
                 {attempt.title}
               </span>
@@ -275,7 +275,7 @@ export const ActiveQuizPage: React.FC = () => {
                 {attempt.mode === 'exam' ? 'Exam Mode' : 'Practice Mode'}
               </Badge>
             </div>
-            <div className="text-xs text-nexus-text-muted mt-0.5 truncate max-w-md">
+            <div className="text-xs text-nexus-text-muted mt-0.5 max-w-md">
               Question {currentIndex + 1} of {items.length} • {q?.topic}
             </div>
           </div>
