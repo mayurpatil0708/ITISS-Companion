@@ -131,16 +131,8 @@ export const AnalyticsPage: React.FC = () => {
     <div className="space-y-8 animate-fadeIn max-w-6xl mx-auto pb-16">
       {/* Header */}
       <div>
-        <div className="flex items-center gap-2">
-          <Badge variant="primary">Performance Analytics</Badge>
-          <span className="text-xs font-mono text-nexus-text-muted">CDAC CMCE Candidate Diagnostic</span>
-        </div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-nexus-text tracking-tight mt-1">
-          Candidate Competency Analytics
-        </h1>
-        <p className="text-xs sm:text-sm text-nexus-text-secondary mt-1">
-          Data-driven evaluation of candidate proficiency, curriculum domain readiness, pacing, and targeted weak-area remediation.
-        </p>
+        <h1 className="workspace-title">Study progress</h1>
+          <p className="workspace-description">See your accuracy, pace, and topics to practice next.</p>
       </div>
 
       {/* Top 4 KPI Cards */}

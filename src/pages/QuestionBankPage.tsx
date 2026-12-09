@@ -279,16 +279,8 @@ export const QuestionBankPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <Badge variant="cyan">Asset Management</Badge>
-            <span className="text-xs font-mono text-nexus-text-muted">IndexedDB Local Repository</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-nexus-text tracking-tight mt-1">
-            Question Bank Manager
-          </h1>
-          <p className="text-xs sm:text-sm text-nexus-text-secondary mt-1">
-            Import custom JSON banks, validate schemas, inspect questions and sources, or export certified question sets.
-          </p>
+          <h1 className="workspace-title">Question bank</h1>
+          <p className="workspace-description">Browse questions and sources, or import and export a question set.</p>
         </div>
 
         {/* Global Bank Actions */}

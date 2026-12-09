@@ -87,16 +87,8 @@ export const SettingsPage: React.FC = () => {
     <div className="space-y-6 animate-fadeIn max-w-4xl mx-auto pb-16">
       {/* Header */}
       <div>
-        <div className="flex items-center gap-2">
-          <Badge variant="primary">Configuration Engine</Badge>
-          <span className="text-xs font-mono text-nexus-text-muted">v{APP_CONFIG.version}</span>
-        </div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-nexus-text tracking-tight mt-1">
-          Preferences & Application Settings
-        </h1>
-        <p className="text-xs sm:text-sm text-nexus-text-secondary mt-1">
-          Customize candidate profiling, examination benchmark targets, accessibility keys, and local database storage.
-        </p>
+        <h1 className="workspace-title">Settings</h1>
+          <p className="workspace-description">Manage your study preferences, keyboard shortcuts, and saved data.</p>
       </div>
 
       <form onSubmit={handleSaveGeneral} className="space-y-6">

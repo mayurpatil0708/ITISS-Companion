@@ -83,6 +83,7 @@ export class IndexedDBRepository implements IQuestionRepository {
   private inMemoryBookmarks: Map<string, BookmarkRecord> = new Map();
   private inMemoryTopics: Map<string, TopicItem> = new Map();
   private isInitialized = false;
+  private initPromise: Promise<void> | null = null;
 
   private async getDB(): Promise<IDBPDatabase | null> {
     if (typeof window === 'undefined' || !window.indexedDB) {
@@ -151,7 +152,11 @@ export class IndexedDBRepository implements IQuestionRepository {
       { subject: 'it-infrastructure-devops', file: 'it_infrastructure_devops_final_question_bank.json' },
     ];
 
-    if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
+    const isTestEnvironment =
+      typeof process !== 'undefined' &&
+      (process.env?.NODE_ENV === 'test' || Boolean(process.env?.VITEST));
+
+    if (!isTestEnvironment && typeof window !== 'undefined' && typeof window.fetch === 'function') {
       try {
         const meta = (typeof import.meta !== 'undefined' ? (import.meta as unknown as { env?: { BASE_URL?: string } }) : null);
         const baseUrl = meta?.env?.BASE_URL ? meta.env.BASE_URL.replace(/\/$/, '') : '';
@@ -211,32 +216,39 @@ export class IndexedDBRepository implements IQuestionRepository {
 
   public async init(): Promise<void> {
     if (this.isInitialized) return;
-    try {
-      const db = await this.getDB();
-      if (db) {
-        const count = await db.count('questions');
-        // Auto-upgrade if empty or if previously seeded with only mock questions (< 7000)
-        if (count < 7000) {
-          if (count > 0) {
-            console.info(`Upgrading question bank from ${count} questions to full CMCE 7,783 questions...`);
-            await this.clearQuestions();
+    if (this.initPromise) return this.initPromise;
+
+    this.initPromise = (async () => {
+      try {
+        const db = await this.getDB();
+        if (db) {
+          const count = await db.count('questions');
+          // Auto-upgrade if empty or if previously seeded with only mock questions (< 7000)
+          if (count < 7000) {
+            if (count > 0) {
+              console.info(`Upgrading question bank from ${count} questions to full CMCE 7,783 questions...`);
+              await this.clearQuestions();
+            }
+            await this.seedInitialData();
           }
+        } else {
+          if (this.inMemoryQuestions.size < 7000) {
+            if (this.inMemoryQuestions.size > 0) {
+              await this.clearQuestions();
+            }
+            await this.seedInitialData();
+          }
+        }
+      } catch {
+        if (this.inMemoryQuestions.size === 0) {
           await this.seedInitialData();
         }
-      } else {
-        if (this.inMemoryQuestions.size < 7000) {
-          if (this.inMemoryQuestions.size > 0) {
-            await this.clearQuestions();
-          }
-          await this.seedInitialData();
-        }
+      } finally {
+        this.isInitialized = true;
       }
-    } catch {
-      if (this.inMemoryQuestions.size === 0) {
-        await this.seedInitialData();
-      }
-    }
-    this.isInitialized = true;
+    })();
+
+    return this.initPromise;
   }
 
   public async getAllQuestions(): Promise<Question[]> {
@@ -384,7 +396,7 @@ export class IndexedDBRepository implements IQuestionRepository {
           const tx = db.transaction('questions', 'readwrite');
           for (const rawQ of chunk) {
             const q = normalizeQuestion(rawQ);
-            await tx.store.put(q);
+            tx.store.put(q);
             this.inMemoryQuestions.set(q.question_id, q);
             savedCount++;
           }
@@ -580,7 +592,7 @@ export class IndexedDBRepository implements IQuestionRepository {
       if (db) {
         const tx = db.transaction('topics', 'readwrite');
         for (const t of topics) {
-          await tx.store.put(t);
+          tx.store.put(t);
           this.inMemoryTopics.set(t.topic_id, t);
         }
         await tx.done;

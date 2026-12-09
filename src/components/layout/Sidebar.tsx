@@ -69,11 +69,25 @@ interface NavigationItem {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
-  isCollapsed,
+  isCollapsed: desktopCollapsed,
   onToggleCollapse,
   isMobileOpen,
   onCloseMobile,
 }) => {
+  const isCollapsed = desktopCollapsed && !isMobileOpen;
+  const drawer = React.useRef<HTMLDialogElement>(null);
+  React.useEffect(() => {
+    const dialog = drawer.current;
+    if (isMobileOpen) dialog?.showModal();
+    else dialog?.close();
+  }, [isMobileOpen]);
+  React.useEffect(() => {
+    if (!isMobileOpen) return;
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const closeOnDesktop = () => { if (desktop.matches) onCloseMobile(); };
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, [isMobileOpen, onCloseMobile]);
   const location = useLocation();
   const navigate = useNavigate();
   const { totalQuestionsCount } = useApp();
@@ -356,22 +370,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {content}
       </aside>
 
-      {/* Mobile Drawer Backdrop */}
-      {isMobileOpen && (
-        <div
-          className="lg:hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-xs animate-fadeIn"
-          onClick={onCloseMobile}
-        />
-      )}
-
-      {/* Mobile Drawer */}
-      <aside
-        className={`lg:hidden fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] transform transition-transform duration-200 ease-in-out ${
-          isMobileOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
-      >
-        {content}
-      </aside>
+      <dialog id="study-navigation" className="study-drawer" ref={drawer} aria-label="Navigation"
+        onCancel={onCloseMobile} onClick={e => { if (e.target === drawer.current) onCloseMobile(); }}>
+        <div className="h-full relative">
+          <button className="drawer-close" onClick={onCloseMobile} aria-label="Close navigation">×</button>
+          {content}
+        </div>
+      </dialog>
     </>
   );
 };

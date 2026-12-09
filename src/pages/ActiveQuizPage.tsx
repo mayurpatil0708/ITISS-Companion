@@ -126,7 +126,7 @@ export const ActiveQuizPage: React.FC = () => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Don't trigger if user is in an input or modal is open
-      if (showSubmitModal) return;
+      if (showSubmitModal || document.querySelector('dialog[open]')) return;
       if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)) return;
 
       const key = e.key.toUpperCase();
@@ -258,7 +258,7 @@ export const ActiveQuizPage: React.FC = () => {
       {/* 1. Quiz Header Bar */}
       <div className="p-4 sm:p-5 rounded-2xl bg-nexus-surface/90 border border-nexus-border flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-card glass-sheen">
         {/* Left: Metadata & Breadcrumb */}
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <button
             onClick={() => setShowNavigatorDrawer(!showNavigatorDrawer)}
             className="lg:hidden p-2 rounded bg-nexus-elevated border border-nexus-border text-nexus-text-secondary hover:text-nexus-text"
@@ -266,8 +266,8 @@ export const ActiveQuizPage: React.FC = () => {
           >
             {showNavigatorDrawer ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
           </button>
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-mono font-semibold text-nexus-accent uppercase">
                 {attempt.title}
               </span>
@@ -275,7 +275,7 @@ export const ActiveQuizPage: React.FC = () => {
                 {attempt.mode === 'exam' ? 'Exam Mode' : 'Practice Mode'}
               </Badge>
             </div>
-            <div className="text-xs text-nexus-text-muted mt-0.5 truncate max-w-md">
+            <div className="text-xs text-nexus-text-muted mt-0.5 max-w-md">
               Question {currentIndex + 1} of {items.length} • {q?.topic}
             </div>
           </div>
@@ -317,13 +317,13 @@ export const ActiveQuizPage: React.FC = () => {
             icon={<Send className="w-3.5 h-3.5" />}
             onClick={() => setShowSubmitModal(true)}
           >
-            Submit Exam
+            Submit session
           </Button>
         </div>
       </div>
 
       {/* Progress Bar */}
-      <div className="w-full h-1.5 bg-nexus-elevated rounded-full overflow-hidden">
+      <div role="progressbar" aria-label="Questions answered" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progressPercent)} className="w-full h-1.5 bg-nexus-elevated rounded-full overflow-hidden">
         <div
           className="h-full bg-nexus-accent transition-all duration-300"
           style={{ width: `${progressPercent}%` }}
@@ -395,7 +395,7 @@ export const ActiveQuizPage: React.FC = () => {
         </div>
 
         {/* Center Column: Question Card & Answer Options (Primary Focus) */}
-        <div className="lg:col-span-6 space-y-4">
+        <div className="lg:col-span-7 min-w-0 space-y-4">
           <Card variant="elevated" padding="lg" className="border-t-2 border-t-nexus-accent">
             {/* Question Top Metadata & Controls */}
             <div className="flex items-center justify-between pb-3 border-b border-nexus-border mb-4">
@@ -440,7 +440,7 @@ export const ActiveQuizPage: React.FC = () => {
             </div>
 
             {/* Question Text */}
-            <div className="text-base sm:text-lg font-semibold text-nexus-text leading-relaxed mb-6">
+            <div className="quiz-question">
               {q?.question_text}
             </div>
 
@@ -470,16 +470,16 @@ export const ActiveQuizPage: React.FC = () => {
                 const displayLetter = String.fromCharCode(65 + optIdx);
 
                 return (
-                  <div
+                  <button type="button"
                     key={opt.id}
                     onClick={() => handleSelectOption(opt.id)}
-                    className={`p-4 sm:p-4.5 rounded-xl border cursor-pointer transition-all duration-150 flex items-start gap-3.5 active:scale-[0.99] ${optionStyles}`}
+                    className={`w-full text-left p-4 sm:p-4.5 rounded-xl border cursor-pointer transition-all duration-150 flex items-start gap-3.5 active:scale-[0.99] ${optionStyles}`}
                     role="radio"
                     aria-checked={isSelected}
                     tabIndex={0}
                   >
                     {/* Option letter pill */}
-                    <div
+                    <span
                       className={`w-7 h-7 rounded-lg flex items-center justify-center font-mono text-xs font-bold flex-shrink-0 transition-colors ${
                         isSelected
                           ? 'bg-nexus-accent text-white dark:text-[#101316] shadow-xs'
@@ -487,21 +487,21 @@ export const ActiveQuizPage: React.FC = () => {
                       }`}
                     >
                       {displayLetter}
-                    </div>
+                    </span>
 
                     {/* Option Text */}
-                    <div className="flex-1 text-sm text-nexus-text leading-normal pt-0.5">
+                    <span className="flex-1 text-sm text-nexus-text leading-normal pt-0.5">
                       {opt.text}
-                    </div>
+                    </span>
 
                     {/* Practice mode icon indicators */}
                     {isPracticeMode && hasAnswered && (
-                      <div className="flex-shrink-0 pt-0.5">
+                      <span className="flex-shrink-0 pt-0.5">
                         {isCorrect && <CheckCircle2 className="w-5 h-5 text-nexus-success" />}
                         {isSelected && !isCorrect && <XCircle className="w-5 h-5 text-nexus-error" />}
-                      </div>
+                      </span>
                     )}
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -574,7 +574,7 @@ export const ActiveQuizPage: React.FC = () => {
         </div>
 
         {/* Right Column: Contextual Reference, Source Verification & Shortkeys */}
-        <div className="lg:col-span-3 space-y-4">
+        <div className="lg:col-span-2 min-w-0 space-y-4">
           {/* Syllabus Section Info */}
           <Card padding="md">
             <h4 className="text-xs font-semibold text-nexus-text uppercase tracking-wider mb-2 flex items-center gap-1.5">

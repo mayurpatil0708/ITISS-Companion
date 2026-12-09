@@ -258,13 +258,13 @@ export const CommandPalette: React.FC = () => {
       onClick={() => setCommandPaletteOpen(false)}
     >
       <div
-        className="w-full max-w-2xl bg-nexus-surface border border-nexus-border rounded-lg shadow-elevated overflow-hidden flex flex-col max-h-[75vh]"
+        className="w-full max-w-2xl bg-nexus-surface/95 backdrop-blur-2xl border border-nexus-border-strong rounded-3xl shadow-modal overflow-hidden flex flex-col max-h-[75vh] glass-sheen"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
         {/* Search Input Bar */}
         <div className="flex items-center px-4 py-3.5 border-b border-nexus-border bg-nexus-elevated/40">
-          <Search className="w-5 h-5 text-nexus-text-secondary mr-3 flex-shrink-0" />
+          <Search className="w-5 h-5 text-nexus-accent mr-3 flex-shrink-0" />
           <input
             ref={inputRef}
             type="text"
@@ -276,7 +276,7 @@ export const CommandPalette: React.FC = () => {
               setSelectedIndex(0);
             }}
           />
-          <kbd className="hidden sm:inline-block px-2 py-0.5 text-[11px] font-mono text-nexus-text-secondary bg-nexus-elevated border border-nexus-border rounded">
+          <kbd className="hidden sm:inline-block px-2 py-0.5 text-[11px] font-mono text-nexus-text-secondary bg-nexus-elevated border border-nexus-border rounded-md">
             ESC
           </kbd>
         </div>
@@ -295,7 +295,7 @@ export const CommandPalette: React.FC = () => {
                   key={item.id}
                   onClick={() => item.onSelect()}
                   onMouseEnter={() => setSelectedIndex(index)}
-                  className={`flex items-center justify-between px-3 py-2.5 rounded cursor-pointer transition-colors ${
+                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl cursor-pointer transition-colors ${
                     isSelected ? 'bg-nexus-accent/15 text-nexus-text border-l-2 border-nexus-accent' : 'hover:bg-nexus-elevated text-nexus-text-secondary'
                   }`}
                 >
@@ -309,7 +309,7 @@ export const CommandPalette: React.FC = () => {
                     </div>
                   </div>
                   <div className="flex items-center gap-2 flex-shrink-0">
-                    <span className="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-nexus-elevated text-nexus-text-muted border border-nexus-border/50">
+                    <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-nexus-elevated text-nexus-text-muted border border-nexus-border/50">
                       {item.category}
                     </span>
                     {item.shortcut && (
@@ -325,13 +325,13 @@ export const CommandPalette: React.FC = () => {
         </div>
 
         {/* Footer shortcuts hint */}
-        <div className="px-4 py-2 border-t border-nexus-border bg-nexus-elevated/30 flex items-center justify-between text-[11px] text-nexus-text-muted font-mono">
+        <div className="px-4 py-2.5 border-t border-nexus-border bg-nexus-elevated/30 flex items-center justify-between text-[11px] text-nexus-text-muted font-mono">
           <div className="flex items-center gap-3">
             <span>↑↓ Navigate</span>
             <span>↵ Select</span>
             <span>ESC Close</span>
           </div>
-          <div>NEXUS Command Engine</div>
+          <div>ITISS Command Engine</div>
         </div>
       </div>
     </div>

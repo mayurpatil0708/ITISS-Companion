@@ -17,7 +17,7 @@ export const AppLayout: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-nexus-bg text-nexus-text flex flex-col selection:bg-nexus-accent/30 selection:text-white">
-      {/* Sidebar (Desktop + Mobile Drawer) */}
+      <a className="skip-content" href="#workspace-content">Skip to content</a>
       <Sidebar
         isCollapsed={isCollapsed}
         onToggleCollapse={handleToggleCollapse}
@@ -36,7 +36,7 @@ export const AppLayout: React.FC = () => {
           isMobileSidebarOpen={isMobileSidebarOpen}
         />
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto animate-fadeIn focus-visible:outline-none">
+        <main id="workspace-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto animate-fadeIn focus-visible:outline-none">
           <Outlet />
         </main>
       </div>
