@@ -10,9 +10,14 @@ import {
   TopicItem,
   UserPreferences,
   MigrationReport,
+  ProfileId,
+  ProfileProgressMeta,
+  ProfileStudyBackup,
 } from '@/types';
 
 export interface QuestionFilter {
+  /** Required when selection depends on attempts or bookmarks. */
+  profileId?: ProfileId;
   stage?: ExamStage | 'all';
   subject?: Subject | 'all';
   topics?: string[];
@@ -35,10 +40,22 @@ export interface QuestionFilter {
 export interface ResetOptions {
   preserveUserImported?: boolean;
   preserveProgress?: boolean;
+  /** Required when preserveProgress is false to confirm affecting both profiles. */
+  confirmAllProfiles?: boolean;
+}
+
+export type AttemptAccessResult = 'owned' | 'forbidden' | 'not_found';
+
+export interface BackupImportResult {
+  attemptsImported: number;
+  attemptsSkippedConflicts: number;
+  bookmarksImported: number;
+  preferencesRestored: boolean;
+  warnings: string[];
 }
 
 export interface IQuestionRepository {
-  // Questions
+  // Shared Questions
   getAllQuestions(): Promise<Question[]>;
   getQuestions(filter?: QuestionFilter): Promise<Question[]>;
   getQuestionById(id: string): Promise<Question | undefined>;
@@ -47,31 +64,41 @@ export interface IQuestionRepository {
   deleteQuestion(id: string): Promise<void>;
   clearQuestions(): Promise<void>;
 
-  // Attempts & History
-  getAllAttempts(): Promise<AttemptRecord[]>;
-  getAttemptById(id: string): Promise<AttemptRecord | undefined>;
-  saveAttempt(attempt: AttemptRecord): Promise<void>;
-  deleteAttempt(id: string): Promise<void>;
-  clearAttempts(): Promise<void>;
+  // Profile-Scoped Attempts & History (explicit profileId required)
+  getAllAttempts(profileId: ProfileId): Promise<AttemptRecord[]>;
+  getAttemptById(profileId: ProfileId, id: string): Promise<AttemptRecord | undefined>;
+  getAttemptAccess(profileId: ProfileId, id: string): Promise<AttemptAccessResult>;
+  saveAttempt(profileId: ProfileId, attempt: AttemptRecord): Promise<void>;
+  deleteAttempt(profileId: ProfileId, id: string): Promise<void>;
+  clearAttempts(profileId: ProfileId): Promise<void>;
 
-  // Bookmarks
-  getBookmarks(): Promise<BookmarkRecord[]>;
-  toggleBookmark(questionId: string, notes?: string): Promise<boolean>;
-  isBookmarked(questionId: string): Promise<boolean>;
+  // Profile-Scoped Bookmarks (explicit profileId required)
+  getBookmarks(profileId: ProfileId): Promise<BookmarkRecord[]>;
+  toggleBookmark(profileId: ProfileId, questionId: string, notes?: string): Promise<boolean>;
+  saveBookmark(profileId: ProfileId, bookmark: BookmarkRecord): Promise<void>;
+  isBookmarked(profileId: ProfileId, questionId: string): Promise<boolean>;
+  clearBookmarks(profileId: ProfileId): Promise<void>;
 
-  // Topic Inventory
+  // Shared Topic Inventory
   getAllTopics(): Promise<TopicItem[]>;
   saveTopics(topics: TopicItem[]): Promise<void>;
 
-  // Preferences
-  getPreferences(): UserPreferences;
-  savePreferences(prefs: Partial<UserPreferences>): void;
+  // Profile-Scoped Preferences & Metadata
+  getPreferences(profileId: ProfileId): UserPreferences;
+  savePreferences(profileId: ProfileId, prefs: Partial<UserPreferences>): void;
+  getProfileMeta(profileId: ProfileId): Promise<ProfileProgressMeta | null>;
+  saveProfileMeta(profileId: ProfileId, meta: Partial<Omit<ProfileProgressMeta, 'profileId'>>): Promise<void>;
+  resetProfileProgress(profileId: ProfileId): Promise<void>;
 
-  // Seeding, Migration & Reset
+  // Profile Backup & Restore
+  exportProfileBackup(profileId: ProfileId): Promise<ProfileStudyBackup>;
+  importProfileBackup(profileId: ProfileId, rawJson: string | unknown): Promise<BackupImportResult>;
+
+  // Shared Bank Seeding, Migration & Reset
   isSeeded(): Promise<boolean>;
   seedInitialData(): Promise<number>;
   getLastMigrationReport(): MigrationReport | null;
   retryFailedMigrations(): Promise<MigrationReport>;
   resetBuiltInBanks(options?: ResetOptions): Promise<MigrationReport>;
-  resetAllData(): Promise<void>;
+  resetAllData(options?: { confirmAllProfiles?: boolean }): Promise<void>;
 }

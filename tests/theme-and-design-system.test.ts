@@ -9,19 +9,23 @@ describe('ITISS Companion: Dual Design System & Theme Consistency', () => {
   });
 
   it('initializes and persists theme preference without data corruption', () => {
-    // Default or stored preference
-    questionRepository.savePreferences({ theme: 'dark' });
-    let prefs = questionRepository.getPreferences();
+    // Default or stored preference (profile-scoped)
+    questionRepository.savePreferences('mayur', { theme: 'dark' });
+    let prefs = questionRepository.getPreferences('mayur');
     expect(prefs.theme).toBe('dark');
 
     // Switch to Apple light theme
-    questionRepository.savePreferences({ theme: 'light' });
-    prefs = questionRepository.getPreferences();
+    questionRepository.savePreferences('mayur', { theme: 'light' });
+    prefs = questionRepository.getPreferences('mayur');
     expect(prefs.theme).toBe('light');
 
-    // Switch back to Netflix/Spotify dark theme
-    questionRepository.savePreferences({ theme: 'dark' });
-    prefs = questionRepository.getPreferences();
+    // Sakshi retains her own independent default theme
+    const sakshiPrefs = questionRepository.getPreferences('sakshi');
+    expect(sakshiPrefs.theme).toBe('dark');
+
+    // Switch back to Dark Cinema theme
+    questionRepository.savePreferences('mayur', { theme: 'dark' });
+    prefs = questionRepository.getPreferences('mayur');
     expect(prefs.theme).toBe('dark');
   });
 

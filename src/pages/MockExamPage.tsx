@@ -19,6 +19,7 @@ import {
 import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
+import { useApp } from '@/context/AppContext';
 import { QuizService } from '@/services/quiz/quiz.service';
 import { questionRepository } from '@/services/storage/indexeddb.repository';
 import {
@@ -51,6 +52,7 @@ export const MockExamPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { stage: routeStage, moduleSlug } = useParams<{ stage?: string; moduleSlug?: string }>();
+  const { profileId } = useApp();
 
   const initialStage: ExamStage =
     routeStage === 'ccee' ||
@@ -122,7 +124,7 @@ export const MockExamPage: React.FC = () => {
     setLaunchError(null);
     setIsLaunching(true);
     try {
-      const attempt = await QuizService.createBlueprintAttempt(selectedBlueprint, {
+      const attempt = await QuizService.createBlueprintAttempt(profileId, selectedBlueprint, {
         randomizeOptions,
       });
       navigate(`/quiz/${attempt.id}`);

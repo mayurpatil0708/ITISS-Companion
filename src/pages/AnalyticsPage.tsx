@@ -15,7 +15,7 @@ import {
   Cell,
   Legend,
 } from 'recharts';
-import { Flame, ShieldCheck } from 'lucide-react';
+import { Flame, ShieldCheck, Clock, Award, CheckCircle2 } from 'lucide-react';
 import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
@@ -24,11 +24,12 @@ import { MASTERY_BENCHMARKS } from '@/data/exam-patterns';
 import { getSubjectConfig, getSubjectShortTitle, getSubjectStage } from '@/data/subject-registry';
 import { useApp } from '@/context/AppContext';
 import { ExamStage } from '@/types';
+import { formatStudyTime } from '@/utils/format';
 
 export const AnalyticsPage: React.FC = () => {
   const navigate = useNavigate();
   const { stage: routeStage } = useParams<{ stage?: string }>();
-  const { preferences } = useApp();
+  const { profileId, profile, preferences } = useApp();
 
   const initialStage: ExamStage | 'all' =
     routeStage === 'ccee' || routeStage === 'cmce' ? routeStage : 'all';
@@ -46,7 +47,7 @@ export const AnalyticsPage: React.FC = () => {
     (async () => {
       try {
         setIsLoading(true);
-        const stats = await AnalyticsService.getAnalytics({ stage: stageTab });
+        const stats = await AnalyticsService.getAnalytics(profileId, { stage: stageTab });
         if (isMounted) setAnalytics(stats);
       } catch (err) {
         console.error('Failed to calculate analytics', err);
@@ -57,7 +58,7 @@ export const AnalyticsPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [stageTab]);
+  }, [profileId, stageTab]);
 
   if (isLoading || !analytics) {
     return (
@@ -110,9 +111,9 @@ export const AnalyticsPage: React.FC = () => {
       {/* Header & Stage Isolation Tabs */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="workspace-title">Study progress</h1>
+          <h1 className="workspace-title">{profile.displayName}&apos;s study progress</h1>
           <p className="workspace-description">
-            Switch between CMCE and CCEE to inspect isolated accuracy, mastery readiness, and weak areas.
+            Switch between CMCE and CCEE to inspect isolated accuracy, mastery readiness, study time, and weak areas.
           </p>
         </div>
 
@@ -143,10 +144,12 @@ export const AnalyticsPage: React.FC = () => {
         <Card padding="md">
           <span className="text-xs font-medium text-nexus-text-secondary block">Overall Accuracy</span>
           <div className="text-2xl font-bold font-mono text-nexus-accent mt-1">
-            {analytics.overallAccuracyPct}%
+            {analytics.totalAnsweredEvents > 0 ? `${analytics.overallAccuracyPct}%` : 'No attempts'}
           </div>
           <div className="text-[11px] text-nexus-text-muted mt-1">
-            1st attempt: {analytics.firstAttemptAccuracyPct}% • Repeat: {analytics.repeatAccuracyPct}%
+            {analytics.totalAnsweredEvents > 0
+              ? `1st attempt: ${analytics.firstAttemptAccuracyPct}% • Repeat: ${analytics.repeatAccuracyPct}%`
+              : 'Attempt questions to compute accuracy'}
           </div>
         </Card>
 
@@ -172,12 +175,90 @@ export const AnalyticsPage: React.FC = () => {
         </Card>
 
         <Card padding="md">
-          <span className="text-xs font-medium text-nexus-text-secondary block">Sessions ({stageTab.toUpperCase()})</span>
-          <div className="text-2xl font-bold font-mono text-nexus-text mt-1">
-            {analytics.totalAttempts}
+          <span className="text-xs font-medium text-nexus-text-secondary block">Sessions & Study Time</span>
+          <div className="text-2xl font-bold font-mono text-nexus-text mt-1 flex items-center gap-1.5">
+            <Clock className="w-4 h-4 text-nexus-accent" />
+            <span>{formatStudyTime(analytics.totalStudyTimeSeconds)}</span>
           </div>
           <div className="text-[11px] text-nexus-text-muted mt-1">
-            {analytics.completedAttempts} completed • {analytics.bookmarkedCount} bookmarked
+            {analytics.totalAttempts} sessions ({analytics.completedAttempts} done) • {analytics.bookmarkedCount} bookmarked
+          </div>
+        </Card>
+      </div>
+
+      {/* Real-Data Study Targets & Milestones */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card padding="md" className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-semibold text-nexus-text uppercase tracking-wider">
+              Today&apos;s Activity vs Targets
+            </h3>
+            <span className="text-[11px] font-mono text-nexus-text-muted">Recorded today</span>
+          </div>
+          <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="p-3 rounded-lg bg-nexus-elevated/40 border border-nexus-border space-y-1.5">
+              <div className="flex justify-between text-nexus-text-secondary">
+                <span>Questions</span>
+                <span className="font-mono text-nexus-text font-semibold">
+                  {analytics.todayAnsweredCount} / {preferences.dailyQuestionTarget ?? 30}
+                </span>
+              </div>
+              <div className="h-1.5 rounded-full bg-nexus-surface overflow-hidden">
+                <div
+                  className="h-full bg-nexus-accent transition-all"
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      Math.round((analytics.todayAnsweredCount / Math.max(1, preferences.dailyQuestionTarget ?? 30)) * 100)
+                    )}%`,
+                  }}
+                />
+              </div>
+            </div>
+            <div className="p-3 rounded-lg bg-nexus-elevated/40 border border-nexus-border space-y-1.5">
+              <div className="flex justify-between text-nexus-text-secondary">
+                <span>Study Time</span>
+                <span className="font-mono text-nexus-text font-semibold">
+                  {formatStudyTime(analytics.todayStudyTimeSeconds)} / {preferences.dailyMinutesTarget ?? 45}m
+                </span>
+              </div>
+              <div className="h-1.5 rounded-full bg-nexus-surface overflow-hidden">
+                <div
+                  className="h-full bg-nexus-cyan transition-all"
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      Math.round((analytics.todayStudyTimeSeconds / 60 / Math.max(1, preferences.dailyMinutesTarget ?? 45)) * 100)
+                    )}%`,
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        </Card>
+
+        <Card padding="md" className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Award className="w-4 h-4 text-nexus-accent" />
+            <h3 className="text-xs font-semibold text-nexus-text uppercase tracking-wider">
+              Study Milestones
+            </h3>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {analytics.studyMilestones.map((m) => (
+              <div
+                key={m.id}
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] ${
+                  m.achieved
+                    ? 'border-nexus-success/40 bg-nexus-success/10 text-nexus-text font-medium'
+                    : 'border-nexus-border bg-nexus-elevated/40 text-nexus-text-muted'
+                }`}
+                title={m.detail}
+              >
+                <CheckCircle2 className={`w-3.5 h-3.5 ${m.achieved ? 'text-nexus-success' : 'text-nexus-text-muted/50'}`} />
+                <span>{m.label}</span>
+              </div>
+            ))}
           </div>
         </Card>
       </div>

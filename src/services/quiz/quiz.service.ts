@@ -6,6 +6,7 @@ import {
   Subject,
   Difficulty,
   ExamStage,
+  ProfileId,
 } from '@/types';
 import { questionRepository } from '../storage/indexeddb.repository';
 import { ExamPaperBlueprint } from '@/data/exam-patterns';
@@ -103,10 +104,11 @@ export class QuizService {
    * Prioritizes revision items: previously incorrect first, then never attempted, then remaining.
    */
   private static async prioritizeForRevision(
+    profileId: ProfileId,
     questions: Question[],
     randomizeWithinBuckets: boolean
   ): Promise<Question[]> {
-    const attempts = await questionRepository.getAllAttempts();
+    const attempts = await questionRepository.getAllAttempts(profileId);
     const incorrectIds = new Set<string>();
     const attemptedIds = new Set<string>();
 
@@ -142,9 +144,10 @@ export class QuizService {
   /**
    * Generates a new quiz attempt from practice configuration
    */
-  public static async createAttempt(config: PracticeConfig): Promise<AttemptRecord> {
+  public static async createAttempt(profileId: ProfileId, config: PracticeConfig): Promise<AttemptRecord> {
     const eligibleQuestions = this.dedupeQuestions(
       await questionRepository.getQuestions({
+        profileId,
         stage: config.stage,
         subject: config.subject,
         topics: config.topics,
@@ -160,7 +163,7 @@ export class QuizService {
 
     let selectedQuestions = [...eligibleQuestions];
     if (config.prioritizeRevision) {
-      selectedQuestions = await this.prioritizeForRevision(selectedQuestions, config.randomizeQuestions);
+      selectedQuestions = await this.prioritizeForRevision(profileId, selectedQuestions, config.randomizeQuestions);
     } else if (config.randomizeQuestions) {
       selectedQuestions = this.shuffle(selectedQuestions);
     }
@@ -194,6 +197,7 @@ export class QuizService {
 
     const attempt: AttemptRecord = {
       id: `attempt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+      profileId,
       mode: config.mode,
       title: `${subjectTitle} ${modeTitle}`,
       subjectFilter: config.subject,
@@ -209,7 +213,7 @@ export class QuizService {
       items,
     };
 
-    await questionRepository.saveAttempt(attempt);
+    await questionRepository.saveAttempt(profileId, attempt);
     return attempt;
   }
 
@@ -219,6 +223,7 @@ export class QuizService {
    * Guarantees zero duplicate question IDs across the entire generated examination.
    */
   public static async createBlueprintAttempt(
+    profileId: ProfileId,
     blueprint: ExamPaperBlueprint,
     options?: {
       randomizeOptions?: boolean;
@@ -239,6 +244,7 @@ export class QuizService {
     for (const alloc of blueprint.allocations) {
       const pool = this.dedupeQuestions(
         await questionRepository.getQuestions({
+          profileId,
           subject: alloc.subject,
           difficulty,
           selection: selection === 'randomized' ? 'all' : selection,
@@ -289,6 +295,7 @@ export class QuizService {
 
     const attempt: AttemptRecord = {
       id: `attempt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+      profileId,
       mode: 'exam',
       title: blueprint.title,
       subjectFilter: blueprint.allocations.length === 1 ? blueprint.allocations[0].subject : 'all',
@@ -306,7 +313,7 @@ export class QuizService {
       items,
     };
 
-    await questionRepository.saveAttempt(attempt);
+    await questionRepository.saveAttempt(profileId, attempt);
     return attempt;
   }
 
@@ -314,9 +321,14 @@ export class QuizService {
    * Creates a retry practice session scoped strictly to the incorrect questions from a specific attempt.
    */
   public static async createRetryIncorrectAttempt(
+    profileId: ProfileId,
     sourceAttempt: AttemptRecord,
     options?: { randomizeQuestions?: boolean; randomizeOptions?: boolean }
   ): Promise<AttemptRecord> {
+    if (sourceAttempt.profileId !== profileId) {
+      throw new Error('Cannot retry an attempt belonging to a different candidate profile.');
+    }
+
     const incorrectQuestions = this.dedupeQuestions(
       sourceAttempt.items
         .filter((item) => item.selectedOptionId && item.selectedOptionId !== item.originalQuestion.correct_option_id)
@@ -339,6 +351,7 @@ export class QuizService {
 
     const attempt: AttemptRecord = {
       id: `attempt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+      profileId,
       mode: 'practice',
       title: `Retry Incorrect — ${sourceAttempt.title}`,
       subjectFilter: sourceAttempt.subjectFilter,
@@ -350,7 +363,7 @@ export class QuizService {
       items,
     };
 
-    await questionRepository.saveAttempt(attempt);
+    await questionRepository.saveAttempt(profileId, attempt);
     return attempt;
   }
 
@@ -468,10 +481,10 @@ export class QuizService {
   /**
    * Finalizes an attempt submission safely, guarding against duplicate submits
    */
-  public static async submitAttempt(attemptId: string): Promise<AttemptRecord> {
-    const attempt = await questionRepository.getAttemptById(attemptId);
+  public static async submitAttempt(profileId: ProfileId, attemptId: string): Promise<AttemptRecord> {
+    const attempt = await questionRepository.getAttemptById(profileId, attemptId);
     if (!attempt) {
-      throw new Error(`Attempt ${attemptId} not found`);
+      throw new Error(`Attempt ${attemptId} not found for profile ${profileId}`);
     }
 
     if (attempt.isCompleted) {
@@ -491,7 +504,7 @@ export class QuizService {
       unansweredCount: score.unansweredCount,
     };
 
-    await questionRepository.saveAttempt(attempt);
+    await questionRepository.saveAttempt(profileId, attempt);
     return attempt;
   }
 }

@@ -183,9 +183,10 @@ describe('Manifest-Based Safe Migration & Idempotency', () => {
     };
     await repo.saveQuestions([userCustomQ, collidingUserQ]);
 
-    await repo.toggleBookmark('USER-CUSTOM-001');
-    await repo.saveAttempt({
+    await repo.toggleBookmark('mayur', 'USER-CUSTOM-001');
+    await repo.saveAttempt('mayur', {
       id: 'legacy_att_1',
+      profileId: 'mayur',
       mode: 'practice',
       title: 'Legacy CMCE Practice',
       subjectFilter: 'linux',
@@ -209,8 +210,8 @@ describe('Manifest-Based Safe Migration & Idempotency', () => {
     // Verify existing user data & colliding ID preserved untouched
     expect((await repo.getQuestionById(collidingId))?.question_text).toBe('USER MODIFIED VERSION — MUST NOT BE OVERWRITTEN');
     expect(await repo.getQuestionById('USER-CUSTOM-001')).toBeDefined();
-    expect(await repo.isBookmarked('USER-CUSTOM-001')).toBe(true);
-    expect(await repo.getAttemptById('legacy_att_1')).toBeDefined();
+    expect(await repo.isBookmarked('mayur', 'USER-CUSTOM-001')).toBe(true);
+    expect(await repo.getAttemptById('mayur', 'legacy_att_1')).toBeDefined();
 
     // All 446 legacy + 1 user custom + 1 colliding + 7782 final CMCE + 1199 non-conflicting CCEE
     const allAfter = await repo.getAllQuestions();
@@ -266,7 +267,7 @@ describe('CCEE Quiz Engine, Combined Papers, Shuffling, Filtering, Analytics & M
 
   it('launches individual practice quizzes for all 5 CCEE subjects and respects topic/difficulty filters', async () => {
     for (const subj of CCEE_SUBJECT_IDS) {
-      const attempt = await QuizService.createAttempt({
+      const attempt = await QuizService.createAttempt('mayur', {
         stage: 'ccee',
         subject: subj,
         topics: [],
@@ -305,22 +306,22 @@ describe('CCEE Quiz Engine, Combined Papers, Shuffling, Filtering, Analytics & M
       return map;
     };
 
-    const p5 = await QuizService.createBlueprintAttempt(getExamBlueprintById('itiss05')!);
+    const p5 = await QuizService.createBlueprintAttempt('mayur', getExamBlueprintById('itiss05')!);
     expect(p5.items).toHaveLength(40);
     expect(new Set(p5.items.map((i) => i.questionId)).size).toBe(40);
     expect(countBySubject(p5.items)).toEqual({ ndc: 30, 'compliance-audit': 10 });
 
-    const p6 = await QuizService.createBlueprintAttempt(getExamBlueprintById('itiss06')!);
+    const p6 = await QuizService.createBlueprintAttempt('mayur', getExamBlueprintById('itiss06')!);
     expect(p6.items).toHaveLength(40);
     expect(new Set(p6.items.map((i) => i.questionId)).size).toBe(40);
     expect(countBySubject(p6.items)).toEqual({ 'security-concepts': 40 });
 
-    const p7 = await QuizService.createBlueprintAttempt(getExamBlueprintById('itiss07')!);
+    const p7 = await QuizService.createBlueprintAttempt('mayur', getExamBlueprintById('itiss07')!);
     expect(p7.items).toHaveLength(40);
     expect(new Set(p7.items.map((i) => i.questionId)).size).toBe(40);
     expect(countBySubject(p7.items)).toEqual({ 'cyber-forensics': 20, pki: 20 });
 
-    const full = await QuizService.createBlueprintAttempt(getExamBlueprintById('ccee-full-technical')!);
+    const full = await QuizService.createBlueprintAttempt('mayur', getExamBlueprintById('ccee-full-technical')!);
     expect(full.items).toHaveLength(120);
     expect(new Set(full.items.map((i) => i.questionId)).size).toBe(120);
     expect(countBySubject(full.items)).toEqual({
@@ -336,7 +337,7 @@ describe('CCEE Quiz Engine, Combined Papers, Shuffling, Filtering, Analytics & M
   it('refuses cross-subject substitution when a required pool is insufficient', async () => {
     // Request impossible blueprint requiring 150 compliance-audit (only 140 exist)
     await expect(
-      QuizService.createBlueprintAttempt({
+      QuizService.createBlueprintAttempt('mayur', {
         id: 'impossible-paper',
         stage: 'ccee',
         code: 'TEST-SHORT',
@@ -358,7 +359,7 @@ describe('CCEE Quiz Engine, Combined Papers, Shuffling, Filtering, Analytics & M
   });
 
   it('evaluates answers correctly after option shuffling, preserves explanations, persists bookmarks & retries, and isolates CCEE analytics', async () => {
-    const attempt = await QuizService.createAttempt({
+    const attempt = await QuizService.createAttempt('mayur', {
       stage: 'ccee',
       subject: 'pki',
       topics: [],
@@ -388,18 +389,18 @@ describe('CCEE Quiz Engine, Combined Papers, Shuffling, Filtering, Analytics & M
       (o) => o.id !== attempt.items[3].originalQuestion.correct_option_id
     )!.id;
 
-    await questionRepository.saveAttempt(attempt);
-    const submitted = await QuizService.submitAttempt(attempt.id);
+    await questionRepository.saveAttempt('mayur', attempt);
+    const submitted = await QuizService.submitAttempt('mayur', attempt.id);
     expect(submitted.score?.correctCount).toBe(2);
     expect(submitted.score?.incorrectCount).toBe(2);
     expect(submitted.score?.accuracyPct).toBe(50);
 
     // Bookmark persists
-    await questionRepository.toggleBookmark(attempt.items[1].questionId);
-    expect(await questionRepository.isBookmarked(attempt.items[1].questionId)).toBe(true);
+    await questionRepository.toggleBookmark('mayur', attempt.items[1].questionId);
+    expect(await questionRepository.isBookmarked('mayur', attempt.items[1].questionId)).toBe(true);
 
     // Attempt-scoped retry contains strictly the 2 wrong questions from THIS attempt
-    const retry = await QuizService.createRetryIncorrectAttempt(submitted);
+    const retry = await QuizService.createRetryIncorrectAttempt('mayur', submitted);
     expect(retry.items.map((i) => i.questionId).sort()).toEqual(
       [attempt.items[1].questionId, attempt.items[3].questionId].sort()
     );
@@ -408,16 +409,21 @@ describe('CCEE Quiz Engine, Combined Papers, Shuffling, Filtering, Analytics & M
     for (const item of retry.items) {
       item.selectedOptionId = item.originalQuestion.correct_option_id;
     }
-    await questionRepository.saveAttempt(retry);
-    await QuizService.submitAttempt(retry.id);
+    await questionRepository.saveAttempt('mayur', retry);
+    await QuizService.submitAttempt('mayur', retry.id);
 
     // Verify previously_correct filter works
-    const prevCorrect = await questionRepository.getQuestions({ stage: 'ccee', subject: 'pki', selection: 'previously_correct' });
+    const prevCorrect = await questionRepository.getQuestions({
+      profileId: 'mayur',
+      stage: 'ccee',
+      subject: 'pki',
+      selection: 'previously_correct',
+    });
     expect(prevCorrect).toHaveLength(4);
 
     // Verify CCEE analytics are strictly isolated from CMCE analytics
-    const cceeStats = await AnalyticsService.getAnalytics({ stage: 'ccee' });
-    const cmceStats = await AnalyticsService.getAnalytics({ stage: 'cmce' });
+    const cceeStats = await AnalyticsService.getAnalytics('mayur', { stage: 'ccee' });
+    const cmceStats = await AnalyticsService.getAnalytics('mayur', { stage: 'cmce' });
 
     expect(cceeStats.totalQuestions).toBe(1200);
     expect(cceeStats.distinctAttemptedQuestions).toBe(4);

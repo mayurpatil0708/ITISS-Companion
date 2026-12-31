@@ -84,6 +84,7 @@ describe('QuizService & Scoring Engine', () => {
   it('accurately calculates raw score, percentage, correct and incorrect answers', () => {
     const mockAttempt: AttemptRecord = {
       id: 'test_attempt_1',
+      profileId: 'mayur',
       mode: 'practice',
       title: 'Practice Test',
       subjectFilter: 'all',
@@ -189,6 +190,7 @@ describe('QuizService & Scoring Engine', () => {
     // Candidate selects the 4th option (SIGKILL, which has stable id D)
     const mockAttempt: AttemptRecord = {
       id: 'test_attempt_scramble',
+      profileId: 'mayur',
       mode: 'practice',
       title: 'Scramble Test',
       subjectFilter: 'all',

@@ -14,6 +14,7 @@ import {
   Filter,
   FileText,
   AlertCircle,
+  ShieldAlert,
   Award,
 } from 'lucide-react';
 import { Card } from '@/components/common/Card';
@@ -29,32 +30,51 @@ import { AttemptRecord, QuestionOption, Difficulty } from '@/types';
 export const ResultsPage: React.FC = () => {
   const { attemptId } = useParams<{ attemptId: string }>();
   const navigate = useNavigate();
-  const { preferences, toggleBookmark, isBookmarked } = useApp();
+  const { profileId, profile, preferences, toggleBookmark, isBookmarked } = useApp();
 
   const [attempt, setAttempt] = useState<AttemptRecord | null>(null);
   const [breakdown, setBreakdown] = useState<QuizScoreBreakdown | null>(null);
+  const [accessState, setAccessState] = useState<'loading' | 'ok' | 'forbidden' | 'not_found'>('loading');
   const [filter, setFilter] = useState<'all' | 'incorrect' | 'unanswered' | 'correct' | 'bookmarked'>('all');
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   useEffect(() => {
     let isMounted = true;
+    const currentProfileId = profileId;
     (async () => {
-      if (!attemptId) return;
+      if (!attemptId) {
+        if (isMounted) {
+          setAccessState('not_found');
+          setIsLoading(false);
+        }
+        return;
+      }
       try {
-        const att = await questionRepository.getAttemptById(attemptId);
+        const access = await questionRepository.getAttemptAccess(currentProfileId, attemptId);
+        if (!isMounted) return;
+        if (access === 'forbidden') {
+          setAccessState('forbidden');
+          return;
+        }
+        if (access === 'not_found') {
+          setAccessState('not_found');
+          return;
+        }
+
+        const att = await questionRepository.getAttemptById(currentProfileId, attemptId);
+        if (!isMounted) return;
         if (!att) {
-          alert('Attempt record not found');
-          navigate('/');
+          setAccessState('not_found');
           return;
         }
 
         const stats = QuizService.calculateScore(att);
-        if (isMounted) {
-          setAttempt(att);
-          setBreakdown(stats);
-        }
+        setAttempt(att);
+        setBreakdown(stats);
+        setAccessState('ok');
       } catch (err) {
         console.error('Failed to load attempt results', err);
+        if (isMounted) setAccessState('not_found');
       } finally {
         if (isMounted) setIsLoading(false);
       }
@@ -62,13 +82,45 @@ export const ResultsPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [attemptId, navigate]);
+  }, [attemptId, profileId, navigate]);
 
-  if (isLoading || !attempt || !breakdown) {
+  if (isLoading) {
     return (
       <div className="py-20 text-center animate-pulse">
         <div className="w-10 h-10 border-2 border-nexus-accent border-t-transparent rounded-full animate-spin mx-auto mb-3" />
         <p className="text-xs font-mono text-nexus-text-secondary">Evaluating scorecard and analysis...</p>
+      </div>
+    );
+  }
+
+  if (accessState === 'forbidden') {
+    return (
+      <div className="max-w-lg mx-auto py-16 animate-fadeIn">
+        <Card padding="lg" className="text-center space-y-4 border-nexus-error/40">
+          <div className="w-12 h-12 rounded-2xl bg-nexus-error/15 text-nexus-error flex items-center justify-center mx-auto">
+            <ShieldAlert className="w-6 h-6" />
+          </div>
+          <h1 className="text-xl font-bold text-nexus-text">Result Access Restricted</h1>
+          <p className="text-sm text-nexus-text-secondary leading-relaxed">
+            This examination result belongs to another candidate profile and cannot be viewed under{' '}
+            {profile.displayName}&apos;s workspace.
+          </p>
+          <Button onClick={() => navigate('/')}>Return to Dashboard</Button>
+        </Card>
+      </div>
+    );
+  }
+
+  if (accessState === 'not_found' || !attempt || !breakdown) {
+    return (
+      <div className="max-w-lg mx-auto py-16 animate-fadeIn">
+        <Card padding="lg" className="text-center space-y-4">
+          <h1 className="text-xl font-bold text-nexus-text">Result Not Found</h1>
+          <p className="text-sm text-nexus-text-secondary">
+            We could not find this result in {profile.displayName}&apos;s history.
+          </p>
+          <Button onClick={() => navigate('/')}>Return to Dashboard</Button>
+        </Card>
       </div>
     );
   }
@@ -87,7 +139,7 @@ export const ResultsPage: React.FC = () => {
   // Retry incorrect questions scoped strictly to THIS attempt
   const handleRetryIncorrect = async () => {
     try {
-      const newAttempt = await QuizService.createRetryIncorrectAttempt(attempt, {
+      const newAttempt = await QuizService.createRetryIncorrectAttempt(profileId, attempt, {
         randomizeQuestions: true,
         randomizeOptions: false,
       });

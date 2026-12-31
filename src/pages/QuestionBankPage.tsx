@@ -66,6 +66,7 @@ export const QuestionBankPage: React.FC = () => {
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [resetPreserveImported, setResetPreserveImported] = useState(true);
   const [resetPreserveProgress, setResetPreserveProgress] = useState(true);
+  const [resetConfirmAllProfiles, setResetConfirmAllProfiles] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
   const loadQuestions = async () => {
@@ -280,15 +281,20 @@ export const QuestionBankPage: React.FC = () => {
   };
 
   const handleRestoreBuiltInBanks = async () => {
+    if (!resetPreserveProgress && !resetConfirmAllProfiles) {
+      return;
+    }
     setIsProcessingImport(true);
     try {
       const report = await questionRepository.resetBuiltInBanks({
         preserveUserImported: resetPreserveImported,
         preserveProgress: resetPreserveProgress,
+        confirmAllProfiles: !resetPreserveProgress && resetConfirmAllProfiles,
       });
       await loadQuestions();
       await refreshAppData();
       setIsResetModalOpen(false);
+      setResetConfirmAllProfiles(false);
       addNotification({
         type: report.status === 'complete' ? 'success' : 'warning',
         title: report.status === 'complete' ? 'Built-in Banks Restored' : 'Restore Incomplete',
@@ -823,14 +829,14 @@ export const QuestionBankPage: React.FC = () => {
 
       {/* Delete Confirmation Modal */}
       {deleteTargetId && (
-        <Modal isOpen={!!deleteTargetId} onClose={() => setDeleteTargetId(null)} title="Confirm Question Deletion" maxWidth="sm">
+        <Modal isOpen={!!deleteTargetId} onClose={() => setDeleteTargetId(null)} title="Confirm Shared Question Deletion" maxWidth="sm">
           <div className="space-y-4">
             <p className="text-xs text-nexus-text-secondary leading-relaxed">
-              Remove question <strong className="text-nexus-text">{deleteTargetId}</strong> from your local database?
+              Remove question <strong className="text-nexus-text">{deleteTargetId}</strong> from the shared local database? This affects <strong className="text-nexus-text">both Mayur and Sakshi</strong>.
             </p>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" size="sm" onClick={() => setDeleteTargetId(null)}>Cancel</Button>
-              <Button variant="danger" size="sm" onClick={() => handleDeleteQuestion(deleteTargetId)}>Delete Question</Button>
+              <Button variant="danger" size="sm" onClick={() => handleDeleteQuestion(deleteTargetId)}>Delete Shared Question</Button>
             </div>
           </div>
         </Modal>
@@ -838,12 +844,20 @@ export const QuestionBankPage: React.FC = () => {
 
       {/* Restore Built-in Seed Banks Modal (clearly distinguishes seed banks vs user imports vs progress) */}
       {isResetModalOpen && (
-        <Modal isOpen={isResetModalOpen} onClose={() => setIsResetModalOpen(false)} title="Restore Built-in Question Banks" maxWidth="md">
+        <Modal
+          isOpen={isResetModalOpen}
+          onClose={() => {
+            setIsResetModalOpen(false);
+            setResetConfirmAllProfiles(false);
+          }}
+          title="Restore Shared Built-in Question Banks"
+          maxWidth="md"
+        >
           <div className="space-y-4">
             <div className="p-3 rounded bg-amber-500/15 border border-amber-500/30 flex items-start gap-2.5 text-xs text-amber-700 dark:text-amber-300">
               <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
               <div>
-                Re-loads built-in seed banks ({EXPECTED_CMCE_TOTAL.toLocaleString()} CMCE verified + {EXPECTED_CCEE_TOTAL.toLocaleString()} CCEE syllabus-based practice questions). Existing banks are only replaced after replacement files load and pass validation.
+                The question bank is shared by <strong>both Mayur and Sakshi</strong>. Re-loads built-in seed banks ({EXPECTED_CMCE_TOTAL.toLocaleString()} CMCE verified + {EXPECTED_CCEE_TOTAL.toLocaleString()} CCEE syllabus-based practice questions) only after replacement files load and pass validation.
               </div>
             </div>
 
@@ -861,16 +875,48 @@ export const QuestionBankPage: React.FC = () => {
                 <input
                   type="checkbox"
                   checked={resetPreserveProgress}
-                  onChange={(e) => setResetPreserveProgress(e.target.checked)}
+                  onChange={(e) => {
+                    setResetPreserveProgress(e.target.checked);
+                    if (e.target.checked) setResetConfirmAllProfiles(false);
+                  }}
                   className="rounded text-nexus-accent"
                 />
-                <span>Keep attempts, bookmarks, and progress history</span>
+                <span>Keep attempts, bookmarks, and progress history for both profiles</span>
               </label>
+
+              {!resetPreserveProgress && (
+                <label className="flex items-start gap-2 p-2.5 rounded-lg border border-nexus-error/40 bg-nexus-error/10 text-nexus-error cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={resetConfirmAllProfiles}
+                    onChange={(e) => setResetConfirmAllProfiles(e.target.checked)}
+                    className="rounded mt-0.5 accent-red-500"
+                  />
+                  <span>
+                    I understand this will delete study attempts and bookmarks for <strong>BOTH Mayur and Sakshi</strong>.
+                  </span>
+                </label>
+              )}
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
-              <Button variant="outline" size="sm" onClick={() => setIsResetModalOpen(false)}>Cancel</Button>
-              <Button variant="cyan" size="sm" isLoading={isProcessingImport} onClick={handleRestoreBuiltInBanks}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setIsResetModalOpen(false);
+                  setResetConfirmAllProfiles(false);
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="cyan"
+                size="sm"
+                disabled={!resetPreserveProgress && !resetConfirmAllProfiles}
+                isLoading={isProcessingImport}
+                onClick={handleRestoreBuiltInBanks}
+              >
                 Restore Built-in Banks
               </Button>
             </div>

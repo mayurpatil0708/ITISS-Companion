@@ -11,6 +11,7 @@ describe('AnalyticsService Calculations', () => {
     const attempts: AttemptRecord[] = [
       {
         id: '1',
+        profileId: 'mayur',
         mode: 'practice',
         title: 'T1',
         subjectFilter: 'all',
@@ -22,6 +23,7 @@ describe('AnalyticsService Calculations', () => {
       },
       {
         id: '2',
+        profileId: 'mayur',
         mode: 'practice',
         title: 'T2',
         subjectFilter: 'all',
@@ -33,6 +35,7 @@ describe('AnalyticsService Calculations', () => {
       },
       {
         id: '3',
+        profileId: 'mayur',
         mode: 'practice',
         title: 'T3',
         subjectFilter: 'all',
@@ -53,6 +56,7 @@ describe('AnalyticsService Calculations', () => {
     const attempts: AttemptRecord[] = [
       {
         id: '1',
+        profileId: 'mayur',
         mode: 'practice',
         title: 'Old Attempt',
         subjectFilter: 'all',

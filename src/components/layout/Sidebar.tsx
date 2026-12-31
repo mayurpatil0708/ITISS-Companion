@@ -90,7 +90,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }, [isMobileOpen, onCloseMobile]);
   const location = useLocation();
   const navigate = useNavigate();
-  const { totalQuestionsCount } = useApp();
+  const { totalQuestionsCount, profile } = useApp();
   const { currentStage, setStage, clearStage } = useExamStage();
   const { theme } = useTheme();
 
@@ -346,13 +346,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Bottom Status */}
       {!isCollapsed && (
-        <div className="p-3 m-2 rounded bg-nexus-elevated/40 border border-nexus-border/60">
-          <div className="text-[11px] text-nexus-text-muted leading-normal">
-            {APP_CONFIG.tagline}
+        <div className="p-3 m-2 rounded-xl bg-nexus-elevated/40 border border-nexus-border/60 space-y-2">
+          <div className="flex items-center gap-2.5">
+            <div
+              className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold flex-shrink-0 ${profile.avatarBgClass}`}
+              aria-hidden="true"
+            >
+              {profile.avatarInitials}
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-nexus-text truncate">{profile.displayName}</div>
+              <div className="text-[10px] font-mono text-nexus-text-muted">{profile.role}</div>
+            </div>
           </div>
           {totalQuestionsCount > 0 && (
-            <div className="text-[10px] font-mono text-nexus-text-secondary mt-2 flex items-center justify-between">
-              <span>Question Bank:</span>
+            <div className="text-[10px] font-mono text-nexus-text-secondary pt-1.5 border-t border-nexus-border/50 flex items-center justify-between">
+              <span>Shared Bank:</span>
               <span className="text-nexus-cyan font-bold">{totalQuestionsCount.toLocaleString()}</span>
             </div>
           )}

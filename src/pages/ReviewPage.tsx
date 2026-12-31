@@ -31,7 +31,7 @@ const PAGE_SIZE = 25;
 export const ReviewPage: React.FC = () => {
   const navigate = useNavigate();
   const { stage: routeStage, moduleSlug } = useParams<{ stage?: string; moduleSlug?: string }>();
-  const { bookmarks, toggleBookmark, isBookmarked } = useApp();
+  const { profileId, bookmarks, toggleBookmark, isBookmarked } = useApp();
 
   const initialStage: ExamStage | 'all' =
     routeStage === 'ccee' || routeStage === 'cmce' ? routeStage : 'all';
@@ -58,9 +58,10 @@ export const ReviewPage: React.FC = () => {
     let isMounted = true;
     (async () => {
       try {
+        const currentProfileId = profileId;
         const [questions, attempts] = await Promise.all([
           questionRepository.getAllQuestions(),
-          questionRepository.getAllAttempts(),
+          questionRepository.getAllAttempts(currentProfileId),
         ]);
 
         const missed = new Set<string>();
@@ -85,7 +86,7 @@ export const ReviewPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [profileId]);
 
   const questionMap = useMemo(() => {
     return new Map(allQuestions.map((q) => [q.question_id, q]));
@@ -130,7 +131,7 @@ export const ReviewPage: React.FC = () => {
     if (targetQuestions.length === 0) return;
 
     try {
-      const attempt = await QuizService.createAttempt({
+      const attempt = await QuizService.createAttempt(profileId, {
         stage: stageFilter,
         subject: subjectFilter,
         topics: [],

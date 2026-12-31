@@ -21,6 +21,7 @@ import {
 import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
+import { useApp } from '@/context/AppContext';
 import { questionRepository } from '@/services/storage/indexeddb.repository';
 import { QuizService, PracticeConfig } from '@/services/quiz/quiz.service';
 import {
@@ -66,6 +67,7 @@ export const PracticeSetupPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { stage: routeStageParam, moduleSlug } = useParams<{ stage?: string; moduleSlug?: string }>();
+  const { profileId } = useApp();
 
   // Determine stage from route or query
   const detectedRouteStage: ExamStage | 'all' = useMemo(() => {
@@ -318,6 +320,7 @@ export const PracticeSetupPage: React.FC = () => {
         }
 
         const matches = await questionRepository.getQuestions({
+          profileId,
           stage: stageFilter,
           subject,
           topics: selectedTopics.length > 0 ? selectedTopics : undefined,
@@ -334,7 +337,7 @@ export const PracticeSetupPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [stageFilter, subject, selectedTopics, selectedSubtopics, difficulty, selection, allQuestions]);
+  }, [profileId, stageFilter, subject, selectedTopics, selectedSubtopics, difficulty, selection, allQuestions]);
 
   // Filtered topics for search (includes syllabus session metadata!)
   const filteredTopics = useMemo(() => {
@@ -402,7 +405,7 @@ export const PracticeSetupPage: React.FC = () => {
         timeLimitMinutes: enableTimer ? timerMinutes : undefined,
       };
 
-      const attempt = await QuizService.createAttempt(config);
+      const attempt = await QuizService.createAttempt(profileId, config);
       navigate(`/quiz/${attempt.id}`);
     } catch (err: unknown) {
       console.error(err);

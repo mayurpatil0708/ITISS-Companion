@@ -16,6 +16,7 @@ import {
 import { getExamBlueprintForModuleSlug } from '@/data/exam-patterns';
 import { getModuleContentManifest, ModuleContentManifest } from '@/data/module-content';
 import { useExamStage } from '@/context/ExamStageContext';
+import { useApp } from '@/context/AppContext';
 import { questionRepository } from '@/services/storage/indexeddb.repository';
 import { AnalyticsService, SubjectAnalytics } from '@/services/analytics/analytics.service';
 import { AttemptRecord, Question, TopicItem } from '@/types';
@@ -61,6 +62,7 @@ export const ModuleWorkspacePage: React.FC = () => {
   const { stage, moduleSlug } = useParams<{ stage: string; moduleSlug: string }>();
   const navigate = useNavigate();
   const { currentStage, setStage } = useExamStage();
+  const { profileId, updateProfileMeta } = useApp();
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('overview');
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -103,13 +105,18 @@ export const ModuleWorkspacePage: React.FC = () => {
     async function loadModuleData(mod: ModuleDefinition) {
       try {
         setIsLoading(true);
+        const currentProfileId = profileId;
         const [allQuestions, allAttempts, allTopics, allBookmarks, stageAnalytics] = await Promise.all([
           questionRepository.getAllQuestions(),
-          questionRepository.getAllAttempts(),
+          questionRepository.getAllAttempts(currentProfileId),
           questionRepository.getAllTopics(),
-          questionRepository.getBookmarks(),
-          AnalyticsService.getAnalytics({ stage: mod.examStage }),
+          questionRepository.getBookmarks(currentProfileId),
+          AnalyticsService.getAnalytics(currentProfileId, { stage: mod.examStage }),
         ]);
+        void updateProfileMeta({
+          lastVisitedStage: mod.examStage,
+          lastVisitedSubject: mod.subjectMapping[0],
+        });
 
         if (!isMounted) return;
 
@@ -180,7 +187,7 @@ export const ModuleWorkspacePage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [module]);
+  }, [module, profileId, updateProfileMeta]);
 
   // Dynamic categories strictly belonging to this module (called unconditionally before early returns)
   const categoriesList = useMemo(() => {
@@ -188,7 +195,7 @@ export const ModuleWorkspacePage: React.FC = () => {
     return module.categories && module.categories.length > 0
       ? module.categories
       : getModuleCategories(module.id);
-  }, [module]);
+  }, [module, profileId, updateProfileMeta]);
 
   const moduleCategories = useMemo(() => {
     if (!module) return [];

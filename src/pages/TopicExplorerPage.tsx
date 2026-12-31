@@ -20,6 +20,7 @@ import {
 import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
+import { useApp } from '@/context/AppContext';
 import { questionRepository } from '@/services/storage/indexeddb.repository';
 import {
   CCEE_SUBJECT_IDS,
@@ -98,6 +99,7 @@ const renderSubjectIcon = (subject: Subject) => {
 export const TopicExplorerPage: React.FC = () => {
   const navigate = useNavigate();
   const { stage: routeStage, moduleSlug } = useParams<{ stage?: string; moduleSlug?: string }>();
+  const { profileId } = useApp();
 
   const initialStage: ExamStage | 'all' =
     routeStage === 'ccee' || routeStage === 'cmce' ? routeStage : 'all';
@@ -124,10 +126,11 @@ export const TopicExplorerPage: React.FC = () => {
     let isMounted = true;
     (async () => {
       try {
+        const currentProfileId = profileId;
         const [allTopics, allQuestions, allAttempts] = await Promise.all([
           questionRepository.getAllTopics(),
           questionRepository.getAllQuestions(),
-          questionRepository.getAllAttempts(),
+          questionRepository.getAllAttempts(currentProfileId),
         ]);
 
         const qStats = new Map<string, { attempted: number; correct: number }>();
@@ -163,7 +166,7 @@ export const TopicExplorerPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [initialStage]);
+  }, [initialStage, profileId]);
 
   // Organize questions into full Stage -> Subject -> Topic -> Subtopic -> Questions hierarchy
   const hierarchyNodes = useMemo(() => {

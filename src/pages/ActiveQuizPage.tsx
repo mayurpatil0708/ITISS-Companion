@@ -26,17 +26,21 @@ import { Badge } from '@/components/common/Badge';
 import { Modal } from '@/components/common/Modal';
 import { FormattedQuestionText } from '@/components/common/FormattedQuestionText';
 import { useApp } from '@/context/AppContext';
+import { useAuth } from '@/context/AuthContext';
 import { questionRepository } from '@/services/storage/indexeddb.repository';
 import { QuizService } from '@/services/quiz/quiz.service';
 import { getOriginLabel, getQuestionOrigin, getSubjectDisplayName } from '@/data/subject-registry';
 import { AttemptRecord, QuizQuestionItem, QuestionOption } from '@/types';
+import { ShieldAlert as LockAlert } from 'lucide-react';
 
 export const ActiveQuizPage: React.FC = () => {
   const { quizId } = useParams<{ quizId: string }>();
   const navigate = useNavigate();
-  const { toggleBookmark, isBookmarked, addNotification } = useApp();
+  const { profileId, profile, toggleBookmark, isBookmarked } = useApp();
+  const { registerBeforeLeaveCallback } = useAuth();
 
   const [attempt, setAttempt] = useState<AttemptRecord | null>(null);
+  const [accessState, setAccessState] = useState<'loading' | 'ok' | 'forbidden' | 'not_found'>('loading');
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [showSubmitModal, setShowSubmitModal] = useState<boolean>(false);
@@ -45,27 +49,74 @@ export const ActiveQuizPage: React.FC = () => {
   const [showNavigatorDrawer, setShowNavigatorDrawer] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
+  const attemptRef = useRef<AttemptRecord | null>(null);
+  const elapsedRef = useRef<number>(0);
+  const isLeavingRef = useRef<boolean>(false);
+  attemptRef.current = attempt;
+  elapsedRef.current = elapsedSeconds;
+
+  // Flush active quiz progress and stop timer before logout / profile switch
+  useEffect(() => {
+    const activeId = profileId;
+    return registerBeforeLeaveCallback(async () => {
+      isLeavingRef.current = true;
+      setIsTimerPaused(true);
+      const current = attemptRef.current;
+      if (current && !current.isCompleted && current.profileId === activeId) {
+        await questionRepository.saveAttempt(activeId, {
+          ...current,
+          timeSpentSeconds: elapsedRef.current,
+        });
+      }
+    });
+  }, [profileId, registerBeforeLeaveCallback]);
+
   // Auto-save timer tick
   useEffect(() => {
-    let interval: any;
-    if (attempt && !attempt.isCompleted && !isTimerPaused) {
+    let interval: ReturnType<typeof setInterval> | undefined;
+    if (attempt && !attempt.isCompleted && !isTimerPaused && !isLeavingRef.current) {
       interval = setInterval(() => {
-        setElapsedSeconds((prev) => prev + 1);
+        if (!isLeavingRef.current) {
+          setElapsedSeconds((prev) => prev + 1);
+        }
       }, 1000);
     }
-    return () => clearInterval(interval);
+    return () => {
+      if (interval) clearInterval(interval);
+    };
   }, [attempt, isTimerPaused]);
 
-  // Load attempt from database
+  // Load attempt from database with strict ownership check
   useEffect(() => {
     let isMounted = true;
+    const currentProfileId = profileId;
     (async () => {
-      if (!quizId) return;
+      if (!quizId) {
+        if (isMounted) {
+          setAccessState('not_found');
+          setIsLoading(false);
+        }
+        return;
+      }
       try {
-        const loaded = await questionRepository.getAttemptById(quizId);
+        const access = await questionRepository.getAttemptAccess(currentProfileId, quizId);
+        if (!isMounted) return;
+
+        if (access === 'forbidden') {
+          setAccessState('forbidden');
+          setIsLoading(false);
+          return;
+        }
+        if (access === 'not_found') {
+          setAccessState('not_found');
+          setIsLoading(false);
+          return;
+        }
+
+        const loaded = await questionRepository.getAttemptById(currentProfileId, quizId);
+        if (!isMounted) return;
         if (!loaded) {
-          alert('Attempt not found');
-          navigate('/');
+          setAccessState('not_found');
           return;
         }
 
@@ -74,15 +125,14 @@ export const ActiveQuizPage: React.FC = () => {
           return;
         }
 
-        if (isMounted) {
-          setAttempt(loaded);
-          setElapsedSeconds(loaded.timeSpentSeconds || 0);
-          // Default to first unanswered or index 0
-          const firstUnanswered = loaded.items.findIndex((item) => !item.selectedOptionId);
-          setCurrentIndex(firstUnanswered !== -1 ? firstUnanswered : 0);
-        }
+        setAttempt(loaded);
+        setElapsedSeconds(loaded.timeSpentSeconds || 0);
+        setAccessState('ok');
+        const firstUnanswered = loaded.items.findIndex((item) => !item.selectedOptionId);
+        setCurrentIndex(firstUnanswered !== -1 ? firstUnanswered : 0);
       } catch (err) {
         console.error('Failed to load quiz attempt', err);
+        if (isMounted) setAccessState('not_found');
       } finally {
         if (isMounted) setIsLoading(false);
       }
@@ -90,24 +140,31 @@ export const ActiveQuizPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [quizId, navigate]);
+  }, [quizId, profileId, navigate]);
 
   // Persist attempt progress to storage periodically and before unloading
   const persistProgress = useCallback(
     async (currentAttempt: AttemptRecord, timeSpent: number) => {
+      if (isLeavingRef.current || currentAttempt.profileId !== profileId) return;
       const updated: AttemptRecord = {
         ...currentAttempt,
         timeSpentSeconds: timeSpent,
       };
-      await questionRepository.saveAttempt(updated);
+      await questionRepository.saveAttempt(profileId, updated);
     },
-    []
+    [profileId]
   );
 
   // Persist on elapsed time changes (every 5 seconds)
   useEffect(() => {
-    if (attempt && !attempt.isCompleted && elapsedSeconds > 0 && elapsedSeconds % 5 === 0) {
-      persistProgress(attempt, elapsedSeconds);
+    if (
+      attempt &&
+      !attempt.isCompleted &&
+      !isLeavingRef.current &&
+      elapsedSeconds > 0 &&
+      elapsedSeconds % 5 === 0
+    ) {
+      void persistProgress(attempt, elapsedSeconds);
     }
   }, [elapsedSeconds, attempt, persistProgress]);
 
@@ -157,11 +214,43 @@ export const ActiveQuizPage: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [showSubmitModal, orderedDisplayOptions, currentItem, currentIndex, items]);
 
-  if (isLoading || !attempt) {
+  if (isLoading) {
     return (
       <div className="py-20 text-center animate-pulse">
         <div className="w-10 h-10 border-2 border-nexus-accent border-t-transparent rounded-full animate-spin mx-auto mb-3" />
         <p className="text-xs font-mono text-nexus-text-secondary">Loading examination environment...</p>
+      </div>
+    );
+  }
+
+  if (accessState === 'forbidden') {
+    return (
+      <div className="max-w-lg mx-auto py-16 animate-fadeIn">
+        <Card padding="lg" className="text-center space-y-4 border-nexus-error/40">
+          <div className="w-12 h-12 rounded-2xl bg-nexus-error/15 text-nexus-error flex items-center justify-center mx-auto">
+            <LockAlert className="w-6 h-6" />
+          </div>
+          <h1 className="text-xl font-bold text-nexus-text">Access Restricted</h1>
+          <p className="text-sm text-nexus-text-secondary leading-relaxed">
+            This quiz session does not belong to {profile.displayName}&apos;s profile. Switch to the owning
+            candidate profile to resume it.
+          </p>
+          <Button onClick={() => navigate('/')}>Return to Dashboard</Button>
+        </Card>
+      </div>
+    );
+  }
+
+  if (accessState === 'not_found' || !attempt) {
+    return (
+      <div className="max-w-lg mx-auto py-16 animate-fadeIn">
+        <Card padding="lg" className="text-center space-y-4">
+          <h1 className="text-xl font-bold text-nexus-text">Session Not Found</h1>
+          <p className="text-sm text-nexus-text-secondary">
+            We could not find this quiz session in {profile.displayName}&apos;s history.
+          </p>
+          <Button onClick={() => navigate('/')}>Return to Dashboard</Button>
+        </Card>
       </div>
     );
   }
@@ -194,7 +283,7 @@ export const ActiveQuizPage: React.FC = () => {
     };
 
     setAttempt(updatedAttempt);
-    await questionRepository.saveAttempt(updatedAttempt);
+    await questionRepository.saveAttempt(profileId, updatedAttempt);
   };
 
   const handleToggleMarkForReview = async () => {
@@ -213,7 +302,7 @@ export const ActiveQuizPage: React.FC = () => {
     };
 
     setAttempt(updatedAttempt);
-    await questionRepository.saveAttempt(updatedAttempt);
+    await questionRepository.saveAttempt(profileId, updatedAttempt);
   };
 
   const handlePrev = () => {
@@ -233,7 +322,7 @@ export const ActiveQuizPage: React.FC = () => {
     try {
       // Save final time spent
       await persistProgress(attempt, elapsedSeconds);
-      const finished = await QuizService.submitAttempt(attempt.id);
+      const finished = await QuizService.submitAttempt(profileId, attempt.id);
       navigate(`/results/${finished.id}`, { replace: true });
     } catch (err: unknown) {
       console.error('Submission failed', err);

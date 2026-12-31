@@ -9,9 +9,26 @@ import {
   MigrationReport,
   BankMigrationDiagnostic,
   QuestionOrigin,
+  ProfileId,
+  ProfileProgressMeta,
+  ProfileStudyBackup,
+  ProfileBackupSchema,
 } from '@/types';
-import { IQuestionRepository, QuestionFilter, ResetOptions } from './repository.interface';
+import {
+  AttemptAccessResult,
+  BackupImportResult,
+  IQuestionRepository,
+  QuestionFilter,
+  ResetOptions,
+} from './repository.interface';
 import { APP_CONFIG } from '@/config/app.config';
+import {
+  DEFAULT_LEGACY_OWNER_PROFILE_ID,
+  getPreferencesStorageKey,
+  getProfileById,
+  getStageStorageKey,
+  isValidProfileId,
+} from '@/config/profiles.config';
 import {
   BUILT_IN_QUESTION_BANKS,
   BuiltInBankSpec,
@@ -29,11 +46,14 @@ import windowsBank from '@/data/seed/windows_question_bank.json';
 import crossBank from '@/data/seed/cross_platform_question_bank.json';
 import topicInventory from '@/data/seed/topic_inventory.json';
 
-const DB_NAME = 'nexus_cmce_database';
-const DB_VERSION = 2; // No schema change required: metadata store tracks bank manifest state
-const PREFS_STORAGE_KEY = 'nexus_user_preferences';
+export const DB_NAME = 'nexus_cmce_database';
+export const DB_VERSION = 3; // v3: adds profileId ownership to attempts & composite-key profile_bookmarks store
+const LEGACY_PREFS_STORAGE_KEY = 'nexus_user_preferences';
 const BANK_MANIFEST_STATE_KEY = 'bank_manifest_state';
 const BANK_MANIFEST_VERSION = '3.0.0';
+const PROFILE_MIGRATION_V3_KEY = 'profile_migration_v3';
+export const BOOKMARKS_STORE = 'profile_bookmarks';
+export const LEGACY_BOOKMARKS_STORE = 'bookmarks';
 
 interface InstalledBankRecord {
   version: string;
@@ -61,15 +81,52 @@ export interface MigrateOptions {
   retryOnlyFailed?: boolean;
 }
 
-const DEFAULT_PREFERENCES: UserPreferences = {
-  theme: 'dark',
-  userName: 'Admin Candidate',
-  sidebarCollapsed: false,
-  practicePassingThreshold: APP_CONFIG.defaultPassingThreshold,
-  soundEnabled: true,
-  keyboardShortcutsEnabled: true,
-  defaultTimerMinutes: 30,
-};
+function getDefaultPreferencesForProfile(profileId: ProfileId): UserPreferences {
+  const profile = getProfileById(profileId);
+  return {
+    theme: 'dark',
+    userName: profile.displayName,
+    sidebarCollapsed: false,
+    practicePassingThreshold: APP_CONFIG.defaultPassingThreshold,
+    soundEnabled: true,
+    keyboardShortcutsEnabled: true,
+    defaultTimerMinutes: 30,
+    dailyQuestionTarget: 30,
+    dailyMinutesTarget: 45,
+  };
+}
+
+function sanitizePreferences(raw: Partial<UserPreferences> & Record<string, unknown>): Partial<UserPreferences> {
+  const allowed: Partial<UserPreferences> = {};
+  if (raw.theme === 'dark' || raw.theme === 'light' || raw.theme === 'system') allowed.theme = raw.theme;
+  if (typeof raw.userName === 'string' && raw.userName.trim()) allowed.userName = raw.userName.trim();
+  if (typeof raw.sidebarCollapsed === 'boolean') allowed.sidebarCollapsed = raw.sidebarCollapsed;
+  if (typeof raw.practicePassingThreshold === 'number' && Number.isFinite(raw.practicePassingThreshold)) {
+    allowed.practicePassingThreshold = Math.min(100, Math.max(10, raw.practicePassingThreshold));
+  }
+  if (typeof raw.soundEnabled === 'boolean') allowed.soundEnabled = raw.soundEnabled;
+  if (typeof raw.keyboardShortcutsEnabled === 'boolean') allowed.keyboardShortcutsEnabled = raw.keyboardShortcutsEnabled;
+  if (typeof raw.defaultTimerMinutes === 'number' && Number.isFinite(raw.defaultTimerMinutes)) {
+    allowed.defaultTimerMinutes = Math.min(240, Math.max(5, raw.defaultTimerMinutes));
+  }
+  if (typeof raw.dailyQuestionTarget === 'number' && Number.isFinite(raw.dailyQuestionTarget)) {
+    allowed.dailyQuestionTarget = Math.min(500, Math.max(1, Math.round(raw.dailyQuestionTarget)));
+  }
+  if (typeof raw.dailyMinutesTarget === 'number' && Number.isFinite(raw.dailyMinutesTarget)) {
+    allowed.dailyMinutesTarget = Math.min(480, Math.max(5, Math.round(raw.dailyMinutesTarget)));
+  }
+  return allowed;
+}
+
+export function makeBookmarkCompositeKey(profileId: ProfileId, questionId: string): string {
+  return `${profileId}::${questionId}`;
+}
+
+function assertProfileId(profileId: ProfileId | undefined | null): asserts profileId is ProfileId {
+  if (!isValidProfileId(profileId)) {
+    throw new Error('Authenticated candidate profile ID is required for candidate-specific storage operations.');
+  }
+}
 
 function getDefaultBaseUrl(): string {
   try {
@@ -86,10 +143,6 @@ function normalizeQuestionText(text: string | undefined): string {
   return (text || '').replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
-/**
- * Normalizes question data across schema variants (snake_case vs camelCase)
- * ensuring full dual-property compatibility in IndexedDB and UI.
- */
 export function normalizeQuestion(
   raw: any,
   subjectFallback?: Subject,
@@ -162,12 +215,14 @@ function isTestRuntime(): boolean {
 
 export class IndexedDBRepository implements IQuestionRepository {
   private dbPromise: Promise<IDBPDatabase> | null = null;
-  // In-memory cache for fast queries & test environments
+  // Shared in-memory caches
   private inMemoryQuestions: Map<string, Question> = new Map();
-  private inMemoryAttempts: Map<string, AttemptRecord> = new Map();
-  private inMemoryBookmarks: Map<string, BookmarkRecord> = new Map();
   private inMemoryTopics: Map<string, TopicItem> = new Map();
   private inMemoryMetadata: Map<string, any> = new Map();
+  // Profile-isolated in-memory caches (never uses a mutable global profile variable)
+  private inMemoryAttempts: Map<string, AttemptRecord> = new Map();
+  private inMemoryBookmarks: Map<string, BookmarkRecord> = new Map();
+  private inMemoryPreferences: Map<ProfileId, UserPreferences> = new Map();
   private isInitialized = false;
   private cacheHydrated = false;
   private initPromise: Promise<void> | null = null;
@@ -179,7 +234,8 @@ export class IndexedDBRepository implements IQuestionRepository {
     }
     if (!this.dbPromise) {
       this.dbPromise = openDB(DB_NAME, DB_VERSION, {
-        upgrade(db) {
+        async upgrade(db, oldVersion, _newVersion, tx) {
+          // 1. Shared questions store
           if (!db.objectStoreNames.contains('questions')) {
             const qStore = db.createObjectStore('questions', { keyPath: 'question_id' });
             qStore.createIndex('subject', 'subject', { unique: false });
@@ -187,23 +243,105 @@ export class IndexedDBRepository implements IQuestionRepository {
             qStore.createIndex('difficulty', 'difficulty', { unique: false });
           }
 
+          // 2. Profile-scoped attempts store (globally unique id preserved)
+          let attemptsStore;
           if (!db.objectStoreNames.contains('attempts')) {
-            const aStore = db.createObjectStore('attempts', { keyPath: 'id' });
-            aStore.createIndex('startedAt', 'startedAt', { unique: false });
-            aStore.createIndex('isCompleted', 'isCompleted', { unique: false });
+            attemptsStore = db.createObjectStore('attempts', { keyPath: 'id' });
+            attemptsStore.createIndex('startedAt', 'startedAt', { unique: false });
+            attemptsStore.createIndex('isCompleted', 'isCompleted', { unique: false });
+            attemptsStore.createIndex('profileId', 'profileId', { unique: false });
+            attemptsStore.createIndex('profileId_startedAt', ['profileId', 'startedAt'], { unique: false });
+          } else {
+            attemptsStore = tx.objectStore('attempts');
+            if (!attemptsStore.indexNames.contains('profileId')) {
+              attemptsStore.createIndex('profileId', 'profileId', { unique: false });
+            }
+            if (!attemptsStore.indexNames.contains('profileId_startedAt')) {
+              attemptsStore.createIndex('profileId_startedAt', ['profileId', 'startedAt'], { unique: false });
+            }
           }
 
-          if (!db.objectStoreNames.contains('bookmarks')) {
-            db.createObjectStore('bookmarks', { keyPath: 'questionId' });
+          // 3. Legacy bookmarks store preserved untouched if upgrading; new composite-key store created
+          if (!db.objectStoreNames.contains(LEGACY_BOOKMARKS_STORE)) {
+            db.createObjectStore(LEGACY_BOOKMARKS_STORE, { keyPath: 'questionId' });
           }
 
+          let profileBookmarksStore;
+          if (!db.objectStoreNames.contains(BOOKMARKS_STORE)) {
+            profileBookmarksStore = db.createObjectStore(BOOKMARKS_STORE, { keyPath: 'compositeKey' });
+            profileBookmarksStore.createIndex('profileId', 'profileId', { unique: false });
+            profileBookmarksStore.createIndex('questionId', 'questionId', { unique: false });
+            profileBookmarksStore.createIndex('profile_question', ['profileId', 'questionId'], { unique: true });
+          } else {
+            profileBookmarksStore = tx.objectStore(BOOKMARKS_STORE);
+            if (!profileBookmarksStore.indexNames.contains('profileId')) {
+              profileBookmarksStore.createIndex('profileId', 'profileId', { unique: false });
+            }
+            if (!profileBookmarksStore.indexNames.contains('questionId')) {
+              profileBookmarksStore.createIndex('questionId', 'questionId', { unique: false });
+            }
+            if (!profileBookmarksStore.indexNames.contains('profile_question')) {
+              profileBookmarksStore.createIndex('profile_question', ['profileId', 'questionId'], { unique: true });
+            }
+          }
+
+          // 4. Shared topics store
           if (!db.objectStoreNames.contains('topics')) {
             const tStore = db.createObjectStore('topics', { keyPath: 'topic_id' });
             tStore.createIndex('subject', 'subject', { unique: false });
           }
 
-          if (!db.objectStoreNames.contains('metadata')) {
-            db.createObjectStore('metadata', { keyPath: 'key' });
+          // 5. Shared + profile-keyed metadata store
+          const metaStore = !db.objectStoreNames.contains('metadata')
+            ? db.createObjectStore('metadata', { keyPath: 'key' })
+            : tx.objectStore('metadata');
+
+          // Atomic, idempotent v2 -> v3 migration: assign unowned records to Mayur (original owner)
+          if (oldVersion < 3) {
+            let migratedAttemptsCount = 0;
+            let migratedBookmarksCount = 0;
+
+            const existingAttempts = await attemptsStore.getAll();
+            for (const att of existingAttempts) {
+              if (!isValidProfileId(att?.profileId)) {
+                await attemptsStore.put({
+                  ...att,
+                  profileId: DEFAULT_LEGACY_OWNER_PROFILE_ID,
+                });
+                migratedAttemptsCount++;
+              }
+            }
+
+            if (db.objectStoreNames.contains(LEGACY_BOOKMARKS_STORE)) {
+              const legacyBookmarks = await tx.objectStore(LEGACY_BOOKMARKS_STORE).getAll();
+              for (const bm of legacyBookmarks) {
+                if (!bm?.questionId) continue;
+                const compositeKey = makeBookmarkCompositeKey(DEFAULT_LEGACY_OWNER_PROFILE_ID, bm.questionId);
+                const alreadyMigrated = await profileBookmarksStore.get(compositeKey);
+                if (!alreadyMigrated) {
+                  await profileBookmarksStore.put({
+                    compositeKey,
+                    profileId: DEFAULT_LEGACY_OWNER_PROFILE_ID,
+                    questionId: bm.questionId,
+                    bookmarkedAt: bm.bookmarkedAt || new Date().toISOString(),
+                    notes: bm.notes,
+                  });
+                  migratedBookmarksCount++;
+                }
+              }
+            }
+
+            const existingMig = await metaStore.get(PROFILE_MIGRATION_V3_KEY);
+            if (!existingMig) {
+              await metaStore.put({
+                key: PROFILE_MIGRATION_V3_KEY,
+                completedAt: new Date().toISOString(),
+                assignedOwner: DEFAULT_LEGACY_OWNER_PROFILE_ID,
+                migratedAttemptsCount,
+                migratedBookmarksCount,
+                previousDbVersion: oldVersion,
+              });
+            }
           }
         },
       });
@@ -248,9 +386,7 @@ export class IndexedDBRepository implements IQuestionRepository {
   public async isSeeded(): Promise<boolean> {
     try {
       const db = await this.getDB();
-      if (!db) {
-        return this.inMemoryQuestions.size > 0;
-      }
+      if (!db) return this.inMemoryQuestions.size > 0;
       const count = await db.count('questions');
       return count > 0;
     } catch {
@@ -390,10 +526,6 @@ export class IndexedDBRepository implements IQuestionRepository {
     await this.saveTopics(merged);
   }
 
-  /**
-   * Manifest-based, idempotent, non-destructive bank migration.
-   * Never deletes existing CMCE questions, user imports, attempts, bookmarks, or preferences.
-   */
   public async migrateBuiltInBanks(options: MigrateOptions = {}): Promise<MigrationReport> {
     const startedAt = new Date().toISOString();
     const targetBanks = options.banks || BUILT_IN_QUESTION_BANKS;
@@ -411,8 +543,6 @@ export class IndexedDBRepository implements IQuestionRepository {
       ...(existingState?.installedBanks || {}),
     };
 
-    // Count existing questions by exact subject to detect pre-existing v2.0.0 CMCE installs
-    // without re-downloading 46 MB of CMCE banks.
     const existingCountBySubject = new Map<string, number>();
     for (const q of existingMap.values()) {
       existingCountBySubject.set(q.subject, (existingCountBySubject.get(q.subject) || 0) + 1);
@@ -424,7 +554,6 @@ export class IndexedDBRepository implements IQuestionRepository {
     let totalInserted = 0;
     let totalConflicts = 0;
 
-    // Fallback path strictly for offline/unit-test environments without fetch
     if (!fetcher || (isTestRuntime() && !options.forceFetch && !options.fetcher)) {
       if (existingMap.size === 0) {
         const fallbackQuestions: Question[] = [
@@ -470,7 +599,6 @@ export class IndexedDBRepository implements IQuestionRepository {
     for (const bank of targetBanks) {
       const installed = installedBanks[bank.bankId];
 
-      // Skip already-installed banks at matching version unless forced
       if (!options.forceRefetch && installed && installed.version === bank.version) {
         diagnostics.push({
           bankId: bank.bankId,
@@ -487,7 +615,6 @@ export class IndexedDBRepository implements IQuestionRepository {
         continue;
       }
 
-      // Existing v2.0.0 CMCE install optimization: preserve records & avoid re-downloading 46 MB
       const subjectCount = existingCountBySubject.get(bank.subject) || 0;
       if (
         !options.forceRefetch &&
@@ -582,7 +709,6 @@ export class IndexedDBRepository implements IQuestionRepository {
           installedAt: new Date().toISOString(),
         };
 
-        // Persist progress per bank so interrupted migrations resume safely
         await this.putMetadata({
           key: BANK_MANIFEST_STATE_KEY,
           version: BANK_MANIFEST_VERSION,
@@ -622,7 +748,6 @@ export class IndexedDBRepository implements IQuestionRepository {
       }
     }
 
-    // Merge CMCE topic inventory + auto-derived CCEE topics without removing CMCE entries
     await this.syncTopicsFromQuestions(Array.from(this.inMemoryQuestions.values()));
 
     const allSucceeded = failedBanks.length === 0;
@@ -714,6 +839,8 @@ export class IndexedDBRepository implements IQuestionRepository {
     return this.initPromise;
   }
 
+  // ── Shared Question Bank Operations ──────────────────────────
+
   public async getAllQuestions(): Promise<Question[]> {
     await this.init();
     if (this.cacheHydrated && this.inMemoryQuestions.size > 0) {
@@ -738,25 +865,20 @@ export class IndexedDBRepository implements IQuestionRepository {
 
   public async getQuestions(filter?: QuestionFilter): Promise<Question[]> {
     let questions = await this.getAllQuestions();
-
     if (!filter) return questions;
 
     if (filter.stage && filter.stage !== 'all') {
       questions = questions.filter((q) => getQuestionStage(q) === filter.stage);
     }
-
     if (filter.subject && filter.subject !== 'all') {
       questions = questions.filter((q) => matchesSubjectFilter(q.subject, filter.subject!));
     }
-
     if (filter.origin && filter.origin !== 'all') {
       questions = questions.filter((q) => getQuestionOrigin(q) === filter.origin);
     }
-
     if (filter.questionType && filter.questionType !== 'all') {
       questions = questions.filter((q) => q.question_type === filter.questionType);
     }
-
     if (filter.topics && filter.topics.length > 0) {
       const topicSet = new Set(filter.topics);
       questions = questions.filter(
@@ -767,7 +889,6 @@ export class IndexedDBRepository implements IQuestionRepository {
           (q.topicName && topicSet.has(q.topicName))
       );
     }
-
     if (filter.subtopics && filter.subtopics.length > 0) {
       const subtopicSet = new Set(filter.subtopics);
       questions = questions.filter(
@@ -778,11 +899,9 @@ export class IndexedDBRepository implements IQuestionRepository {
           (q.subtopicName && subtopicSet.has(q.subtopicName))
       );
     }
-
     if (filter.difficulty && filter.difficulty !== 'mixed') {
       questions = questions.filter((q) => q.difficulty === filter.difficulty);
     }
-
     if (filter.searchQuery && filter.searchQuery.trim().length > 0) {
       const query = filter.searchQuery.toLowerCase();
       questions = questions.filter(
@@ -801,10 +920,12 @@ export class IndexedDBRepository implements IQuestionRepository {
       if (filter.selection === 'randomized') {
         questions = [...questions].sort(() => Math.random() - 0.5);
       } else {
-        const attempts = await this.getAllAttempts();
-        const bookmarks = await this.getBookmarks();
+        assertProfileId(filter.profileId);
+        const [attempts, bookmarks] = await Promise.all([
+          this.getAllAttempts(filter.profileId),
+          this.getBookmarks(filter.profileId),
+        ]);
         const bookmarkedIds = new Set(bookmarks.map((b) => b.questionId));
-
         const attemptedQuestionIds = new Set<string>();
         const incorrectQuestionIds = new Set<string>();
         const correctQuestionIds = new Set<string>();
@@ -851,9 +972,7 @@ export class IndexedDBRepository implements IQuestionRepository {
 
   public async getQuestionById(id: string): Promise<Question | undefined> {
     await this.init();
-    if (this.inMemoryQuestions.has(id)) {
-      return this.inMemoryQuestions.get(id);
-    }
+    if (this.inMemoryQuestions.has(id)) return this.inMemoryQuestions.get(id);
     try {
       const db = await this.getDB();
       if (db) {
@@ -884,9 +1003,7 @@ export class IndexedDBRepository implements IQuestionRepository {
         for (let i = 0; i < normalizedBatch.length; i += CHUNK_SIZE) {
           const chunk = normalizedBatch.slice(i, i + CHUNK_SIZE);
           const tx = db.transaction('questions', 'readwrite');
-          for (const q of chunk) {
-            tx.store.put(q);
-          }
+          for (const q of chunk) tx.store.put(q);
           await tx.done;
           for (const q of chunk) {
             this.inMemoryQuestions.set(q.question_id, q);
@@ -911,9 +1028,7 @@ export class IndexedDBRepository implements IQuestionRepository {
   public async updateQuestion(question: Question): Promise<void> {
     try {
       const db = await this.getDB();
-      if (db) {
-        await db.put('questions', question);
-      }
+      if (db) await db.put('questions', question);
     } catch (e) {
       console.warn('IDB updateQuestion error', e);
     }
@@ -923,9 +1038,7 @@ export class IndexedDBRepository implements IQuestionRepository {
   public async deleteQuestion(id: string): Promise<void> {
     try {
       const db = await this.getDB();
-      if (db) {
-        await db.delete('questions', id);
-      }
+      if (db) await db.delete('questions', id);
     } catch (e) {
       console.warn('IDB deleteQuestion error', e);
     }
@@ -935,141 +1048,274 @@ export class IndexedDBRepository implements IQuestionRepository {
   public async clearQuestions(): Promise<void> {
     try {
       const db = await this.getDB();
-      if (db) {
-        await db.clear('questions');
-      }
+      if (db) await db.clear('questions');
     } catch (e) {
       console.warn('IDB clearQuestions error', e);
     }
     this.inMemoryQuestions.clear();
   }
 
-  // Attempts
-  public async getAllAttempts(): Promise<AttemptRecord[]> {
+  // ── Profile-Scoped Attempts ──────────────────────────────────
+
+  public async getAllAttempts(profileId: ProfileId): Promise<AttemptRecord[]> {
+    assertProfileId(profileId);
     try {
       const db = await this.getDB();
       if (db) {
-        const list = await db.getAll('attempts');
-        return list.sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime());
+        let list: AttemptRecord[];
+        const tx = db.transaction('attempts', 'readonly');
+        if (tx.store.indexNames.contains('profileId')) {
+          list = await tx.store.index('profileId').getAll(profileId);
+        } else {
+          list = (await tx.store.getAll()).filter((a) => a.profileId === profileId);
+        }
+        return list
+          .filter((a) => a.profileId === profileId)
+          .sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime());
       }
     } catch (e) {
       console.warn('IDB getAllAttempts error', e);
     }
-    return Array.from(this.inMemoryAttempts.values()).sort(
-      (a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
-    );
+    return Array.from(this.inMemoryAttempts.values())
+      .filter((a) => a.profileId === profileId)
+      .sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime());
   }
 
-  public async getAttemptById(id: string): Promise<AttemptRecord | undefined> {
+  public async getAttemptAccess(profileId: ProfileId, id: string): Promise<AttemptAccessResult> {
+    assertProfileId(profileId);
     try {
       const db = await this.getDB();
       if (db) {
-        const item = await db.get('attempts', id);
-        if (item) return item;
+        const item = (await db.get('attempts', id)) as AttemptRecord | undefined;
+        if (!item) return 'not_found';
+        return item.profileId === profileId ? 'owned' : 'forbidden';
+      }
+    } catch (e) {
+      console.warn('IDB getAttemptAccess error', e);
+    }
+    const memItem = this.inMemoryAttempts.get(id);
+    if (!memItem) return 'not_found';
+    return memItem.profileId === profileId ? 'owned' : 'forbidden';
+  }
+
+  public async getAttemptById(profileId: ProfileId, id: string): Promise<AttemptRecord | undefined> {
+    assertProfileId(profileId);
+    try {
+      const db = await this.getDB();
+      if (db) {
+        const item = (await db.get('attempts', id)) as AttemptRecord | undefined;
+        if (!item) return undefined;
+        return item.profileId === profileId ? item : undefined;
       }
     } catch (e) {
       console.warn('IDB getAttemptById error', e);
     }
-    return this.inMemoryAttempts.get(id);
+    const memItem = this.inMemoryAttempts.get(id);
+    if (!memItem) return undefined;
+    return memItem.profileId === profileId ? memItem : undefined;
   }
 
-  public async saveAttempt(attempt: AttemptRecord): Promise<void> {
-    try {
-      const db = await this.getDB();
-      if (db) {
-        await db.put('attempts', attempt);
-      }
-    } catch (e) {
-      console.warn('IDB saveAttempt error', e);
+  public async saveAttempt(profileId: ProfileId, attempt: AttemptRecord): Promise<void> {
+    assertProfileId(profileId);
+    if (attempt.profileId && attempt.profileId !== profileId) {
+      throw new Error(`Profile ownership mismatch: cannot save attempt owned by "${attempt.profileId}" under "${profileId}".`);
     }
-    this.inMemoryAttempts.set(attempt.id, attempt);
+
+    const stamped: AttemptRecord = { ...attempt, profileId };
+
+    // Prevent overwriting an existing attempt owned by another profile
+    const db = await this.getDB();
+    if (db) {
+      const existing = (await db.get('attempts', stamped.id)) as AttemptRecord | undefined;
+      if (existing && existing.profileId && existing.profileId !== profileId) {
+        throw new Error(`Attempt ID "${stamped.id}" belongs to another profile and cannot be overwritten.`);
+      }
+      await db.put('attempts', stamped);
+      this.inMemoryAttempts.set(stamped.id, stamped);
+      return;
+    }
+
+    const memExisting = this.inMemoryAttempts.get(stamped.id);
+    if (memExisting && memExisting.profileId !== profileId) {
+      throw new Error(`Attempt ID "${stamped.id}" belongs to another profile and cannot be overwritten.`);
+    }
+    this.inMemoryAttempts.set(stamped.id, stamped);
   }
 
-  public async deleteAttempt(id: string): Promise<void> {
-    try {
-      const db = await this.getDB();
-      if (db) {
-        await db.delete('attempts', id);
+  public async deleteAttempt(profileId: ProfileId, id: string): Promise<void> {
+    assertProfileId(profileId);
+    const db = await this.getDB();
+    if (db) {
+      const existing = (await db.get('attempts', id)) as AttemptRecord | undefined;
+      if (!existing) return;
+      if (existing.profileId !== profileId) {
+        throw new Error(`Cannot delete attempt "${id}" owned by another profile.`);
       }
-    } catch (e) {
-      console.warn('IDB deleteAttempt error', e);
+      await db.delete('attempts', id);
+      this.inMemoryAttempts.delete(id);
+      return;
+    }
+    const memExisting = this.inMemoryAttempts.get(id);
+    if (!memExisting) return;
+    if (memExisting.profileId !== profileId) {
+      throw new Error(`Cannot delete attempt "${id}" owned by another profile.`);
     }
     this.inMemoryAttempts.delete(id);
   }
 
-  public async clearAttempts(): Promise<void> {
+  public async clearAttempts(profileId: ProfileId): Promise<void> {
+    assertProfileId(profileId);
     try {
       const db = await this.getDB();
       if (db) {
-        await db.clear('attempts');
+        const tx = db.transaction('attempts', 'readwrite');
+        const records = tx.store.indexNames.contains('profileId')
+          ? await tx.store.index('profileId').getAllKeys(profileId)
+          : (await tx.store.getAll()).filter((a) => a.profileId === profileId).map((a) => a.id);
+        for (const key of records) {
+          tx.store.delete(key);
+        }
+        await tx.done;
       }
     } catch (e) {
       console.warn('IDB clearAttempts error', e);
     }
-    this.inMemoryAttempts.clear();
+    for (const [id, att] of Array.from(this.inMemoryAttempts.entries())) {
+      if (att.profileId === profileId) {
+        this.inMemoryAttempts.delete(id);
+      }
+    }
   }
 
-  // Bookmarks
-  public async getBookmarks(): Promise<BookmarkRecord[]> {
+  // ── Profile-Scoped Bookmarks (Composite Key) ─────────────────
+
+  public async getBookmarks(profileId: ProfileId): Promise<BookmarkRecord[]> {
+    assertProfileId(profileId);
     try {
       const db = await this.getDB();
       if (db) {
-        return await db.getAll('bookmarks');
+        const tx = db.transaction(BOOKMARKS_STORE, 'readonly');
+        const list = tx.store.indexNames.contains('profileId')
+          ? await tx.store.index('profileId').getAll(profileId)
+          : (await tx.store.getAll()).filter((b) => b.profileId === profileId);
+        return list.filter((b) => b.profileId === profileId);
       }
     } catch (e) {
       console.warn('IDB getBookmarks error', e);
     }
-    return Array.from(this.inMemoryBookmarks.values());
+    return Array.from(this.inMemoryBookmarks.values()).filter((b) => b.profileId === profileId);
   }
 
-  public async toggleBookmark(questionId: string, notes?: string): Promise<boolean> {
-    const isCurrently = await this.isBookmarked(questionId);
+  public async saveBookmark(profileId: ProfileId, bookmark: BookmarkRecord): Promise<void> {
+    assertProfileId(profileId);
+    if (bookmark.profileId && bookmark.profileId !== profileId) {
+      throw new Error(`Bookmark ownership mismatch for "${bookmark.questionId}".`);
+    }
+    const compositeKey = makeBookmarkCompositeKey(profileId, bookmark.questionId);
+    const stamped: BookmarkRecord = {
+      compositeKey,
+      profileId,
+      questionId: bookmark.questionId,
+      bookmarkedAt: bookmark.bookmarkedAt || new Date().toISOString(),
+      notes: bookmark.notes,
+    };
+    const db = await this.getDB();
+    if (db) {
+      await db.put(BOOKMARKS_STORE, stamped);
+    }
+    this.inMemoryBookmarks.set(compositeKey, stamped);
+  }
+
+  public async toggleBookmark(profileId: ProfileId, questionId: string, notes?: string): Promise<boolean> {
+    assertProfileId(profileId);
+    const compositeKey = makeBookmarkCompositeKey(profileId, questionId);
+    const isCurrently = await this.isBookmarked(profileId, questionId);
     try {
       const db = await this.getDB();
       if (isCurrently) {
-        if (db) await db.delete('bookmarks', questionId);
-        this.inMemoryBookmarks.delete(questionId);
+        if (db) await db.delete(BOOKMARKS_STORE, compositeKey);
+        this.inMemoryBookmarks.delete(compositeKey);
         return false;
       } else {
-        const bm: BookmarkRecord = { questionId, bookmarkedAt: new Date().toISOString(), notes };
-        if (db) await db.put('bookmarks', bm);
-        this.inMemoryBookmarks.set(questionId, bm);
+        const bm: BookmarkRecord = {
+          compositeKey,
+          profileId,
+          questionId,
+          bookmarkedAt: new Date().toISOString(),
+          notes,
+        };
+        if (db) await db.put(BOOKMARKS_STORE, bm);
+        this.inMemoryBookmarks.set(compositeKey, bm);
         return true;
       }
     } catch (e) {
       console.warn('IDB toggleBookmark error', e);
       if (isCurrently) {
-        this.inMemoryBookmarks.delete(questionId);
+        this.inMemoryBookmarks.delete(compositeKey);
         return false;
       } else {
-        this.inMemoryBookmarks.set(questionId, { questionId, bookmarkedAt: new Date().toISOString(), notes });
+        this.inMemoryBookmarks.set(compositeKey, {
+          compositeKey,
+          profileId,
+          questionId,
+          bookmarkedAt: new Date().toISOString(),
+          notes,
+        });
         return true;
       }
     }
   }
 
-  public async isBookmarked(questionId: string): Promise<boolean> {
+  public async isBookmarked(profileId: ProfileId, questionId: string): Promise<boolean> {
+    assertProfileId(profileId);
+    const compositeKey = makeBookmarkCompositeKey(profileId, questionId);
     try {
       const db = await this.getDB();
       if (db) {
-        const item = await db.get('bookmarks', questionId);
-        return !!item;
+        const item = (await db.get(BOOKMARKS_STORE, compositeKey)) as BookmarkRecord | undefined;
+        return !!item && item.profileId === profileId;
       }
     } catch (e) {
       console.warn('IDB isBookmarked error', e);
     }
-    return this.inMemoryBookmarks.has(questionId);
+    const mem = this.inMemoryBookmarks.get(compositeKey);
+    return !!mem && mem.profileId === profileId;
   }
 
-  // Topics
+  public async clearBookmarks(profileId: ProfileId): Promise<void> {
+    assertProfileId(profileId);
+    try {
+      const db = await this.getDB();
+      if (db) {
+        const tx = db.transaction(BOOKMARKS_STORE, 'readwrite');
+        const keys = tx.store.indexNames.contains('profileId')
+          ? await tx.store.index('profileId').getAllKeys(profileId)
+          : (await tx.store.getAll())
+              .filter((b) => b.profileId === profileId)
+              .map((b) => b.compositeKey);
+        for (const key of keys) {
+          tx.store.delete(key);
+        }
+        await tx.done;
+      }
+    } catch (e) {
+      console.warn('IDB clearBookmarks error', e);
+    }
+    for (const [key, bm] of Array.from(this.inMemoryBookmarks.entries())) {
+      if (bm.profileId === profileId) {
+        this.inMemoryBookmarks.delete(key);
+      }
+    }
+  }
+
+  // ── Shared Topic Inventory ───────────────────────────────────
+
   public async getAllTopics(): Promise<TopicItem[]> {
     await this.init();
     let storedTopics: TopicItem[] = [];
     try {
       const db = await this.getDB();
-      if (db) {
-        storedTopics = await db.getAll('topics');
-      }
+      if (db) storedTopics = await db.getAll('topics');
     } catch (e) {
       console.warn('IDB getAllTopics error', e);
     }
@@ -1080,7 +1326,6 @@ export class IndexedDBRepository implements IQuestionRepository {
           : (topicInventory.topics as unknown as TopicItem[]) || [];
     }
 
-    // Ensure CCEE topics derived from loaded questions are always represented
     const cceeQuestions = Array.from(this.inMemoryQuestions.values()).filter(
       (q) => getQuestionStage(q) === 'ccee'
     );
@@ -1111,41 +1356,249 @@ export class IndexedDBRepository implements IQuestionRepository {
     }
   }
 
-  // Preferences
-  public getPreferences(): UserPreferences {
-    if (typeof window === 'undefined') return DEFAULT_PREFERENCES;
+  // ── Profile-Scoped Preferences & Metadata ────────────────────
+
+  public getPreferences(profileId: ProfileId): UserPreferences {
+    assertProfileId(profileId);
+    const defaults = getDefaultPreferencesForProfile(profileId);
+    if (typeof window === 'undefined') {
+      return this.inMemoryPreferences.get(profileId) || defaults;
+    }
+
+    const storageKey = getPreferencesStorageKey(profileId);
     try {
-      const stored = localStorage.getItem(PREFS_STORAGE_KEY);
+      let stored = localStorage.getItem(storageKey);
+
+      // One-time legacy preferences migration ONLY for Mayur (original owner)
+      if (!stored && profileId === DEFAULT_LEGACY_OWNER_PROFILE_ID) {
+        const legacy = localStorage.getItem(LEGACY_PREFS_STORAGE_KEY);
+        if (legacy) {
+          const parsedLegacy = sanitizePreferences(JSON.parse(legacy));
+          const migrated = { ...defaults, ...parsedLegacy };
+          localStorage.setItem(storageKey, JSON.stringify(migrated));
+          this.inMemoryPreferences.set(profileId, migrated);
+          return migrated;
+        }
+      }
+
       if (stored) {
-        return { ...DEFAULT_PREFERENCES, ...JSON.parse(stored) };
+        const parsed = { ...defaults, ...sanitizePreferences(JSON.parse(stored)) };
+        this.inMemoryPreferences.set(profileId, parsed);
+        return parsed;
       }
     } catch (e) {
       console.warn('localStorage getPreferences error', e);
     }
-    return DEFAULT_PREFERENCES;
+    return this.inMemoryPreferences.get(profileId) || defaults;
   }
 
-  public savePreferences(prefs: Partial<UserPreferences>): void {
+  public savePreferences(profileId: ProfileId, prefs: Partial<UserPreferences>): void {
+    assertProfileId(profileId);
+    const current = this.getPreferences(profileId);
+    const updated: UserPreferences = {
+      ...current,
+      ...sanitizePreferences(prefs as Partial<UserPreferences> & Record<string, unknown>),
+    };
+    this.inMemoryPreferences.set(profileId, updated);
     if (typeof window === 'undefined') return;
     try {
-      const current = this.getPreferences();
-      const updated = { ...current, ...prefs };
-      localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(updated));
+      localStorage.setItem(getPreferencesStorageKey(profileId), JSON.stringify(updated));
     } catch (e) {
       console.warn('localStorage savePreferences error', e);
     }
   }
 
-  /**
-   * Restores built-in CMCE + CCEE seed banks cleanly while optionally preserving
-   * user-imported questions and study progress (attempts, bookmarks, preferences).
-   * Pre-fetches replacements before deleting existing built-in rows so an offline
-   * reset never leaves the database empty.
-   */
+  public async getProfileMeta(profileId: ProfileId): Promise<ProfileProgressMeta | null> {
+    assertProfileId(profileId);
+    const record = await this.getMetadata<{ key: string } & ProfileProgressMeta>(`profile_meta_${profileId}`);
+    if (!record) return null;
+    const { key: _ignored, ...rest } = record;
+    return rest;
+  }
+
+  public async saveProfileMeta(
+    profileId: ProfileId,
+    meta: Partial<Omit<ProfileProgressMeta, 'profileId'>>
+  ): Promise<void> {
+    assertProfileId(profileId);
+    const existing = await this.getProfileMeta(profileId);
+    const updated: ProfileProgressMeta = {
+      ...(existing || {}),
+      ...meta,
+      profileId,
+      updatedAt: new Date().toISOString(),
+    };
+    await this.putMetadata({
+      key: `profile_meta_${profileId}`,
+      ...updated,
+    });
+  }
+
+  public async resetProfileProgress(profileId: ProfileId): Promise<void> {
+    assertProfileId(profileId);
+    await this.clearAttempts(profileId);
+    await this.clearBookmarks(profileId);
+
+    try {
+      const db = await this.getDB();
+      if (db) await db.delete('metadata', `profile_meta_${profileId}`);
+    } catch (e) {
+      console.warn('IDB delete profile meta error', e);
+    }
+    this.inMemoryMetadata.delete(`profile_meta_${profileId}`);
+
+    const defaults = getDefaultPreferencesForProfile(profileId);
+    this.inMemoryPreferences.set(profileId, defaults);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem(getPreferencesStorageKey(profileId));
+        localStorage.removeItem(getStageStorageKey(profileId));
+      } catch (e) {
+        console.warn('localStorage resetProfileProgress error', e);
+      }
+    }
+  }
+
+  // ── Profile-Specific Backup & Restoration ────────────────────
+
+  public async exportProfileBackup(profileId: ProfileId): Promise<ProfileStudyBackup> {
+    assertProfileId(profileId);
+    const [attempts, bookmarks, progressMeta] = await Promise.all([
+      this.getAllAttempts(profileId),
+      this.getBookmarks(profileId),
+      this.getProfileMeta(profileId),
+    ]);
+    const rawPrefs = this.getPreferences(profileId);
+    const preferences: UserPreferences = {
+      ...getDefaultPreferencesForProfile(profileId),
+      ...sanitizePreferences(rawPrefs as UserPreferences & Record<string, unknown>),
+    };
+
+    return {
+      schemaVersion: '1.0.0',
+      app: APP_CONFIG.name,
+      profileId,
+      exportedAt: new Date().toISOString(),
+      attempts: attempts.map((a) => ({ ...a, profileId })),
+      bookmarks: bookmarks.map((b) => ({
+        compositeKey: makeBookmarkCompositeKey(profileId, b.questionId),
+        profileId,
+        questionId: b.questionId,
+        bookmarkedAt: b.bookmarkedAt,
+        ...(b.notes !== undefined ? { notes: b.notes } : {}),
+      })),
+      preferences,
+      progressMeta,
+    };
+  }
+
+  public async importProfileBackup(profileId: ProfileId, rawJson: string | unknown): Promise<BackupImportResult> {
+    assertProfileId(profileId);
+    let parsed: unknown;
+    if (typeof rawJson === 'string') {
+      try {
+        parsed = JSON.parse(rawJson);
+      } catch {
+        throw new Error('Backup file is not valid JSON.');
+      }
+    } else {
+      parsed = rawJson;
+    }
+
+    const result = ProfileBackupSchema.safeParse(parsed);
+    if (!result.success) {
+      throw new Error(`Invalid backup schema: ${result.error.issues.map((i) => i.message).join('; ')}`);
+    }
+
+    const backup = result.data;
+    if (backup.profileId !== profileId) {
+      throw new Error(
+        `Backup profile mismatch: this file belongs to "${backup.profileId}", not "${profileId}". Cross-profile restore is blocked.`
+      );
+    }
+
+    const warnings: string[] = [];
+    let attemptsImported = 0;
+    let attemptsSkippedConflicts = 0;
+    let bookmarksImported = 0;
+
+    for (const rawAtt of backup.attempts) {
+      if (!rawAtt || typeof rawAtt !== 'object' || !rawAtt.id || !Array.isArray(rawAtt.items)) {
+        warnings.push('Skipped malformed attempt entry in backup.');
+        continue;
+      }
+      if (rawAtt.profileId && rawAtt.profileId !== profileId) {
+        attemptsSkippedConflicts++;
+        warnings.push(`Skipped attempt "${rawAtt.id}" because its owner does not match "${profileId}".`);
+        continue;
+      }
+      const access = await this.getAttemptAccess(profileId, String(rawAtt.id));
+      if (access === 'forbidden') {
+        attemptsSkippedConflicts++;
+        warnings.push(`Skipped attempt "${rawAtt.id}" because that ID belongs to the other profile.`);
+        continue;
+      }
+      await this.saveAttempt(profileId, {
+        ...(rawAtt as AttemptRecord),
+        id: String(rawAtt.id),
+        profileId,
+      });
+      attemptsImported++;
+    }
+
+    for (const rawBm of backup.bookmarks) {
+      if (!rawBm || typeof rawBm !== 'object' || !rawBm.questionId) {
+        warnings.push('Skipped malformed bookmark entry in backup.');
+        continue;
+      }
+      if (rawBm.profileId && rawBm.profileId !== profileId) {
+        warnings.push(`Skipped bookmark "${rawBm.questionId}" owned by another profile.`);
+        continue;
+      }
+      await this.saveBookmark(profileId, {
+        profileId,
+        questionId: String(rawBm.questionId),
+        bookmarkedAt: typeof rawBm.bookmarkedAt === 'string' ? rawBm.bookmarkedAt : new Date().toISOString(),
+        notes: typeof rawBm.notes === 'string' ? rawBm.notes : undefined,
+      });
+      bookmarksImported++;
+    }
+
+    const cleanPrefs = sanitizePreferences(backup.preferences as Record<string, unknown>);
+    let preferencesRestored = false;
+    if (Object.keys(cleanPrefs).length > 0) {
+      this.savePreferences(profileId, cleanPrefs);
+      preferencesRestored = true;
+    }
+
+    if (backup.progressMeta && typeof backup.progressMeta === 'object') {
+      const pm = backup.progressMeta as Record<string, unknown>;
+      await this.saveProfileMeta(profileId, {
+        lastVisitedSubject: typeof pm.lastVisitedSubject === 'string' ? pm.lastVisitedSubject : undefined,
+        lastVisitedStage: pm.lastVisitedStage === 'cmce' || pm.lastVisitedStage === 'ccee' ? pm.lastVisitedStage : undefined,
+        lastVisitedRoute: typeof pm.lastVisitedRoute === 'string' ? pm.lastVisitedRoute : undefined,
+      });
+    }
+
+    return {
+      attemptsImported,
+      attemptsSkippedConflicts,
+      bookmarksImported,
+      preferencesRestored,
+      warnings,
+    };
+  }
+
+  // ── Shared Bank Reset ────────────────────────────────────────
+
   public async resetBuiltInBanks(options: ResetOptions = {}): Promise<MigrationReport> {
     const preserveUserImported = options.preserveUserImported ?? true;
     const preserveProgress = options.preserveProgress ?? true;
     const startedAt = new Date().toISOString();
+
+    if (!preserveProgress && !options.confirmAllProfiles) {
+      throw new Error('Deleting progress while resetting shared banks requires explicit confirmation for all profiles.');
+    }
 
     const existingQuestions = await this.hydrateCacheFromDB();
     const preservedImported = preserveUserImported
@@ -1158,7 +1611,6 @@ export class IndexedDBRepository implements IQuestionRepository {
         : undefined;
     const baseUrl = getDefaultBaseUrl();
 
-    // If running in browser with fetch, pre-fetch & validate before deleting anything
     if (fetcher && !isTestRuntime()) {
       const diagnostics: BankMigrationDiagnostic[] = [];
       const failedBanks: string[] = [];
@@ -1205,17 +1657,10 @@ export class IndexedDBRepository implements IQuestionRepository {
       }
 
       if (!preserveProgress) {
-        await this.clearAttempts();
-        try {
-          const db = await this.getDB();
-          if (db) await db.clear('bookmarks');
-        } catch (e) {
-          console.warn('IDB clear bookmarks error', e);
-        }
-        this.inMemoryBookmarks.clear();
+        await this.resetProfileProgress('mayur');
+        await this.resetProfileProgress('sakshi');
       }
 
-      // Remove only built-in questions (or all if preserveUserImported is false)
       const db = await this.getDB();
       if (preserveUserImported) {
         const builtInIds = Array.from(existingQuestions.values())
@@ -1259,9 +1704,7 @@ export class IndexedDBRepository implements IQuestionRepository {
         totalInserted += insertedCount;
         totalConflicts += conflictIds.length;
         if (conflictIds.length > 0) {
-          warnings.push(
-            `Preserved ${conflictIds.length} user-imported question(s) whose IDs overlapped ${bank.bankId}.`
-          );
+          warnings.push(`Preserved ${conflictIds.length} user-imported question(s) overlapping ${bank.bankId}.`);
         }
         installedBanks[bank.bankId] = {
           version: bank.version,
@@ -1315,10 +1758,9 @@ export class IndexedDBRepository implements IQuestionRepository {
       return report;
     }
 
-    // Fallback test runtime path
     if (!preserveProgress) {
-      await this.clearAttempts();
-      this.inMemoryBookmarks.clear();
+      await this.resetProfileProgress('mayur');
+      await this.resetProfileProgress('sakshi');
     }
     this.isInitialized = false;
     this.initPromise = null;
@@ -1334,22 +1776,34 @@ export class IndexedDBRepository implements IQuestionRepository {
     return report;
   }
 
-  public async resetAllData(): Promise<void> {
+  /**
+   * Full database reset affecting BOTH profiles.
+   * Only allowed when explicitly confirmed (or inside automated test resets).
+   */
+  public async resetAllData(options?: { confirmAllProfiles?: boolean }): Promise<void> {
+    if (!isTestRuntime() && !options?.confirmAllProfiles) {
+      throw new Error('Full database reset affects both profiles and requires explicit confirmation.');
+    }
     await this.clearQuestions();
-    await this.clearAttempts();
     try {
       const db = await this.getDB();
       if (db) {
-        await db.clear('bookmarks');
+        await db.clear('attempts');
+        await db.clear(BOOKMARKS_STORE);
+        if (db.objectStoreNames.contains(LEGACY_BOOKMARKS_STORE)) {
+          await db.clear(LEGACY_BOOKMARKS_STORE);
+        }
         await db.clear('topics');
         await db.clear('metadata');
       }
     } catch (e) {
       console.warn('IDB resetAllData error', e);
     }
+    this.inMemoryAttempts.clear();
     this.inMemoryBookmarks.clear();
     this.inMemoryTopics.clear();
     this.inMemoryMetadata.clear();
+    this.inMemoryPreferences.clear();
     this.lastMigrationReport = null;
     this.isInitialized = false;
     this.initPromise = null;
@@ -1358,5 +1812,4 @@ export class IndexedDBRepository implements IQuestionRepository {
   }
 }
 
-// Singleton repository instance for app-wide use
 export const questionRepository = new IndexedDBRepository();

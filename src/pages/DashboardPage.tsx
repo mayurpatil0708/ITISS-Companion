@@ -30,10 +30,11 @@ import { useApp } from '@/context/AppContext';
 import { AnalyticsService, OverallAnalytics } from '@/services/analytics/analytics.service';
 import { questionRepository } from '@/services/storage/indexeddb.repository';
 import { AttemptRecord, Question } from '@/types';
+import { formatStudyTime } from '@/utils/format';
 
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
-  const { preferences, lastInProgressAttempt, bookmarks } = useApp();
+  const { profileId, profile, preferences, lastInProgressAttempt, bookmarks } = useApp();
   const [analytics, setAnalytics] = useState<OverallAnalytics | null>(null);
   const [recentAttempts, setRecentAttempts] = useState<AttemptRecord[]>([]);
   const [bookmarkedQuestions, setBookmarkedQuestions] = useState<Question[]>([]);
@@ -41,19 +42,20 @@ export const DashboardPage: React.FC = () => {
 
   useEffect(() => {
     let isMounted = true;
+    const currentProfileId = profileId;
     const loadDashboardData = async () => {
       try {
-        const [stats, attempts, allQuestions] = await Promise.all([
-          AnalyticsService.getAnalytics(),
-          questionRepository.getAllAttempts(),
+        const [stats, attempts, allQuestions, bms] = await Promise.all([
+          AnalyticsService.getAnalytics(currentProfileId),
+          questionRepository.getAllAttempts(currentProfileId),
           questionRepository.getAllQuestions(),
+          questionRepository.getBookmarks(currentProfileId),
         ]);
 
         if (isMounted) {
           setAnalytics(stats);
           setRecentAttempts(attempts.slice(0, 5));
 
-          const bms = await questionRepository.getBookmarks();
           const qMap = new Map(allQuestions.map((q) => [q.question_id, q]));
           const bmQuestions = bms
             .slice(0, 4)
@@ -72,7 +74,7 @@ export const DashboardPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [profileId]);
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -86,13 +88,23 @@ export const DashboardPage: React.FC = () => {
       {/* 1. Compact Hero Section */}
       <div className="relative overflow-hidden rounded-xl bg-nexus-surface border border-nexus-border p-6 sm:p-8 shadow-subtle">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2 max-w-2xl">
-            <h1 className="workspace-title">
-              {getGreeting()}, <span className="text-nexus-accent">{preferences.userName}</span>.
-            </h1>
-            <p className="text-sm text-nexus-text-secondary leading-relaxed">
-              Pick up your last session or choose a topic to practice.
-            </p>
+          <div className="flex items-start gap-4 max-w-2xl">
+            <div
+              className={`w-12 h-12 rounded-2xl flex items-center justify-center text-lg font-bold shadow-subtle flex-shrink-0 ${profile.avatarBgClass}`}
+              aria-hidden="true"
+            >
+              {profile.avatarInitials}
+            </div>
+            <div className="space-y-1.5">
+              <h1 className="workspace-title">
+                {getGreeting()}, <span className={profile.textAccentClass}>{profile.displayName}</span>.
+              </h1>
+              <p className="text-sm text-nexus-text-secondary leading-relaxed">
+                {analytics && analytics.totalAnsweredEvents > 0
+                  ? `${analytics.uniqueCorrectLatest} correct · ${analytics.uniqueIncorrectLatest} missed · ${analytics.remainingQuestions.toLocaleString()} remaining · ${formatStudyTime(analytics.totalStudyTimeSeconds)} studied`
+                  : 'Pick up a session or choose a topic to begin tracking your independent study progress.'}
+              </p>
+            </div>
           </div>
 
           {/* Primary Quick Actions */}
@@ -183,7 +195,7 @@ export const DashboardPage: React.FC = () => {
           </div>
           <div className="mt-4">
             <div className="text-2xl font-bold font-mono text-nexus-text flex items-center gap-2">
-              <span>{analytics?.overallAccuracyPct ?? 0}%</span>
+              <span>{analytics && analytics.totalAnsweredEvents > 0 ? `${analytics.overallAccuracyPct}%` : '—'}</span>
               {analytics?.trendPct !== undefined && (
                 <span
                   className={`inline-flex items-center text-xs font-mono px-1.5 py-0.5 rounded ${
@@ -220,11 +232,14 @@ export const DashboardPage: React.FC = () => {
           </div>
           <div className="mt-4">
             <div className="text-2xl font-bold font-mono text-nexus-text">
-              {analytics?.studyStreakDays ?? 0} <span className="text-sm font-sans text-nexus-text-secondary">days</span>
+              {analytics?.studyStreakDays ?? 0}{' '}
+              <span className="text-sm font-sans text-nexus-text-secondary">
+                {(analytics?.studyStreakDays ?? 0) === 1 ? 'day' : 'days'}
+              </span>
             </div>
             <div className="text-xs text-nexus-text-muted mt-1">
               {analytics?.studyStreakDays && analytics.studyStreakDays > 0
-                ? 'Consistency active'
+                ? `${formatStudyTime(analytics.totalStudyTimeSeconds)} total study time`
                 : 'Start a session to initiate streak'}
             </div>
           </div>

@@ -29,13 +29,15 @@ import {
 import { CCEE_EXAM_BLUEPRINTS, ExamPaperBlueprint } from '@/data/exam-patterns';
 import { getSubjectConfig } from '@/data/subject-registry';
 import { useExamStage } from '@/context/ExamStageContext';
+import { useApp } from '@/context/AppContext';
 import { AnalyticsService, OverallAnalytics } from '@/services/analytics/analytics.service';
 import { QuizService } from '@/services/quiz/quiz.service';
 import { questionRepository } from '@/services/storage/indexeddb.repository';
-import { AttemptRecord, Difficulty, Question } from '@/types';
+import { AttemptRecord, Difficulty } from '@/types';
 import { Card } from '@/components/common/Card';
 import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
+import { formatStudyTime } from '@/utils/format';
 
 const ICON_MAP: Record<string, React.FC<{ className?: string }>> = {
   ShieldAlert,
@@ -50,6 +52,7 @@ export const ExamDashboardPage: React.FC = () => {
   const { stage } = useParams<{ stage: string }>();
   const navigate = useNavigate();
   const { setStage } = useExamStage();
+  const { profileId, updateProfileMeta } = useApp();
 
   const [questionCounts, setQuestionCounts] = useState<Record<string, number>>({});
   const [totalStageQuestions, setTotalStageQuestions] = useState<number>(0);
@@ -68,7 +71,8 @@ export const ExamDashboardPage: React.FC = () => {
       return;
     }
     setStage(stage as ExamStage);
-  }, [stage, navigate, setStage]);
+    void updateProfileMeta({ lastVisitedStage: stage as ExamStage });
+  }, [stage, navigate, setStage, updateProfileMeta]);
 
   useEffect(() => {
     if (!isValidStage || !currentStage) return;
@@ -93,10 +97,11 @@ export const ExamDashboardPage: React.FC = () => {
           return;
         }
 
+        const currentProfileId = profileId;
         const [allQuestions, analytics, attempts] = await Promise.all([
           questionRepository.getAllQuestions(),
-          AnalyticsService.getAnalytics({ stage: currentStage }),
-          questionRepository.getAllAttempts(),
+          AnalyticsService.getAnalytics(currentProfileId, { stage: currentStage }),
+          questionRepository.getAllAttempts(currentProfileId),
         ]);
         if (!isMounted) return;
 
@@ -139,13 +144,13 @@ export const ExamDashboardPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [isValidStage, currentStage]);
+  }, [isValidStage, currentStage, profileId]);
 
   const handleLaunchBlueprint = async (bp: ExamPaperBlueprint) => {
     setPaperError(null);
     setLaunchingPaperId(bp.id);
     try {
-      const attempt = await QuizService.createBlueprintAttempt(bp, {
+      const attempt = await QuizService.createBlueprintAttempt(profileId, bp, {
         randomizeOptions: false,
       });
       navigate(`/quiz/${attempt.id}`);
@@ -279,10 +284,14 @@ export const ExamDashboardPage: React.FC = () => {
           <Card padding="md">
             <span className="text-xs text-nexus-text-secondary">Accuracy</span>
             <div className="text-2xl font-bold font-mono text-nexus-accent mt-1">
-              {stageAnalytics?.overallAccuracyPct ?? 0}%
+              {stageAnalytics && stageAnalytics.totalAnsweredEvents > 0
+                ? `${stageAnalytics.overallAccuracyPct}%`
+                : 'No attempts'}
             </div>
             <p className="text-[11px] text-nexus-text-muted mt-1">
-              First attempt: {stageAnalytics?.firstAttemptAccuracyPct ?? 0}% · Repeat: {stageAnalytics?.repeatAccuracyPct ?? 0}%
+              {stageAnalytics && stageAnalytics.totalAnsweredEvents > 0
+                ? `First: ${stageAnalytics.firstAttemptAccuracyPct}% · Repeat: ${stageAnalytics.repeatAccuracyPct}% · ${formatStudyTime(stageAnalytics.totalStudyTimeSeconds)}`
+                : 'First-attempt accuracy appears after practice'}
             </p>
           </Card>
 

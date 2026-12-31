@@ -1,4 +1,4 @@
-import { Question, AttemptRecord, Subject, Difficulty, ExamStage } from '@/types';
+import { Question, AttemptRecord, Subject, Difficulty, ExamStage, ProfileId } from '@/types';
 import { questionRepository } from '../storage/indexeddb.repository';
 import {
   CCEE_SUBJECT_IDS,
@@ -48,7 +48,23 @@ export interface TopicAnalytics {
   isWeakArea: boolean;
 }
 
+export interface DailyActivityPoint {
+  date: string;
+  attempts: number;
+  answeredCount: number;
+  correctCount: number;
+  studyTimeSeconds: number;
+}
+
+export interface StudyMilestone {
+  id: string;
+  label: string;
+  achieved: boolean;
+  detail: string;
+}
+
 export interface OverallAnalytics {
+  profileId: ProfileId;
   stageFilter: ExamStage | 'all';
   totalQuestions: number;
   distinctAttemptedQuestions: number;
@@ -61,6 +77,9 @@ export interface OverallAnalytics {
   bookmarkedCount: number;
   totalAttempts: number;
   completedAttempts: number;
+  totalStudyTimeSeconds: number;
+  todayAnsweredCount: number;
+  todayStudyTimeSeconds: number;
   overallAccuracyPct: number;
   firstAttemptAccuracyPct: number;
   repeatAccuracyPct: number;
@@ -74,6 +93,8 @@ export interface OverallAnalytics {
   weakTopics: TopicAnalytics[];
   difficultyBreakdown: Record<Difficulty, { total: number; attempted: number; uniqueAttempted: number; correct: number; accuracyPct: number }>;
   timelineData: { date: string; attempts: number; scoreAvg: number; questionCount: number }[];
+  dailyActivity: DailyActivityPoint[];
+  studyMilestones: StudyMilestone[];
   frequentlyMissedQuestions: { question: Question; missCount: number }[];
 }
 
@@ -135,12 +156,12 @@ export class AnalyticsService {
    * Calculates comprehensive analytics across questions, attempts, and topics.
    * Pass `{ stage: 'ccee' }` or `{ stage: 'cmce' }` to strictly isolate analytics per stage.
    */
-  public static async getAnalytics(options?: AnalyticsOptions): Promise<OverallAnalytics> {
+  public static async getAnalytics(profileId: ProfileId, options?: AnalyticsOptions): Promise<OverallAnalytics> {
     const stageFilter: ExamStage | 'all' = options?.stage || 'all';
     const [allQuestions, allAttempts, allBookmarks] = await Promise.all([
       questionRepository.getAllQuestions(),
-      questionRepository.getAllAttempts(),
-      questionRepository.getBookmarks(),
+      questionRepository.getAllAttempts(profileId),
+      questionRepository.getBookmarks(profileId),
     ]);
 
     const questions =
@@ -172,7 +193,17 @@ export class AnalyticsService {
 
     // Filter attempts relevant to stageFilter (attempts containing at least 1 question from this stage)
     const relevantAttempts: AttemptRecord[] = [];
-    const attemptScopedScores: { startedAt: string; accuracyPct: number; questionCount: number; isCompleted: boolean }[] = [];
+    const attemptScopedScores: {
+      startedAt: string;
+      accuracyPct: number;
+      questionCount: number;
+      answeredCount: number;
+      correctCount: number;
+      studyTimeSeconds: number;
+      isCompleted: boolean;
+    }[] = [];
+
+    let totalStudyTimeSeconds = 0;
 
     for (const att of chronologicalAttempts) {
       const relevantItems = att.items.filter((item) => {
@@ -187,10 +218,19 @@ export class AnalyticsService {
           const q = allQuestionMap.get(i.questionId) || i.originalQuestion;
           return i.selectedOptionId === q.correct_option_id;
         }).length;
+        const itemTimeSum = relevantItems.reduce((sum, i) => sum + (i.timeSpentSeconds || 0), 0);
+        const isFullyInStage = stageFilter === 'all' || relevantItems.length === att.items.length;
+        const scopedTime = isFullyInStage
+          ? Math.max(att.timeSpentSeconds || 0, itemTimeSum)
+          : itemTimeSum;
+        totalStudyTimeSeconds += scopedTime;
         attemptScopedScores.push({
           startedAt: att.startedAt,
           accuracyPct: relevantItems.length > 0 ? Math.round((correct / relevantItems.length) * 100) : 0,
           questionCount: relevantItems.length,
+          answeredCount: answered.length,
+          correctCount: correct,
+          studyTimeSeconds: scopedTime,
           isCompleted: att.isCompleted,
         });
       }
@@ -534,30 +574,101 @@ export class AnalyticsService {
       .sort((a, b) => b.missCount - a.missCount)
       .slice(0, 10);
 
-    // Timeline data (aggregated by date)
-    const dateMap: Record<string, { count: number; totalScore: number; completedCount: number; questionCount: number }> = {};
+    // Timeline & daily activity data (aggregated by date, real recorded attempts only)
+    const dateMap: Record<
+      string,
+      {
+        count: number;
+        totalScore: number;
+        completedCount: number;
+        questionCount: number;
+        answeredCount: number;
+        correctCount: number;
+        studyTimeSeconds: number;
+      }
+    > = {};
     for (const a of attemptScopedScores) {
       const date = a.startedAt.split('T')[0];
       if (!dateMap[date]) {
-        dateMap[date] = { count: 0, totalScore: 0, completedCount: 0, questionCount: 0 };
+        dateMap[date] = {
+          count: 0,
+          totalScore: 0,
+          completedCount: 0,
+          questionCount: 0,
+          answeredCount: 0,
+          correctCount: 0,
+          studyTimeSeconds: 0,
+        };
       }
       dateMap[date].count++;
       dateMap[date].questionCount += a.questionCount;
+      dateMap[date].answeredCount += a.answeredCount;
+      dateMap[date].correctCount += a.correctCount;
+      dateMap[date].studyTimeSeconds += a.studyTimeSeconds;
       if (a.isCompleted) {
         dateMap[date].totalScore += a.accuracyPct;
         dateMap[date].completedCount++;
       }
     }
 
-    const timelineData = Object.entries(dateMap)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .slice(-14)
-      .map(([date, d]) => ({
-        date,
-        attempts: d.count,
-        scoreAvg: d.completedCount > 0 ? Math.round(d.totalScore / d.completedCount) : 0,
-        questionCount: d.questionCount,
-      }));
+    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStats = dateMap[todayStr];
+    const todayAnsweredCount = todayStats?.answeredCount ?? 0;
+    const todayStudyTimeSeconds = todayStats?.studyTimeSeconds ?? 0;
+
+    const sortedDateEntries = Object.entries(dateMap).sort(([a], [b]) => a.localeCompare(b)).slice(-14);
+
+    const timelineData = sortedDateEntries.map(([date, d]) => ({
+      date,
+      attempts: d.count,
+      scoreAvg: d.completedCount > 0 ? Math.round(d.totalScore / d.completedCount) : 0,
+      questionCount: d.questionCount,
+    }));
+
+    const dailyActivity: DailyActivityPoint[] = sortedDateEntries.map(([date, d]) => ({
+      date,
+      attempts: d.count,
+      answeredCount: d.answeredCount,
+      correctCount: d.correctCount,
+      studyTimeSeconds: d.studyTimeSeconds,
+    }));
+
+    const completedMocks = relevantAttempts.filter((a) => a.isCompleted && a.mode === 'exam').length;
+    const studyMilestones: StudyMilestone[] = [
+      {
+        id: 'first-answer',
+        label: 'First Step',
+        achieved: distinctAttemptedIds.size >= 1,
+        detail: distinctAttemptedIds.size >= 1 ? `${distinctAttemptedIds.size} unique answered` : 'Answer your first question',
+      },
+      {
+        id: 'unique-100',
+        label: '100 Unique Questions',
+        achieved: distinctAttemptedIds.size >= 100,
+        detail: `${Math.min(distinctAttemptedIds.size, 100)} / 100 unique`,
+      },
+      {
+        id: 'first-mock',
+        label: 'Mock Completed',
+        achieved: completedMocks >= 1,
+        detail: completedMocks >= 1 ? `${completedMocks} mock exam(s) completed` : 'Finish 1 timed mock exam',
+      },
+      {
+        id: 'streak-7',
+        label: '7-Day Streak',
+        achieved: studyStreakDays >= 7,
+        detail: `${Math.min(studyStreakDays, 7)} / 7 consecutive days`,
+      },
+      {
+        id: 'accuracy-80',
+        label: '80% Accuracy (50+ Qs)',
+        achieved: totalAnsweredEvents >= 50 && overallAccuracyPct >= 80,
+        detail:
+          totalAnsweredEvents >= 50
+            ? `${overallAccuracyPct}% across ${totalAnsweredEvents} answers`
+            : `${totalAnsweredEvents} / 50 answers logged`,
+      },
+    ];
 
     // Overall difficulty breakdown
     let overallDiffTiersAttempted = 0;
@@ -585,6 +696,7 @@ export class AnalyticsService {
     });
 
     return {
+      profileId,
       stageFilter,
       totalQuestions,
       distinctAttemptedQuestions: distinctAttemptedIds.size,
@@ -597,6 +709,9 @@ export class AnalyticsService {
       bookmarkedCount: scopedBookmarkCount,
       totalAttempts,
       completedAttempts,
+      totalStudyTimeSeconds,
+      todayAnsweredCount,
+      todayStudyTimeSeconds,
       overallAccuracyPct,
       firstAttemptAccuracyPct,
       repeatAccuracyPct,
@@ -610,6 +725,8 @@ export class AnalyticsService {
       weakTopics,
       difficultyBreakdown: diffStats,
       timelineData,
+      dailyActivity,
+      studyMilestones,
       frequentlyMissedQuestions,
     };
   }
