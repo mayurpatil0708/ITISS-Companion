@@ -5,7 +5,7 @@
  * - Uses network-first for /question-banks/ so updated bank JSONs never stay stale indefinitely.
  * - NEVER caches auth requests, Supabase REST/GoTrue traffic, or non-GET calls.
  */
-const CACHE_NAME = 'nexus-itiss-shell-v1';
+const CACHE_NAME = 'nexus-itiss-shell-v2';
 const STATIC_PRECACHE = ['/', '/index.html', '/icon.svg', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
@@ -36,19 +36,8 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return; // Never cache third-party or Supabase API calls
   if (url.pathname.startsWith('/auth/') || url.pathname.startsWith('/rest/')) return;
 
-  // Network-first for question-bank JSON files so updates propagate reliably
+  // Let question-bank JSON files bypass Service Worker cache cloning (persisted in IndexedDB + HTTP Cache-Control)
   if (url.pathname.startsWith('/question-banks/')) {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          }
-          return res;
-        })
-        .catch(() => caches.match(req))
-    );
     return;
   }
 
