@@ -1,0 +1,248 @@
+{
+  "generated_from": "public/question-banks/final/*_final_question_bank.json",
+  "note": "Structural validation only; does not prove factual correctness. Zero source questions were modified or deleted.",
+  "banks": [
+    {
+      "stage": "cmce",
+      "bank": "fcn",
+      "count": 2123,
+      "difficulty": {
+        "intermediate": 406,
+        "foundational": 1690,
+        "advanced": 27
+      },
+      "answer_keys": {
+        "A": 619,
+        "B": 722,
+        "C": 633,
+        "D": 149
+      },
+      "unique_sections": 0,
+      "issues": {
+        "empty_question_text": 0,
+        "empty_explanation": 0,
+        "missing_option_explanations": 5,
+        "empty_option_text": 11,
+        "duplicate_options": 88,
+        "invalid_correct_key": 0
+      }
+    },
+    {
+      "stage": "cmce",
+      "bank": "cosa",
+      "count": 2696,
+      "difficulty": {
+        "intermediate": 653,
+        "foundational": 1999,
+        "advanced": 44
+      },
+      "answer_keys": {
+        "A": 684,
+        "B": 881,
+        "C": 774,
+        "D": 357
+      },
+      "unique_sections": 0,
+      "issues": {
+        "empty_question_text": 0,
+        "empty_explanation": 0,
+        "missing_option_explanations": 38,
+        "empty_option_text": 21,
+        "duplicate_options": 31,
+        "invalid_correct_key": 0
+      }
+    },
+    {
+      "stage": "cmce",
+      "bank": "pc",
+      "count": 1697,
+      "difficulty": {
+        "foundational": 1008,
+        "intermediate": 662,
+        "advanced": 27
+      },
+      "answer_keys": {
+        "A": 562,
+        "B": 490,
+        "C": 403,
+        "D": 242
+      },
+      "unique_sections": 0,
+      "issues": {
+        "empty_question_text": 0,
+        "empty_explanation": 0,
+        "missing_option_explanations": 45,
+        "empty_option_text": 17,
+        "duplicate_options": 32,
+        "invalid_correct_key": 0
+      }
+    },
+    {
+      "stage": "cmce",
+      "bank": "iimd",
+      "count": 1266,
+      "difficulty": {
+        "foundational": 999,
+        "intermediate": 246,
+        "advanced": 21
+      },
+      "answer_keys": {
+        "A": 480,
+        "B": 320,
+        "C": 243,
+        "D": 223
+      },
+      "unique_sections": 0,
+      "issues": {
+        "empty_question_text": 0,
+        "empty_explanation": 0,
+        "missing_option_explanations": 238,
+        "empty_option_text": 15,
+        "duplicate_options": 38,
+        "invalid_correct_key": 0
+      }
+    },
+    {
+      "stage": "ccee",
+      "bank": "security-concepts",
+      "count": 400,
+      "difficulty": {
+        "foundational": 120,
+        "advanced": 100,
+        "intermediate": 180
+      },
+      "answer_keys": {
+        "A": 100,
+        "B": 100,
+        "C": 100,
+        "D": 100
+      },
+      "unique_sections": 23,
+      "issues": {
+        "empty_question_text": 0,
+        "empty_explanation": 0,
+        "missing_option_explanations": 0,
+        "empty_option_text": 0,
+        "duplicate_options": 0,
+        "invalid_correct_key": 0
+      }
+    },
+    {
+      "stage": "ccee",
+      "bank": "ndc",
+      "count": 300,
+      "difficulty": {
+        "intermediate": 135,
+        "advanced": 75,
+        "foundational": 90
+      },
+      "answer_keys": {
+        "A": 75,
+        "B": 75,
+        "C": 75,
+        "D": 75
+      },
+      "unique_sections": 14,
+      "issues": {
+        "empty_question_text": 0,
+        "empty_explanation": 0,
+        "missing_option_explanations": 0,
+        "empty_option_text": 0,
+        "duplicate_options": 0,
+        "invalid_correct_key": 0
+      }
+    },
+    {
+      "stage": "ccee",
+      "bank": "pki",
+      "count": 200,
+      "difficulty": {
+        "advanced": 50,
+        "intermediate": 90,
+        "foundational": 60
+      },
+      "answer_keys": {
+        "A": 50,
+        "B": 50,
+        "C": 50,
+        "D": 50
+      },
+      "unique_sections": 9,
+      "issues": {
+        "empty_question_text": 0,
+        "empty_explanation": 0,
+        "missing_option_explanations": 0,
+        "empty_option_text": 0,
+        "duplicate_options": 0,
+        "invalid_correct_key": 0
+      }
+    },
+    {
+      "stage": "ccee",
+      "bank": "cyber-forensics",
+      "count": 160,
+      "difficulty": {
+        "intermediate": 72,
+        "foundational": 48,
+        "advanced": 40
+      },
+      "answer_keys": {
+        "A": 40,
+        "B": 40,
+        "C": 40,
+        "D": 40
+      },
+      "unique_sections": 8,
+      "issues": {
+        "empty_question_text": 0,
+        "empty_explanation": 0,
+        "missing_option_explanations": 0,
+        "empty_option_text": 0,
+        "duplicate_options": 0,
+        "invalid_correct_key": 0
+      }
+    },
+    {
+      "stage": "ccee",
+      "bank": "compliance-audit",
+      "count": 140,
+      "difficulty": {
+        "intermediate": 63,
+        "foundational": 42,
+        "advanced": 35
+      },
+      "answer_keys": {
+        "A": 35,
+        "B": 35,
+        "C": 35,
+        "D": 35
+      },
+      "unique_sections": 7,
+      "issues": {
+        "empty_question_text": 0,
+        "empty_explanation": 0,
+        "missing_option_explanations": 0,
+        "empty_option_text": 0,
+        "duplicate_options": 0,
+        "invalid_correct_key": 0
+      }
+    }
+  ],
+  "totals": {
+    "total_questions": 8982,
+    "cmce": 7782,
+    "ccee": 1200,
+    "ccee_difficulty": {
+      "foundational": 360,
+      "advanced": 300,
+      "intermediate": 540
+    },
+    "duplicate_ids": 0,
+    "exact_duplicate_text_groups": 322
+  },
+  "reserved_mock_sets": {
+    "set-a": 0,
+    "set-b": 0,
+    "status": "schema_ready_unpopulated"
+  }
+}

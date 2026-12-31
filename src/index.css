@@ -210,3 +210,30 @@ main a:focus-visible, button:focus-visible, input:focus-visible, select:focus-vi
   .study-volumes span { display:none; }
   .cover-action { white-space:nowrap; }
 }
+
+/* User accessibility & layout preferences */
+.reduce-motion,
+.reduce-motion *,
+.reduce-motion ::before,
+.reduce-motion ::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+.text-scale-large {
+  font-size: 112.5%;
+}
+
+.compact-layout main {
+  padding: 1rem !important;
+}
+
+/* Safe area insets for notched mobile devices */
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.safe-bottom {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+}

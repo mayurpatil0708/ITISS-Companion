@@ -225,9 +225,15 @@ export function getOriginLabel(origin: QuestionOrigin): string {
       return 'Syllabus-based practice';
     case 'verified_cmce':
       return 'CMCE verified bank';
+    case 'reserved_mock':
+      return 'Reserved unseen mock';
     case 'user_imported':
       return 'User imported';
   }
+}
+
+export function isReservedMockQuestion(q: Pick<Question, 'origin' | 'mock_set_id'>): boolean {
+  return q.origin === 'reserved_mock' || Boolean(q.mock_set_id);
 }
 
 export function isBuiltInQuestion(q: Pick<Question, 'origin' | 'bank_id'>): boolean {

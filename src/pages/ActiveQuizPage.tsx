@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Bookmark,
@@ -10,50 +10,86 @@ import {
   Play,
   CheckCircle2,
   XCircle,
-  HelpCircle,
   Send,
   AlertTriangle,
-  RotateCcw,
   BookOpen,
-  Check,
   PanelLeftClose,
   PanelLeftOpen,
   Info,
+  StickyNote,
+  Strikethrough,
+  AlertOctagon,
+  ShieldAlert as LockAlert,
+  Lock,
+  Keyboard,
 } from 'lucide-react';
 import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
 import { Modal } from '@/components/common/Modal';
 import { FormattedQuestionText } from '@/components/common/FormattedQuestionText';
+import { KeyboardShortcutsModal } from '@/components/common/KeyboardShortcutsModal';
 import { useApp } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import { questionRepository } from '@/services/storage/indexeddb.repository';
 import { QuizService } from '@/services/quiz/quiz.service';
 import { getOriginLabel, getQuestionOrigin, getSubjectDisplayName } from '@/data/subject-registry';
-import { AttemptRecord, QuizQuestionItem, QuestionOption } from '@/types';
-import { ShieldAlert as LockAlert } from 'lucide-react';
+import {
+  AttemptRecord,
+  ConfidenceLevel,
+  PersonalNoteRecord,
+  QuestionIssueReport,
+  QuizQuestionItem,
+  QuestionOption,
+} from '@/types';
+
+const CONFIDENCE_OPTIONS: { id: ConfidenceLevel; label: string; hint: string; activeCls: string }[] = [
+  { id: 'confident', label: 'Confident', hint: 'Sure of reasoning', activeCls: 'bg-nexus-success/15 border-nexus-success text-nexus-success' },
+  { id: 'unsure', label: 'Unsure', hint: 'Narrowed down', activeCls: 'bg-nexus-warning/15 border-nexus-warning text-nexus-warning' },
+  { id: 'guessed', label: 'Guessed', hint: 'Low certainty', activeCls: 'bg-nexus-error/15 border-nexus-error text-nexus-error' },
+];
 
 export const ActiveQuizPage: React.FC = () => {
   const { quizId } = useParams<{ quizId: string }>();
   const navigate = useNavigate();
-  const { profileId, profile, toggleBookmark, isBookmarked } = useApp();
+  const { profileId, profile, toggleBookmark, isBookmarked, addNotification, preferences } = useApp();
   const { registerBeforeLeaveCallback } = useAuth();
 
   const [attempt, setAttempt] = useState<AttemptRecord | null>(null);
   const [accessState, setAccessState] = useState<'loading' | 'ok' | 'forbidden' | 'not_found'>('loading');
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [showSubmitModal, setShowSubmitModal] = useState<boolean>(false);
   const [isTimerPaused, setIsTimerPaused] = useState<boolean>(false);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
   const [showNavigatorDrawer, setShowNavigatorDrawer] = useState<boolean>(false);
+  const [showShortcutsModal, setShowShortcutsModal] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [timerExpiredNotice, setTimerExpiredNotice] = useState<boolean>(false);
+
+  // Per-question personal note & issue modal
+  const [showNoteModal, setShowNoteModal] = useState<boolean>(false);
+  const [noteDraft, setNoteDraft] = useState<string>('');
+  const [questionNotes, setQuestionNotes] = useState<Map<string, PersonalNoteRecord>>(new Map());
+  const [showIssueModal, setShowIssueModal] = useState<boolean>(false);
+  const [issueReason, setIssueReason] = useState<QuestionIssueReport['reason']>('wrong_answer');
+  const [issueDesc, setIssueDesc] = useState<string>('');
 
   const attemptRef = useRef<AttemptRecord | null>(null);
   const elapsedRef = useRef<number>(0);
+  const indexRef = useRef<number>(0);
   const isLeavingRef = useRef<boolean>(false);
+  const autoSubmittedRef = useRef<boolean>(false);
+  const submitInFlightRef = useRef<boolean>(false);
+
   attemptRef.current = attempt;
   elapsedRef.current = elapsedSeconds;
+  indexRef.current = currentIndex;
+
+  const isStrictExam = Boolean(attempt?.isStrictExam || (attempt?.mode === 'exam' && attempt?.pauseAllowed === false));
+  const pauseAllowed = attempt ? attempt.pauseAllowed ?? !isStrictExam : true;
 
   // Flush active quiz progress and stop timer before logout / profile switch
   useEffect(() => {
@@ -65,31 +101,57 @@ export const ActiveQuizPage: React.FC = () => {
       if (current && !current.isCompleted && current.profileId === activeId) {
         await questionRepository.saveAttempt(activeId, {
           ...current,
+          currentIndex: indexRef.current,
           timeSpentSeconds: elapsedRef.current,
         });
       }
     });
   }, [profileId, registerBeforeLeaveCallback]);
 
-  // Auto-save timer tick
-  useEffect(() => {
-    let interval: ReturnType<typeof setInterval> | undefined;
-    if (attempt && !attempt.isCompleted && !isTimerPaused && !isLeavingRef.current) {
-      interval = setInterval(() => {
-        if (!isLeavingRef.current) {
-          setElapsedSeconds((prev) => prev + 1);
-        }
-      }, 1000);
-    }
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [attempt, isTimerPaused]);
+  // Persist helper
+  const persistAttempt = useCallback(
+    async (next: AttemptRecord) => {
+      if (isLeavingRef.current || next.profileId !== profileId) return;
+      await questionRepository.saveAttempt(profileId, next);
+    },
+    [profileId]
+  );
 
-  // Load attempt from database with strict ownership check
+  // Final submit (strictly guarded against double-clicks & timer-expiry races)
+  const executeFinalSubmit = useCallback(
+    async (via: 'manual' | 'timeout' = 'manual') => {
+      const current = attemptRef.current;
+      if (!current || submitInFlightRef.current) return;
+      submitInFlightRef.current = true;
+      setIsSubmitting(true);
+      setSubmitError(null);
+      try {
+        await questionRepository.saveAttempt(profileId, {
+          ...current,
+          currentIndex: indexRef.current,
+          timeSpentSeconds: elapsedRef.current,
+        });
+        const finished = await QuizService.submitAttempt(profileId, current.id, { submittedVia: via });
+        navigate(`/results/${finished.id}`, { replace: true });
+      } catch (err: unknown) {
+        submitInFlightRef.current = false;
+        setIsSubmitting(false);
+        const msg = err instanceof Error ? err.message : 'Unable to submit session.';
+        setSubmitError(msg);
+        addNotification({ type: 'error', title: 'Submission Failed', message: msg });
+      }
+    },
+    [profileId, navigate, addNotification]
+  );
+
+  // Load attempt + profile notes with strict ownership check
   useEffect(() => {
     let isMounted = true;
     const currentProfileId = profileId;
+    autoSubmittedRef.current = false;
+    submitInFlightRef.current = false;
+    isLeavingRef.current = false;
+
     (async () => {
       if (!quizId) {
         if (isMounted) {
@@ -101,7 +163,6 @@ export const ActiveQuizPage: React.FC = () => {
       try {
         const access = await questionRepository.getAttemptAccess(currentProfileId, quizId);
         if (!isMounted) return;
-
         if (access === 'forbidden') {
           setAccessState('forbidden');
           setIsLoading(false);
@@ -113,7 +174,10 @@ export const ActiveQuizPage: React.FC = () => {
           return;
         }
 
-        const loaded = await questionRepository.getAttemptById(currentProfileId, quizId);
+        const [loaded, notes] = await Promise.all([
+          questionRepository.getAttemptById(currentProfileId, quizId),
+          questionRepository.getPersonalNotes(currentProfileId),
+        ]);
         if (!isMounted) return;
         if (!loaded) {
           setAccessState('not_found');
@@ -125,11 +189,42 @@ export const ActiveQuizPage: React.FC = () => {
           return;
         }
 
-        setAttempt(loaded);
-        setElapsedSeconds(loaded.timeSpentSeconds || 0);
+        // Backfill deadlineAt for legacy timed attempts so refresh/background tabs never drift
+        let hydrated = loaded;
+        if (loaded.timeLimitMinutes && !loaded.deadlineAt) {
+          const leftMs = Math.max(0, loaded.timeLimitMinutes * 60_000 - (loaded.timeSpentSeconds || 0) * 1000);
+          hydrated = { ...loaded, deadlineAt: new Date(Date.now() + leftMs).toISOString() };
+          await questionRepository.saveAttempt(currentProfileId, hydrated);
+        }
+
+        const startIdx =
+          typeof hydrated.currentIndex === 'number' &&
+          hydrated.currentIndex >= 0 &&
+          hydrated.currentIndex < hydrated.items.length
+            ? hydrated.currentIndex
+            : Math.max(0, hydrated.items.findIndex((item) => !item.selectedOptionId));
+
+        // Mark initial question visited
+        const itemsCopy = [...hydrated.items];
+        if (itemsCopy[startIdx] && !itemsCopy[startIdx].visited) {
+          itemsCopy[startIdx] = { ...itemsCopy[startIdx], visited: true };
+          hydrated = { ...hydrated, items: itemsCopy, currentIndex: startIdx };
+        }
+
+        const notesMap = new Map<string, PersonalNoteRecord>();
+        for (const n of notes) {
+          if (n.questionId) notesMap.set(n.questionId, n);
+        }
+
+        setQuestionNotes(notesMap);
+        setAttempt(hydrated);
+        setElapsedSeconds(hydrated.timeSpentSeconds || 0);
+        setCurrentIndex(startIdx);
+        if (hydrated.deadlineAt) {
+          const rem = Math.max(0, Math.floor((new Date(hydrated.deadlineAt).getTime() - Date.now()) / 1000));
+          setRemainingSeconds(rem);
+        }
         setAccessState('ok');
-        const firstUnanswered = loaded.items.findIndex((item) => !item.selectedOptionId);
-        setCurrentIndex(firstUnanswered !== -1 ? firstUnanswered : 0);
       } catch (err) {
         console.error('Failed to load quiz attempt', err);
         if (isMounted) setAccessState('not_found');
@@ -142,20 +237,44 @@ export const ActiveQuizPage: React.FC = () => {
     };
   }, [quizId, profileId, navigate]);
 
-  // Persist attempt progress to storage periodically and before unloading
-  const persistProgress = useCallback(
-    async (currentAttempt: AttemptRecord, timeSpent: number) => {
-      if (isLeavingRef.current || currentAttempt.profileId !== profileId) return;
-      const updated: AttemptRecord = {
-        ...currentAttempt,
-        timeSpentSeconds: timeSpent,
-      };
-      await questionRepository.saveAttempt(profileId, updated);
-    },
-    [profileId]
-  );
+  // Accurate deadline-backed timer tick (reliable across background tabs & refreshes)
+  useEffect(() => {
+    if (!attempt || attempt.isCompleted || isLeavingRef.current) return;
 
-  // Persist on elapsed time changes (every 5 seconds)
+    const tick = () => {
+      if (isLeavingRef.current || isTimerPaused) return;
+
+      if (attempt.deadlineAt) {
+        const rem = Math.max(0, Math.floor((new Date(attempt.deadlineAt).getTime() - Date.now()) / 1000));
+        setRemainingSeconds(rem);
+        const totalLimit = (attempt.timeLimitMinutes || 0) * 60;
+        if (totalLimit > 0) {
+          setElapsedSeconds(Math.max(elapsedRef.current, totalLimit - rem));
+        } else {
+          setElapsedSeconds((prev) => prev + 1);
+        }
+        if (rem <= 0 && !autoSubmittedRef.current) {
+          autoSubmittedRef.current = true;
+          setTimerExpiredNotice(true);
+          void executeFinalSubmit('timeout');
+        }
+      } else {
+        setElapsedSeconds((prev) => prev + 1);
+      }
+    };
+
+    const interval = setInterval(tick, 1000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') tick();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [attempt, isTimerPaused, executeFinalSubmit]);
+
+  // Periodic auto-save every 5 seconds
   useEffect(() => {
     if (
       attempt &&
@@ -164,16 +283,35 @@ export const ActiveQuizPage: React.FC = () => {
       elapsedSeconds > 0 &&
       elapsedSeconds % 5 === 0
     ) {
-      void persistProgress(attempt, elapsedSeconds);
+      void persistAttempt({
+        ...attempt,
+        currentIndex: indexRef.current,
+        timeSpentSeconds: elapsedSeconds,
+      });
     }
-  }, [elapsedSeconds, attempt, persistProgress]);
+  }, [elapsedSeconds, attempt, persistAttempt]);
+
+  // Save on pagehide / unload
+  useEffect(() => {
+    const onUnload = () => {
+      const current = attemptRef.current;
+      if (current && !current.isCompleted && !isLeavingRef.current) {
+        void questionRepository.saveAttempt(profileId, {
+          ...current,
+          currentIndex: indexRef.current,
+          timeSpentSeconds: elapsedRef.current,
+        });
+      }
+    };
+    window.addEventListener('pagehide', onUnload);
+    return () => window.removeEventListener('pagehide', onUnload);
+  }, [profileId]);
 
   const items = attempt?.items || [];
   const currentItem = items[currentIndex];
   const q = currentItem?.originalQuestion;
 
-  // Preserve QuizService prepared display order (canonical A–D when unshuffled, shuffled when enabled)
-  const orderedDisplayOptions = React.useMemo(() => {
+  const orderedDisplayOptions = useMemo(() => {
     if (!currentItem) return [];
     if (currentItem.displayOptions && currentItem.displayOptions.length > 0) {
       return currentItem.displayOptions;
@@ -181,8 +319,7 @@ export const ActiveQuizPage: React.FC = () => {
     return QuizService.sortOptionsCanonically(currentItem.originalQuestion?.options || []);
   }, [currentItem]);
 
-  // Map original option ID -> current display letter so shuffled option explanations match visually
-  const optionDisplayLetterMap = React.useMemo(() => {
+  const optionDisplayLetterMap = useMemo(() => {
     const map: Record<string, string> = {};
     orderedDisplayOptions.forEach((opt, idx) => {
       map[opt.id] = String.fromCharCode(65 + idx);
@@ -190,34 +327,235 @@ export const ActiveQuizPage: React.FC = () => {
     return map;
   }, [orderedDisplayOptions]);
 
-  // Handle keyboard shortcuts (1-4, A-D, ArrowLeft/ArrowRight, M for mark, B for bookmark)
+  const navigateToIndex = useCallback(
+    async (nextIdx: number) => {
+      if (!attempt || nextIdx < 0 || nextIdx >= attempt.items.length) return;
+      const updatedItems = [...attempt.items];
+      if (!updatedItems[nextIdx].visited) {
+        updatedItems[nextIdx] = { ...updatedItems[nextIdx], visited: true };
+      }
+      const nextAttempt: AttemptRecord = {
+        ...attempt,
+        items: updatedItems,
+        currentIndex: nextIdx,
+        timeSpentSeconds: elapsedRef.current,
+      };
+      setCurrentIndex(nextIdx);
+      setAttempt(nextAttempt);
+      await persistAttempt(nextAttempt);
+    },
+    [attempt, persistAttempt]
+  );
+
+  const handleSelectOption = useCallback(
+    async (optionId: string) => {
+      if (!attempt || !currentItem) return;
+      const updatedItems = [...attempt.items];
+      const newSelected = currentItem.selectedOptionId === optionId ? null : optionId;
+      updatedItems[currentIndex] = {
+        ...currentItem,
+        selectedOptionId: newSelected,
+        visited: true,
+        answeredAt: newSelected ? new Date().toISOString() : undefined,
+      };
+      const updatedAttempt: AttemptRecord = {
+        ...attempt,
+        items: updatedItems,
+        currentIndex,
+        timeSpentSeconds: elapsedRef.current,
+      };
+      setAttempt(updatedAttempt);
+      await persistAttempt(updatedAttempt);
+    },
+    [attempt, currentItem, currentIndex, persistAttempt]
+  );
+
+  const handleSetConfidence = useCallback(
+    async (confidence: ConfidenceLevel) => {
+      if (!attempt || !currentItem) return;
+      const updatedItems = [...attempt.items];
+      updatedItems[currentIndex] = {
+        ...currentItem,
+        confidence: currentItem.confidence === confidence ? undefined : confidence,
+      };
+      const updatedAttempt: AttemptRecord = {
+        ...attempt,
+        items: updatedItems,
+        timeSpentSeconds: elapsedRef.current,
+      };
+      setAttempt(updatedAttempt);
+      await persistAttempt(updatedAttempt);
+    },
+    [attempt, currentItem, currentIndex, persistAttempt]
+  );
+
+  const handleToggleEliminate = useCallback(
+    async (optionId: string, e: React.MouseEvent) => {
+      e.stopPropagation();
+      if (!attempt || !currentItem) return;
+      const prev = new Set(currentItem.eliminatedOptionIds || []);
+      if (prev.has(optionId)) prev.delete(optionId);
+      else prev.add(optionId);
+      const updatedItems = [...attempt.items];
+      updatedItems[currentIndex] = {
+        ...currentItem,
+        eliminatedOptionIds: Array.from(prev),
+      };
+      const updatedAttempt: AttemptRecord = {
+        ...attempt,
+        items: updatedItems,
+        timeSpentSeconds: elapsedRef.current,
+      };
+      setAttempt(updatedAttempt);
+      await persistAttempt(updatedAttempt);
+    },
+    [attempt, currentItem, currentIndex, persistAttempt]
+  );
+
+  const handleToggleMarkForReview = useCallback(async () => {
+    if (!attempt || !currentItem) return;
+    const updatedItems = [...attempt.items];
+    updatedItems[currentIndex] = {
+      ...currentItem,
+      isMarkedForReview: !currentItem.isMarkedForReview,
+      visited: true,
+    };
+    const updatedAttempt: AttemptRecord = {
+      ...attempt,
+      items: updatedItems,
+      timeSpentSeconds: elapsedRef.current,
+    };
+    setAttempt(updatedAttempt);
+    await persistAttempt(updatedAttempt);
+  }, [attempt, currentItem, currentIndex, persistAttempt]);
+
+  const handleTogglePause = () => {
+    if (!attempt || !pauseAllowed) return;
+    const nextPaused = !isTimerPaused;
+    setIsTimerPaused(nextPaused);
+    if (!nextPaused && attempt.timeLimitMinutes) {
+      // Shift deadline forward by remaining time when resuming practice timer
+      const rem = remainingSeconds ?? attempt.timeLimitMinutes * 60;
+      const updated: AttemptRecord = {
+        ...attempt,
+        deadlineAt: new Date(Date.now() + rem * 1000).toISOString(),
+      };
+      setAttempt(updated);
+      void persistAttempt(updated);
+    }
+  };
+
+  const handleSaveNote = async () => {
+    if (!q) return;
+    const now = new Date().toISOString();
+    const existing = questionNotes.get(q.question_id);
+    const trimmed = noteDraft.trim();
+    if (!trimmed) {
+      if (existing) {
+        await questionRepository.deletePersonalNote(profileId, existing.id);
+        setQuestionNotes((prev) => {
+          const next = new Map(prev);
+          next.delete(q.question_id);
+          return next;
+        });
+      }
+      setShowNoteModal(false);
+      return;
+    }
+    const note: PersonalNoteRecord = {
+      id: existing?.id || `note_${profileId}_${q.question_id}`,
+      profileId,
+      title: `${q.question_id} — ${q.topic}`,
+      content: trimmed,
+      subject: q.subject,
+      topic: q.topic,
+      questionId: q.question_id,
+      tags: existing?.tags || [q.subject, 'question-note'],
+      isBookmarked: existing?.isBookmarked ?? false,
+      createdAt: existing?.createdAt || now,
+      updatedAt: now,
+    };
+    await questionRepository.savePersonalNote(profileId, note);
+    setQuestionNotes((prev) => new Map(prev).set(q.question_id, note));
+    setShowNoteModal(false);
+    addNotification({ type: 'success', title: 'Personal Note Saved', message: `Attached to ${q.question_id}.` });
+  };
+
+  const handleSubmitIssue = async () => {
+    if (!q || !issueDesc.trim()) return;
+    await questionRepository.saveQuestionIssue(profileId, {
+      id: `issue_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      profileId,
+      questionId: q.question_id,
+      subject: q.subject,
+      reason: issueReason,
+      description: issueDesc.trim(),
+      status: 'open',
+      createdAt: new Date().toISOString(),
+    });
+    setIssueDesc('');
+    setShowIssueModal(false);
+    addNotification({ type: 'info', title: 'Issue Logged', message: `Recorded report for ${q.question_id}.` });
+  };
+
+  // Keyboard shortcuts (guarded against inputs, textareas, contentEditable, and open modals)
   useEffect(() => {
+    if (!preferences.keyboardShortcutsEnabled) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Don't trigger if user is in an input or modal is open
-      if (showSubmitModal || document.querySelector('dialog[open]')) return;
-      if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (showSubmitModal || showNoteModal || showIssueModal || showShortcutsModal) return;
+      if (document.querySelector('dialog[open]')) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)) return;
 
       const key = e.key.toUpperCase();
-      if (['1', 'A'].includes(key) && orderedDisplayOptions[0]) handleSelectOption(orderedDisplayOptions[0].id);
-      else if (['2', 'B'].includes(key) && orderedDisplayOptions[1]) handleSelectOption(orderedDisplayOptions[1].id);
-      else if (['3', 'C'].includes(key) && orderedDisplayOptions[2]) handleSelectOption(orderedDisplayOptions[2].id);
-      else if (['4', 'D'].includes(key) && orderedDisplayOptions[3]) handleSelectOption(orderedDisplayOptions[3].id);
-      else if (e.key === 'ArrowLeft') handlePrev();
-      else if (e.key === 'ArrowRight') handleNext();
-      else if (key === 'M') handleToggleMarkForReview();
-      else if (key === 'K') {
-        if (currentItem) toggleBookmark(currentItem.questionId);
+      if (e.key === '?') {
+        e.preventDefault();
+        setShowShortcutsModal(true);
+      } else if (key === 'B' && e.shiftKey && currentItem) {
+        e.preventDefault();
+        void toggleBookmark(currentItem.questionId);
+      } else if (['1', 'A'].includes(key) && orderedDisplayOptions[0]) {
+        void handleSelectOption(orderedDisplayOptions[0].id);
+      } else if (['2', 'B'].includes(key) && !e.shiftKey && orderedDisplayOptions[1]) {
+        void handleSelectOption(orderedDisplayOptions[1].id);
+      } else if (['3', 'C'].includes(key) && orderedDisplayOptions[2]) {
+        void handleSelectOption(orderedDisplayOptions[2].id);
+      } else if (['4', 'D'].includes(key) && orderedDisplayOptions[3]) {
+        void handleSelectOption(orderedDisplayOptions[3].id);
+      } else if (e.key === 'ArrowLeft') {
+        void navigateToIndex(currentIndex - 1);
+      } else if (e.key === 'ArrowRight' || (e.key === 'Enter' && currentItem?.selectedOptionId !== null && currentIndex < items.length - 1)) {
+        void navigateToIndex(currentIndex + 1);
+      } else if (key === 'M') {
+        void handleToggleMarkForReview();
+      } else if (key === 'K' && currentItem) {
+        void toggleBookmark(currentItem.questionId);
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showSubmitModal, orderedDisplayOptions, currentItem, currentIndex, items]);
+  }, [
+    preferences.keyboardShortcutsEnabled,
+    showSubmitModal,
+    showNoteModal,
+    showIssueModal,
+    showShortcutsModal,
+    orderedDisplayOptions,
+    currentItem,
+    currentIndex,
+    items.length,
+    handleSelectOption,
+    handleToggleMarkForReview,
+    navigateToIndex,
+    toggleBookmark,
+  ]);
 
   if (isLoading) {
     return (
-      <div className="py-20 text-center animate-pulse">
-        <div className="w-10 h-10 border-2 border-nexus-accent border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+      <div className="py-20 text-center space-y-3" role="status">
+        <div className="w-10 h-10 border-2 border-nexus-accent border-t-transparent rounded-full animate-spin mx-auto" />
         <p className="text-xs font-mono text-nexus-text-secondary">Loading examination environment...</p>
       </div>
     );
@@ -257,163 +595,148 @@ export const ActiveQuizPage: React.FC = () => {
 
   const answeredCount = items.filter((i) => i.selectedOptionId !== null).length;
   const markedCount = items.filter((i) => i.isMarkedForReview).length;
-  const progressPercent = Math.round((answeredCount / items.length) * 100);
+  const visitedUnansweredCount = items.filter((i) => i.visited && i.selectedOptionId === null).length;
+  const notVisitedCount = items.filter((i) => !i.visited && i.selectedOptionId === null).length;
+  const progressPercent = items.length > 0 ? Math.round((answeredCount / items.length) * 100) : 0;
 
   const formatTimer = (totalSecs: number) => {
-    const mins = Math.floor(totalSecs / 60);
-    const secs = totalSecs % 60;
+    const safe = Math.max(0, Math.floor(totalSecs));
+    const hrs = Math.floor(safe / 3600);
+    const mins = Math.floor((safe % 3600) / 60);
+    const secs = safe % 60;
+    if (hrs > 0) return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
-  const handleSelectOption = async (optionId: string) => {
-    if (!currentItem) return;
+  const displayTimerSeconds =
+    attempt.timeLimitMinutes && remainingSeconds !== null ? remainingSeconds : elapsedSeconds;
+  const isTimeWarning = Boolean(attempt.timeLimitMinutes && remainingSeconds !== null && remainingSeconds <= 300 && remainingSeconds > 60);
+  const isTimeCritical = Boolean(attempt.timeLimitMinutes && remainingSeconds !== null && remainingSeconds <= 60);
 
-    // Toggle if same option clicked, or select new
-    const updatedItems = [...items];
-    const newSelected = currentItem.selectedOptionId === optionId ? null : optionId;
-    updatedItems[currentIndex] = {
-      ...currentItem,
-      selectedOptionId: newSelected,
-    };
+  const isPracticeMode = attempt.mode === 'practice';
+  const hasAnsweredCurrent = currentItem?.selectedOptionId !== null;
+  const existingNote = q ? questionNotes.get(q.question_id) : undefined;
+  const eliminatedSet = new Set(currentItem?.eliminatedOptionIds || []);
 
-    const updatedAttempt: AttemptRecord = {
-      ...attempt,
-      items: updatedItems,
-      timeSpentSeconds: elapsedSeconds,
-    };
-
-    setAttempt(updatedAttempt);
-    await questionRepository.saveAttempt(profileId, updatedAttempt);
-  };
-
-  const handleToggleMarkForReview = async () => {
-    if (!currentItem) return;
-
-    const updatedItems = [...items];
-    updatedItems[currentIndex] = {
-      ...currentItem,
-      isMarkedForReview: !currentItem.isMarkedForReview,
-    };
-
-    const updatedAttempt: AttemptRecord = {
-      ...attempt,
-      items: updatedItems,
-      timeSpentSeconds: elapsedSeconds,
-    };
-
-    setAttempt(updatedAttempt);
-    await questionRepository.saveAttempt(profileId, updatedAttempt);
-  };
-
-  const handlePrev = () => {
-    if (currentIndex > 0) {
-      setCurrentIndex(currentIndex - 1);
-    }
-  };
-
-  const handleNext = () => {
-    if (currentIndex < items.length - 1) {
-      setCurrentIndex(currentIndex + 1);
-    }
-  };
-
-  const handleFinalSubmit = async () => {
-    setIsSubmitting(true);
-    try {
-      // Save final time spent
-      await persistProgress(attempt, elapsedSeconds);
-      const finished = await QuizService.submitAttempt(profileId, attempt.id);
-      navigate(`/results/${finished.id}`, { replace: true });
-    } catch (err: unknown) {
-      console.error('Submission failed', err);
-      alert(err instanceof Error ? err.message : 'Submission failed');
-      setIsSubmitting(false);
-    }
-  };
-
-  // Helper for navigator button status
-  const getNavStatus = (item: QuizQuestionItem, index: number) => {
+  // Accessible palette status (color + symbol, never color alone)
+  const getNavMeta = (item: QuizQuestionItem, index: number) => {
     const isCurrent = index === currentIndex;
     const isAnswered = item.selectedOptionId !== null;
     const isMarked = item.isMarkedForReview;
+    const isVisited = Boolean(item.visited);
 
-    let bgClass = 'bg-nexus-elevated/40 border-nexus-border text-nexus-text-secondary';
+    let bgClass = 'bg-nexus-bg-secondary border-nexus-border/70 text-nexus-text-muted';
+    let statusLabel = 'Not visited';
+    let symbol = '';
+
     if (isAnswered && isMarked) {
-      bgClass = 'bg-amber-500/20 border-amber-500 text-amber-300 font-bold';
+      bgClass = 'bg-amber-500/20 border-amber-500 text-amber-700 dark:text-amber-300 font-bold';
+      statusLabel = 'Answered and marked for review';
+      symbol = '★';
     } else if (isMarked) {
-      bgClass = 'bg-nexus-warning/15 border-nexus-warning text-nexus-warning';
+      bgClass = 'bg-nexus-warning/15 border-nexus-warning text-nexus-warning font-semibold';
+      statusLabel = 'Marked for review';
+      symbol = '⚑';
     } else if (isAnswered) {
       bgClass = 'bg-nexus-accent/20 border-nexus-accent text-nexus-accent font-semibold';
+      statusLabel = 'Answered';
+      symbol = '✓';
+    } else if (isVisited) {
+      bgClass = 'bg-nexus-elevated border-nexus-border-strong text-nexus-text';
+      statusLabel = 'Unanswered (visited)';
+      symbol = '·';
     }
 
     if (isCurrent) {
-      bgClass += ' ring-2 ring-white ring-offset-1 ring-offset-nexus-bg';
+      bgClass += ' ring-2 ring-nexus-accent ring-offset-1 ring-offset-nexus-bg';
     }
 
-    return bgClass;
+    return { bgClass, statusLabel, symbol };
   };
 
   return (
     <div className="space-y-4 animate-fadeIn pb-16 max-w-7xl mx-auto">
-      {/* 1. Quiz Header Bar */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-nexus-surface/90 border border-nexus-border flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-card glass-sheen">
-        {/* Left: Metadata & Breadcrumb */}
+      {/* Sticky Quiz Header Bar */}
+      <div className="sticky top-14 z-20 p-3.5 sm:p-4 rounded-2xl bg-nexus-surface/95 backdrop-blur-md border border-nexus-border flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-card">
         <div className="flex min-w-0 items-center gap-3">
           <button
-            onClick={() => setShowNavigatorDrawer(!showNavigatorDrawer)}
-            className="lg:hidden p-2 rounded bg-nexus-elevated border border-nexus-border text-nexus-text-secondary hover:text-nexus-text"
+            type="button"
+            onClick={() => setShowNavigatorDrawer((p) => !p)}
+            className="lg:hidden p-2 rounded-lg bg-nexus-elevated border border-nexus-border text-nexus-text-secondary hover:text-nexus-text shrink-0"
             aria-label="Toggle Question Navigator"
           >
             {showNavigatorDrawer ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
           </button>
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-mono font-semibold text-nexus-accent uppercase">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-mono font-semibold text-nexus-accent uppercase truncate max-w-[240px]">
                 {attempt.title}
               </span>
-              <Badge variant={attempt.mode === 'exam' ? 'warning' : 'primary'}>
-                {attempt.mode === 'exam' ? 'Exam Mode' : 'Practice Mode'}
+              <Badge variant={attempt.mode === 'exam' ? 'warning' : 'primary'} size="sm">
+                {attempt.mode === 'exam' ? (isStrictExam ? 'Strict Exam' : 'Exam Mode') : 'Practice Mode'}
               </Badge>
+              {attempt.isReservedMock && (
+                <Badge variant="cyan" size="sm">
+                  {attempt.isFirstExposureMock ? 'First Exposure' : 'Repeat Mock'}
+                </Badge>
+              )}
             </div>
-            <div className="text-xs text-nexus-text-muted mt-0.5 max-w-md">
-              Question {currentIndex + 1} of {items.length} • {q?.topic}
+            <div className="text-xs text-nexus-text-muted mt-0.5 truncate">
+              Question {currentIndex + 1} of {items.length} · {q?.topic}
             </div>
           </div>
         </div>
 
-        {/* Center: Progress & Counts */}
-        <div className="flex items-center gap-4 text-xs font-mono">
-          <div className="flex items-center gap-1.5 text-nexus-text">
-            <span className="text-nexus-accent font-bold">{answeredCount}</span>
-            <span className="text-nexus-text-muted">/</span>
-            <span>{items.length} Answered</span>
-          </div>
-          {markedCount > 0 && (
-            <div className="flex items-center gap-1 text-amber-500">
-              <Flag className="w-3.5 h-3.5" />
-              <span>{markedCount} Flagged</span>
-            </div>
-          )}
-        </div>
-
-        {/* Right: Timer & Submit Action */}
-        <div className="flex items-center gap-3">
-          {/* Timer Display (countdown when timeLimitMinutes is configured, else elapsed) */}
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-nexus-elevated border border-nexus-border text-xs font-mono text-nexus-text">
-            <Clock className="w-3.5 h-3.5 text-nexus-accent" />
+        <div className="flex flex-wrap items-center justify-between md:justify-end gap-2.5">
+          <div className="flex items-center gap-3 text-xs font-mono">
             <span>
-              {attempt.timeLimitMinutes
-                ? formatTimer(Math.max(0, attempt.timeLimitMinutes * 60 - elapsedSeconds))
-                : formatTimer(elapsedSeconds)}
+              <strong className="text-nexus-accent">{answeredCount}</strong>/{items.length}
             </span>
-            <button
-              onClick={() => setIsTimerPaused(!isTimerPaused)}
-              className="ml-1 text-nexus-text-muted hover:text-nexus-text"
-              title={isTimerPaused ? 'Resume timer' : 'Pause timer'}
-            >
-              {isTimerPaused ? <Play className="w-3 h-3 text-nexus-success" /> : <Pause className="w-3 h-3" />}
-            </button>
+            {markedCount > 0 && (
+              <span className="inline-flex items-center gap-1 text-nexus-warning">
+                <Flag className="w-3 h-3" /> {markedCount}
+              </span>
+            )}
           </div>
+
+          <div
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-mono ${
+              isTimeCritical
+                ? 'bg-nexus-error/15 border-nexus-error text-nexus-error font-bold'
+                : isTimeWarning
+                ? 'bg-nexus-warning/15 border-nexus-warning text-nexus-warning font-semibold'
+                : 'bg-nexus-elevated border-nexus-border text-nexus-text'
+            }`}
+            aria-live="polite"
+            aria-label={attempt.timeLimitMinutes ? 'Remaining time' : 'Elapsed time'}
+          >
+            <Clock className="w-3.5 h-3.5" />
+            <span>{formatTimer(displayTimerSeconds)}</span>
+            {pauseAllowed ? (
+              <button
+                type="button"
+                onClick={handleTogglePause}
+                className="ml-1 text-nexus-text-muted hover:text-nexus-text"
+                title={isTimerPaused ? 'Resume timer' : 'Pause timer'}
+                aria-label={isTimerPaused ? 'Resume timer' : 'Pause timer'}
+              >
+                {isTimerPaused ? <Play className="w-3 h-3 text-nexus-success" /> : <Pause className="w-3 h-3" />}
+              </button>
+            ) : (
+              <span title="Strict exam simulation cannot be paused" aria-label="No pause allowed">
+                <Lock className="w-3 h-3 opacity-60 ml-0.5" />
+              </span>
+            )}
+          </div>
+
+          <Button
+            variant="ghost"
+            size="sm"
+            className="hidden sm:inline-flex"
+            onClick={() => setShowShortcutsModal(true)}
+            aria-label="Keyboard shortcuts"
+            icon={<Keyboard className="w-3.5 h-3.5" />}
+          />
 
           <Button
             variant="primary"
@@ -421,124 +744,182 @@ export const ActiveQuizPage: React.FC = () => {
             icon={<Send className="w-3.5 h-3.5" />}
             onClick={() => setShowSubmitModal(true)}
           >
-            Submit session
+            Submit
           </Button>
         </div>
       </div>
 
-      {/* Progress Bar */}
-      <div role="progressbar" aria-label="Questions answered" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progressPercent)} className="w-full h-1.5 bg-nexus-elevated rounded-full overflow-hidden">
+      {/* Time Warning / Expiry Banner */}
+      {(isTimeWarning || isTimeCritical || timerExpiredNotice) && (
         <div
-          className="h-full bg-nexus-accent transition-all duration-300"
-          style={{ width: `${progressPercent}%` }}
-        />
-      </div>
-
-      {/* 2. Main Three-Part Responsive Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left Column: Question Navigator (Desktop persistent, Mobile expandable) */}
-        <div
-          className={`lg:col-span-3 space-y-4 ${
-            showNavigatorDrawer ? 'block' : 'hidden lg:block'
+          role="alert"
+          className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
+            isTimeCritical || timerExpiredNotice
+              ? 'border-nexus-error/40 bg-nexus-error/10 text-nexus-error'
+              : 'border-nexus-warning/40 bg-nexus-warning/10 text-nexus-warning'
           }`}
         >
-          <Card padding="md" className="sticky top-20">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>
+            {timerExpiredNotice
+              ? 'Time expired. Submitting your answers automatically...'
+              : isTimeCritical
+              ? 'Less than 1 minute remaining. Examination will submit automatically at 00:00.'
+              : 'Less than 5 minutes remaining. Review your flagged questions.'}
+          </span>
+        </div>
+      )}
+
+      {submitError && (
+        <div role="alert" className="p-3 rounded-xl border border-nexus-error/40 bg-nexus-error/10 text-xs text-nexus-error">
+          {submitError}
+        </div>
+      )}
+
+      {/* Progress Bar */}
+      <div
+        role="progressbar"
+        aria-label="Questions answered"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={progressPercent}
+        className="w-full h-1.5 bg-nexus-elevated rounded-full overflow-hidden"
+      >
+        <div className="h-full bg-nexus-accent transition-all duration-200" style={{ width: `${progressPercent}%` }} />
+      </div>
+
+      {/* Main Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Question Palette */}
+        <div className={`lg:col-span-3 space-y-4 ${showNavigatorDrawer ? 'block' : 'hidden lg:block'}`}>
+          <Card padding="md" className="sticky top-36">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-semibold text-nexus-text uppercase tracking-wider">
-                Question Navigator
+                Question Palette
               </span>
-              <span className="text-[11px] font-mono text-nexus-text-muted">
-                {items.length} Items
-              </span>
+              <span className="text-[11px] font-mono text-nexus-text-muted">{items.length}</span>
             </div>
 
-            {/* Grid of question buttons */}
             <div className="grid grid-cols-5 gap-1.5 max-h-[50vh] overflow-y-auto p-1">
               {items.map((item, idx) => {
-                const navClass = getNavStatus(item, idx);
+                const meta = getNavMeta(item, idx);
                 return (
                   <button
                     key={item.questionId}
                     type="button"
                     onClick={() => {
-                      setCurrentIndex(idx);
+                      void navigateToIndex(idx);
                       setShowNavigatorDrawer(false);
                     }}
-                    className={`h-8 rounded text-xs font-mono transition-all flex items-center justify-center relative border ${navClass}`}
-                    title={`Question ${idx + 1}: ${item.selectedOptionId ? 'Answered' : 'Unanswered'}`}
+                    className={`h-9 rounded-lg text-xs font-mono transition-all flex items-center justify-center relative border ${meta.bgClass}`}
+                    title={`Q${idx + 1}: ${meta.statusLabel}`}
+                    aria-label={`Question ${idx + 1}, ${meta.statusLabel}${idx === currentIndex ? ', current' : ''}`}
+                    aria-current={idx === currentIndex ? 'step' : undefined}
                   >
                     <span>{idx + 1}</span>
-                    {item.isMarkedForReview && (
-                      <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-amber-400" />
+                    {meta.symbol && (
+                      <span className="absolute top-0.5 right-1 text-[8px] leading-none" aria-hidden="true">
+                        {meta.symbol}
+                      </span>
                     )}
                   </button>
                 );
               })}
             </div>
 
-            {/* Navigator Legend */}
-            <div className="mt-4 pt-3 border-t border-nexus-border space-y-1.5 text-[10px] font-mono text-nexus-text-muted">
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded bg-nexus-accent/20 border border-nexus-accent inline-block" />
-                <span>Answered</span>
+            {/* Accessible Non-Color Legend */}
+            <div className="mt-4 pt-3 border-t border-nexus-border grid grid-cols-2 gap-1.5 text-[10px] font-mono text-nexus-text-muted">
+              <div className="flex items-center gap-1.5">
+                <span className="w-4 h-4 rounded border border-nexus-border/70 bg-nexus-bg-secondary inline-flex items-center justify-center text-[8px]" />
+                <span>Not visited ({notVisitedCount})</span>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded bg-nexus-warning/15 border border-nexus-warning inline-block" />
-                <span>Marked for Review</span>
+              <div className="flex items-center gap-1.5">
+                <span className="w-4 h-4 rounded border border-nexus-border-strong bg-nexus-elevated inline-flex items-center justify-center text-[10px]">·</span>
+                <span>Skipped ({visitedUnansweredCount})</span>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded bg-amber-500/20 border border-amber-500 inline-block" />
-                <span>Answered & Flagged</span>
+              <div className="flex items-center gap-1.5">
+                <span className="w-4 h-4 rounded border border-nexus-accent bg-nexus-accent/20 text-nexus-accent inline-flex items-center justify-center text-[8px]">✓</span>
+                <span>Answered ({answeredCount})</span>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded bg-nexus-elevated/40 border border-nexus-border inline-block" />
-                <span>Unanswered</span>
+              <div className="flex items-center gap-1.5">
+                <span className="w-4 h-4 rounded border border-nexus-warning bg-nexus-warning/15 text-nexus-warning inline-flex items-center justify-center text-[8px]">⚑</span>
+                <span>Marked ({markedCount})</span>
               </div>
             </div>
           </Card>
         </div>
 
-        {/* Center Column: Question Card & Answer Options (Primary Focus) */}
+        {/* Question Card */}
         <div className="lg:col-span-7 min-w-0 space-y-4">
           <Card variant="elevated" padding="lg" className="border-t-2 border-t-nexus-accent">
-            {/* Question Top Metadata & Controls */}
-            <div className="flex items-center justify-between pb-3 border-b border-nexus-border mb-4">
-              <div className="flex items-center gap-2 flex-wrap">
+            {/* Top Metadata & Actions */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-nexus-border mb-4">
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="text-xs font-mono font-bold text-nexus-accent px-2 py-0.5 rounded bg-nexus-accent/10 border border-nexus-accent/20">
                   {q?.question_id}
                 </span>
-                <Badge variant="default">{q?.difficulty}</Badge>
-                <Badge variant="cyan">{q?.question_type}</Badge>
+                <Badge variant="default" size="sm">{q?.difficulty}</Badge>
+                <Badge variant="cyan" size="sm">{q?.question_type?.replace(/_/g, ' ')}</Badge>
               </div>
 
-              {/* Bookmark & Review Flag buttons */}
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => q && toggleBookmark(q.question_id)}
-                  className={`p-1.5 rounded border transition-colors ${
-                    q && isBookmarked(q.question_id)
+                  onClick={() => {
+                    if (!q) return;
+                    setNoteDraft(existingNote?.content || '');
+                    setShowNoteModal(true);
+                  }}
+                  className={`p-1.5 rounded-lg border transition-colors ${
+                    existingNote
                       ? 'bg-nexus-accent/15 border-nexus-accent text-nexus-accent'
                       : 'border-nexus-border text-nexus-text-secondary hover:text-nexus-text hover:bg-nexus-elevated'
                   }`}
-                  title={q && isBookmarked(q.question_id) ? 'Remove bookmark' : 'Bookmark for review'}
-                  aria-label="Bookmark question"
+                  title={existingNote ? 'Edit personal note' : 'Add personal note'}
+                  aria-label="Personal note"
                 >
-                  <Bookmark className="w-4 h-4 fill-current" />
+                  <StickyNote className="w-4 h-4" />
                 </button>
 
                 <button
                   type="button"
-                  onClick={handleToggleMarkForReview}
-                  className={`p-1.5 rounded border transition-colors ${
-                    currentItem.isMarkedForReview
-                      ? 'bg-amber-500/20 border-amber-500 text-amber-400'
+                  onClick={() => q && void toggleBookmark(q.question_id)}
+                  className={`p-1.5 rounded-lg border transition-colors ${
+                    q && isBookmarked(q.question_id)
+                      ? 'bg-nexus-accent/15 border-nexus-accent text-nexus-accent'
                       : 'border-nexus-border text-nexus-text-secondary hover:text-nexus-text hover:bg-nexus-elevated'
                   }`}
-                  title="Mark for review"
-                  aria-label="Mark question for review"
+                  title={q && isBookmarked(q.question_id) ? 'Remove bookmark (K)' : 'Bookmark (K)'}
+                  aria-label={q && isBookmarked(q.question_id) ? 'Remove bookmark' : 'Bookmark question'}
                 >
-                  <Flag className="w-4 h-4 fill-current" />
+                  <Bookmark className={`w-4 h-4 ${q && isBookmarked(q.question_id) ? 'fill-current' : ''}`} />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void handleToggleMarkForReview()}
+                  className={`p-1.5 rounded-lg border transition-colors ${
+                    currentItem?.isMarkedForReview
+                      ? 'bg-amber-500/20 border-amber-500 text-amber-500'
+                      : 'border-nexus-border text-nexus-text-secondary hover:text-nexus-text hover:bg-nexus-elevated'
+                  }`}
+                  title="Mark for review (M)"
+                  aria-label={currentItem?.isMarkedForReview ? 'Unmark for review' : 'Mark for review'}
+                >
+                  <Flag className={`w-4 h-4 ${currentItem?.isMarkedForReview ? 'fill-current' : ''}`} />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIssueDesc('');
+                    setShowIssueModal(true);
+                  }}
+                  className="p-1.5 rounded-lg border border-nexus-border text-nexus-text-muted hover:text-nexus-error hover:border-nexus-error/40 transition-colors"
+                  title="Report question issue"
+                  aria-label="Report question issue"
+                >
+                  <AlertOctagon className="w-4 h-4" />
                 </button>
               </div>
             </div>
@@ -548,82 +929,138 @@ export const ActiveQuizPage: React.FC = () => {
               <FormattedQuestionText text={q?.question_text || ''} />
             </div>
 
-            {/* Four Answer Options (A, B, C, D) */}
+            {/* Answer Options */}
             <div className="space-y-3" role="radiogroup" aria-label="Answer options">
               {orderedDisplayOptions.map((opt: QuestionOption, optIdx: number) => {
-                const isSelected = currentItem.selectedOptionId === opt.id;
-                // In Practice mode, reveal feedback immediately if user made a choice
-                const isPracticeMode = attempt.mode === 'practice';
-                const hasAnswered = currentItem.selectedOptionId !== null;
+                const isSelected = currentItem?.selectedOptionId === opt.id;
                 const isCorrect = opt.id === q?.correct_option_id;
+                const isEliminated = eliminatedSet.has(opt.id);
 
-                let optionStyles = 'bg-nexus-elevated/40 border-nexus-border text-nexus-text hover:bg-nexus-elevated hover:border-nexus-accent/40';
-
+                let optionStyles =
+                  'bg-nexus-elevated/40 border-nexus-border text-nexus-text hover:bg-nexus-elevated hover:border-nexus-accent/40';
                 if (isSelected) {
-                  optionStyles = 'bg-nexus-accent/15 border-nexus-accent text-nexus-text ring-1 ring-nexus-accent shadow-xs';
+                  optionStyles =
+                    'bg-nexus-accent/15 border-nexus-accent text-nexus-text ring-1 ring-nexus-accent';
                 }
-
-                if (isPracticeMode && hasAnswered) {
+                // Strict Exam Mode guard: NEVER expose correctness before final submission!
+                if (isPracticeMode && hasAnsweredCurrent) {
                   if (isCorrect) {
-                    optionStyles = 'bg-nexus-success/15 border-nexus-success text-nexus-text ring-1 ring-nexus-success';
+                    optionStyles =
+                      'bg-nexus-success/15 border-nexus-success text-nexus-text ring-1 ring-nexus-success';
                   } else if (isSelected && !isCorrect) {
-                    optionStyles = 'bg-nexus-error/15 border-nexus-error text-nexus-text ring-1 ring-nexus-error';
+                    optionStyles =
+                      'bg-nexus-error/15 border-nexus-error text-nexus-text ring-1 ring-nexus-error';
                   }
                 }
 
                 const displayLetter = String.fromCharCode(65 + optIdx);
 
                 return (
-                  <button type="button"
-                    key={opt.id}
-                    onClick={() => handleSelectOption(opt.id)}
-                    className={`w-full text-left p-4 sm:p-4.5 rounded-xl border cursor-pointer transition-all duration-150 flex items-start gap-3.5 active:scale-[0.99] ${optionStyles}`}
-                    role="radio"
-                    aria-checked={isSelected}
-                    tabIndex={0}
-                  >
-                    {/* Option letter pill */}
-                    <span
-                      className={`w-7 h-7 rounded-lg flex items-center justify-center font-mono text-xs font-bold flex-shrink-0 transition-colors ${
-                        isSelected
-                          ? 'bg-nexus-accent text-white dark:text-[#101316] shadow-xs'
-                          : 'bg-nexus-surface border border-nexus-border text-nexus-text-secondary'
+                  <div key={opt.id} className="flex items-stretch gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleSelectOption(opt.id)}
+                      className={`flex-1 text-left p-4 rounded-xl border cursor-pointer transition-all duration-150 flex items-start gap-3.5 active:scale-[0.99] min-w-0 ${optionStyles} ${
+                        isEliminated && !isSelected ? 'opacity-50' : ''
                       }`}
+                      role="radio"
+                      aria-checked={isSelected}
                     >
-                      {displayLetter}
-                    </span>
-
-                    {/* Option Text */}
-                    <span className="flex-1 text-sm text-nexus-text leading-normal pt-0.5 whitespace-pre-wrap break-words">
-                      {opt.text}
-                    </span>
-
-                    {/* Practice mode icon indicators */}
-                    {isPracticeMode && hasAnswered && (
-                      <span className="flex-shrink-0 pt-0.5">
-                        {isCorrect && <CheckCircle2 className="w-5 h-5 text-nexus-success" />}
-                        {isSelected && !isCorrect && <XCircle className="w-5 h-5 text-nexus-error" />}
+                      <span
+                        className={`w-7 h-7 rounded-lg flex items-center justify-center font-mono text-xs font-bold flex-shrink-0 ${
+                          isSelected
+                            ? 'bg-nexus-accent text-white dark:text-[#101316]'
+                            : 'bg-nexus-surface border border-nexus-border text-nexus-text-secondary'
+                        }`}
+                      >
+                        {displayLetter}
                       </span>
-                    )}
-                  </button>
+
+                      <span
+                        className={`flex-1 text-sm leading-normal pt-0.5 whitespace-pre-wrap break-words ${
+                          isEliminated ? 'line-through decoration-nexus-text-muted' : ''
+                        }`}
+                      >
+                        {opt.text}
+                      </span>
+
+                      {isPracticeMode && hasAnsweredCurrent && (
+                        <span className="flex-shrink-0 pt-0.5">
+                          {isCorrect && <CheckCircle2 className="w-5 h-5 text-nexus-success" />}
+                          {isSelected && !isCorrect && <XCircle className="w-5 h-5 text-nexus-error" />}
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={(e) => void handleToggleEliminate(opt.id, e)}
+                      className={`px-2 rounded-xl border text-xs transition-colors shrink-0 ${
+                        isEliminated
+                          ? 'bg-nexus-elevated border-nexus-border-strong text-nexus-text'
+                          : 'border-nexus-border/50 text-nexus-text-muted hover:text-nexus-text hover:bg-nexus-elevated/60'
+                      }`}
+                      title={isEliminated ? 'Restore option' : 'Eliminate distractor (strike-through)'}
+                      aria-label={isEliminated ? `Restore option ${displayLetter}` : `Eliminate option ${displayLetter}`}
+                    >
+                      <Strikethrough className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 );
               })}
             </div>
 
-            {/* In Practice Mode: Immediate Distractor & Explanation Feedback */}
-            {attempt.mode === 'practice' && currentItem.selectedOptionId !== null && (
-              <div className="mt-6 p-4 rounded-lg bg-nexus-elevated border border-nexus-border animate-fadeIn space-y-3">
-                <div className="flex items-center gap-2">
-                  <Info className="w-4 h-4 text-nexus-accent" />
-                  <span className="text-xs font-semibold text-nexus-text uppercase tracking-wider">
-                    Detailed Explanation
+            {/* Optional Confidence Tracker */}
+            <div className="mt-5 pt-4 border-t border-nexus-border/60 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-medium text-nexus-text-muted">
+                Confidence (optional — refines mastery & SRS):
+              </span>
+              <div className="flex items-center gap-1.5" role="group" aria-label="Confidence level">
+                {CONFIDENCE_OPTIONS.map((opt) => {
+                  const active = currentItem?.confidence === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => void handleSetConfidence(opt.id)}
+                      title={opt.hint}
+                      aria-pressed={active}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors ${
+                        active
+                          ? opt.activeCls
+                          : 'border-nexus-border text-nexus-text-muted hover:text-nexus-text hover:bg-nexus-elevated'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Practice Mode Immediate Explanation */}
+            {isPracticeMode && hasAnsweredCurrent && (
+              <div className="mt-5 p-4 rounded-xl bg-nexus-elevated border border-nexus-border animate-fadeIn space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Info className="w-4 h-4 text-nexus-accent" />
+                    <span className="text-xs font-semibold text-nexus-text uppercase tracking-wider">
+                      Explanation & Rationale
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-mono text-nexus-success font-bold">
+                    Key: {optionDisplayLetterMap[q?.correct_option_id || ''] || q?.correct_option_id}
                   </span>
                 </div>
-                <FormattedQuestionText text={q?.explanation || ''} className="text-xs text-nexus-text leading-relaxed" />
 
-                {/* Distractor explanations in current display order, preserving original option ID reference */}
-                {q?.option_explanations && (
-                  <div className="mt-3 pt-3 border-t border-nexus-border space-y-1.5 text-xs text-nexus-text-secondary">
+                {q?.explanation ? (
+                  <FormattedQuestionText text={q.explanation} className="text-xs text-nexus-text leading-relaxed" />
+                ) : (
+                  <p className="text-xs text-nexus-text-muted italic">No conceptual explanation provided in source bank.</p>
+                )}
+
+                {q?.option_explanations && Object.keys(q.option_explanations).length > 0 && (
+                  <div className="pt-3 border-t border-nexus-border space-y-1.5 text-xs text-nexus-text-secondary">
                     {orderedDisplayOptions.map((opt) => {
                       const exp = q.option_explanations?.[opt.id];
                       if (!exp) return null;
@@ -639,24 +1076,37 @@ export const ActiveQuizPage: React.FC = () => {
                     })}
                   </div>
                 )}
+
+                {existingNote && (
+                  <div className="pt-3 border-t border-nexus-border text-xs">
+                    <span className="font-semibold text-nexus-accent block mb-1">Your Personal Note</span>
+                    <p className="text-nexus-text-secondary whitespace-pre-wrap">{existingNote.content}</p>
+                  </div>
+                )}
               </div>
             )}
 
-            {/* Bottom Nav: Prev / Next */}
-            <div className="flex items-center justify-between mt-8 pt-4 border-t border-nexus-border">
+            {/* Bottom Navigation */}
+            <div className="flex flex-wrap items-center justify-between gap-2 mt-6 pt-4 border-t border-nexus-border">
               <Button
                 variant="outline"
                 size="md"
-                onClick={handlePrev}
+                onClick={() => void navigateToIndex(currentIndex - 1)}
                 disabled={currentIndex === 0}
                 icon={<ChevronLeft className="w-4 h-4" />}
               >
                 Previous
               </Button>
 
-              <div className="text-xs font-mono text-nexus-text-muted hidden sm:block">
-                Use Keys 1-4 to choose, Arrows to navigate
-              </div>
+              {currentIndex < items.length - 1 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void navigateToIndex(currentIndex + 1)}
+                >
+                  Skip
+                </Button>
+              )}
 
               {currentIndex === items.length - 1 ? (
                 <Button
@@ -671,7 +1121,7 @@ export const ActiveQuizPage: React.FC = () => {
                 <Button
                   variant="primary"
                   size="md"
-                  onClick={handleNext}
+                  onClick={() => void navigateToIndex(currentIndex + 1)}
                   icon={<ChevronRight className="w-4 h-4" />}
                   iconPosition="right"
                 >
@@ -682,20 +1132,17 @@ export const ActiveQuizPage: React.FC = () => {
           </Card>
         </div>
 
-        {/* Right Column: Contextual Reference, Source Verification & Shortkeys */}
+        {/* Right Context Panel */}
         <div className="lg:col-span-2 min-w-0 space-y-4">
-          {/* Syllabus Section Info */}
           <Card padding="md">
             <h4 className="text-xs font-semibold text-nexus-text uppercase tracking-wider mb-2 flex items-center gap-1.5">
-              <BookOpen className="w-3.5 h-3.5 text-nexus-cyan" />
-              Domain Reference
+              <BookOpen className="w-3.5 h-3.5 text-nexus-accent" />
+              Reference
             </h4>
             <div className="space-y-2 text-xs text-nexus-text-secondary">
               <div>
-                <span className="text-[11px] text-nexus-text-muted block">Curriculum Subject</span>
-                <span className="text-nexus-text font-medium">
-                  {getSubjectDisplayName(q?.subject)}
-                </span>
+                <span className="text-[11px] text-nexus-text-muted block">Subject</span>
+                <span className="text-nexus-text font-medium">{getSubjectDisplayName(q?.subject)}</span>
               </div>
               <div>
                 <span className="text-[11px] text-nexus-text-muted block">Topic</span>
@@ -705,22 +1152,10 @@ export const ActiveQuizPage: React.FC = () => {
                 <span className="text-[11px] text-nexus-text-muted block">Subtopic</span>
                 <span className="text-nexus-text font-medium">{q?.subtopic}</span>
               </div>
-              {q?.estimated_time_seconds && (
+              {q?.source?.section && (
                 <div>
-                  <span className="text-[11px] text-nexus-text-muted block">Est. Solving Time</span>
-                  <span className="font-mono text-nexus-text">{q.estimated_time_seconds}s</span>
-                </div>
-              )}
-              {q?.tags && q.tags.length > 0 && (
-                <div>
-                  <span className="text-[11px] text-nexus-text-muted block mb-1">Tags</span>
-                  <div className="flex flex-wrap gap-1">
-                    {q.tags.slice(0, 6).map((tag) => (
-                      <span key={tag} className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-nexus-elevated border border-nexus-border">
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
+                  <span className="text-[11px] text-nexus-text-muted block">Syllabus Session</span>
+                  <span className="text-nexus-text font-mono text-[11px]">{q.source.section}</span>
                 </div>
               )}
               {q?.source?.document_id && (
@@ -731,109 +1166,126 @@ export const ActiveQuizPage: React.FC = () => {
                   <span className="font-mono text-[11px] text-nexus-accent block break-words">
                     {q.source.document_id}
                   </span>
-                  {q.source.section && (
-                    <span className="text-[11px] text-nexus-text-secondary block">
-                      {q.source.section}
-                    </span>
-                  )}
-                  {q.source.pdf_page_start ? (
-                    <span className="font-mono text-[10px] text-nexus-text-muted block">
-                      Pages {q.source.pdf_page_start}{q.source.pdf_page_end && q.source.pdf_page_end !== q.source.pdf_page_start ? `-${q.source.pdf_page_end}` : ''}
-                    </span>
-                  ) : null}
                 </div>
               )}
-            </div>
-          </Card>
-
-          {/* Quick Keyboard Reference Card */}
-          <Card padding="md" className="bg-nexus-elevated/30">
-            <h4 className="text-xs font-semibold text-nexus-text uppercase tracking-wider mb-2">
-              Keyboard Shortcuts
-            </h4>
-            <div className="space-y-1.5 text-[11px] text-nexus-text-secondary font-mono">
-              <div className="flex justify-between gap-2">
-                <span className="shrink-0">1–4 / A–D</span>
-                <span className="text-nexus-text text-right">Select option</span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="shrink-0">← / →</span>
-                <span className="text-nexus-text text-right">Prev / Next</span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="shrink-0">M</span>
-                <span className="text-nexus-text text-right">Flag review</span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="shrink-0">K</span>
-                <span className="text-nexus-text text-right">Bookmark</span>
-              </div>
             </div>
           </Card>
         </div>
       </div>
 
-      {/* 3. Exam Submission Confirmation Modal */}
+      {/* Submission Confirmation Modal */}
       <Modal
         isOpen={showSubmitModal}
         onClose={() => setShowSubmitModal(false)}
-        title="Confirm Examination Submission"
+        title="Confirm Submission"
         maxWidth="md"
       >
         <div className="space-y-4">
-          <p className="text-sm text-nexus-text-secondary leading-relaxed">
-            Please review your completion status before finalizing this attempt. Once submitted, your answers will be evaluated and recorded into your performance profile.
-          </p>
-
           <div className="grid grid-cols-2 gap-3 text-xs font-mono">
-            <div className="p-3 rounded bg-nexus-elevated border border-nexus-border">
-              <span className="text-nexus-text-muted block">TOTAL QUESTIONS</span>
+            <div className="p-3 rounded-xl bg-nexus-elevated border border-nexus-border">
+              <span className="text-nexus-text-muted block">TOTAL</span>
               <span className="text-lg font-bold text-nexus-text">{items.length}</span>
             </div>
-            <div className="p-3 rounded bg-nexus-elevated border border-nexus-border">
+            <div className="p-3 rounded-xl bg-nexus-elevated border border-nexus-border">
               <span className="text-nexus-text-muted block">ANSWERED</span>
               <span className="text-lg font-bold text-nexus-accent">{answeredCount}</span>
             </div>
-            <div className="p-3 rounded bg-nexus-elevated border border-nexus-border">
+            <div className="p-3 rounded-xl bg-nexus-elevated border border-nexus-border">
               <span className="text-nexus-text-muted block">UNANSWERED</span>
-              <span className="text-lg font-bold text-nexus-error">
-                {items.length - answeredCount}
-              </span>
+              <span className="text-lg font-bold text-nexus-error">{items.length - answeredCount}</span>
             </div>
-            <div className="p-3 rounded bg-nexus-elevated border border-nexus-border">
-              <span className="text-nexus-text-muted block">FLAGGED FOR REVIEW</span>
-              <span className="text-lg font-bold text-amber-400">{markedCount}</span>
+            <div className="p-3 rounded-xl bg-nexus-elevated border border-nexus-border">
+              <span className="text-nexus-text-muted block">MARKED</span>
+              <span className="text-lg font-bold text-nexus-warning">{markedCount}</span>
             </div>
           </div>
 
+          <div className="text-xs text-nexus-text-secondary flex items-center justify-between px-1">
+            <span>{attempt.timeLimitMinutes ? 'Remaining time' : 'Elapsed time'}</span>
+            <span className="font-mono font-bold text-nexus-text">{formatTimer(displayTimerSeconds)}</span>
+          </div>
+
           {items.length - answeredCount > 0 && (
-            <div className="p-3 rounded bg-nexus-warning/15 border border-nexus-warning/40 flex items-start gap-2.5 text-xs text-nexus-warning">
-              <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
-              <div>
-                <strong>Warning:</strong> You have {items.length - answeredCount} unanswered questions remaining. You can return to the examination to complete them.
-              </div>
+            <div className="p-3 rounded-xl bg-nexus-warning/15 border border-nexus-warning/40 flex items-start gap-2 text-xs text-nexus-warning">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>You still have {items.length - answeredCount} unanswered question(s).</span>
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-nexus-border">
-            <Button
-              variant="outline"
-              size="md"
-              onClick={() => setShowSubmitModal(false)}
-            >
-              Return to Exam
+          <div className="flex justify-end gap-2 pt-3 border-t border-nexus-border">
+            <Button variant="outline" size="md" onClick={() => setShowSubmitModal(false)}>
+              Return to Session
             </Button>
             <Button
-              variant="cyan"
+              variant="primary"
               size="md"
               isLoading={isSubmitting}
-              onClick={handleFinalSubmit}
+              onClick={() => void executeFinalSubmit('manual')}
             >
               Submit & View Results
             </Button>
           </div>
         </div>
       </Modal>
+
+      {/* Personal Note Modal */}
+      <Modal isOpen={showNoteModal} onClose={() => setShowNoteModal(false)} title={`Personal Note — ${q?.question_id || ''}`} maxWidth="md">
+        <div className="space-y-3">
+          <p className="text-xs text-nexus-text-secondary">
+            Stored strictly in {profile.displayName}&apos;s profile. Supports Markdown formatting and code fences.
+          </p>
+          <textarea
+            rows={5}
+            value={noteDraft}
+            onChange={(e) => setNoteDraft(e.target.value)}
+            placeholder="Write a mnemonic, command snippet, or distinction to remember..."
+            className="w-full rounded-xl bg-nexus-elevated border border-nexus-border p-3 text-xs text-nexus-text focus:outline-none focus:border-nexus-accent"
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" size="sm" onClick={() => setShowNoteModal(false)}>Cancel</Button>
+            <Button variant="primary" size="sm" onClick={() => void handleSaveNote()}>Save Note</Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Issue Report Modal */}
+      <Modal isOpen={showIssueModal} onClose={() => setShowIssueModal(false)} title={`Report Issue — ${q?.question_id || ''}`} maxWidth="md">
+        <div className="space-y-3">
+          <label className="block text-xs font-medium text-nexus-text">
+            Issue Category
+            <select
+              value={issueReason}
+              onChange={(e) => setIssueReason(e.target.value as QuestionIssueReport['reason'])}
+              className="mt-1 w-full rounded-lg bg-nexus-elevated border border-nexus-border px-3 py-2 text-xs text-nexus-text"
+            >
+              <option value="wrong_answer">Suspected wrong answer key</option>
+              <option value="ambiguous">Ambiguous wording or multiple valid answers</option>
+              <option value="explanation">Unclear or inaccurate explanation</option>
+              <option value="typo">Typo or formatting error</option>
+              <option value="duplicate">Duplicate question</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <label className="block text-xs font-medium text-nexus-text">
+            Details
+            <textarea
+              rows={4}
+              value={issueDesc}
+              onChange={(e) => setIssueDesc(e.target.value)}
+              placeholder="Explain what should be reviewed..."
+              className="mt-1 w-full rounded-lg bg-nexus-elevated border border-nexus-border p-3 text-xs text-nexus-text"
+            />
+          </label>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" size="sm" onClick={() => setShowIssueModal(false)}>Cancel</Button>
+            <Button variant="primary" size="sm" disabled={!issueDesc.trim()} onClick={() => void handleSubmitIssue()}>
+              Log Issue
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <KeyboardShortcutsModal isOpen={showShortcutsModal} onClose={() => setShowShortcutsModal(false)} />
     </div>
   );
 };

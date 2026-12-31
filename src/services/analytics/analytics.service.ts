@@ -7,6 +7,15 @@ import {
   getSubjectStage,
 } from '@/data/subject-registry';
 import { assessMastery, MasteryAssessment } from '@/data/exam-patterns';
+import { addDaysToDateKey, diffDaysBetweenKeys, getTodayKey, toLocalDateKey } from '@/utils/dates';
+import {
+  calculateEvidenceMastery,
+  MASTERY_MIN_SAMPLE_SUBJECT,
+  MASTERY_MIN_SAMPLE_TOPIC,
+  MasteryAttemptEvent,
+  MasteryResult,
+} from '@/services/learning/mastery.engine';
+import { calculateOverallCCEEReadiness, OverallCCEEReadiness } from '@/services/learning/readiness.engine';
 
 export interface SubjectAnalytics {
   subject: Subject;
@@ -32,6 +41,9 @@ export interface SubjectAnalytics {
   coveragePct: number;
   difficultyBreakdown: Record<Difficulty, { total: number; attempted: number; uniqueAttempted: number; correct: number; accuracyPct: number }>;
   mastery: MasteryAssessment;
+  evidenceMastery?: MasteryResult;
+  dueRevisionCount?: number;
+  weakTopicNames?: string[];
 }
 
 export interface TopicAnalytics {
@@ -46,6 +58,26 @@ export interface TopicAnalytics {
   accuracyPct: number;
   coveragePct: number;
   isWeakArea: boolean;
+  mastery?: MasteryResult;
+}
+
+export interface ConfidenceMatrix {
+  confidentCorrect: number;
+  confidentIncorrect: number;
+  unsureCorrect: number;
+  unsureIncorrect: number;
+  guessedCorrect: number;
+  guessedIncorrect: number;
+  unspecifiedCorrect: number;
+  unspecifiedIncorrect: number;
+}
+
+export interface RetentionStats {
+  delayedTotal: number;
+  delayedCorrect: number;
+  delayedSuccessPct: number | null;
+  recoveredFromMistake: number;
+  regressedFromCorrect: number;
 }
 
 export interface DailyActivityPoint {
@@ -86,8 +118,18 @@ export interface OverallAnalytics {
   recentAccuracyPct: number;
   improvedFromIncorrectCount: number;
   studyStreakDays: number;
+  longestStreakDays: number;
+  averageResponseTimeSeconds: number;
   trendPct?: number; // positive or negative improvement if >= 6 completed attempts exist
   mastery: MasteryAssessment;
+  evidenceMastery: MasteryResult;
+  cceePaperReadiness?: OverallCCEEReadiness;
+  confidenceMatrix: ConfidenceMatrix;
+  retentionStats: RetentionStats;
+  dueRevisionCount: number;
+  overdueRevisionCount: number;
+  mockAttempts: AttemptRecord[];
+  calendarHeatmap: DailyActivityPoint[];
   subjectBreakdown: Record<Subject, SubjectAnalytics>;
   topicBreakdown: TopicAnalytics[];
   weakTopics: TopicAnalytics[];
@@ -100,6 +142,8 @@ export interface OverallAnalytics {
 
 export interface AnalyticsOptions {
   stage?: ExamStage | 'all';
+  dateFrom?: string; // local YYYY-MM-DD inclusive
+  dateTo?: string; // local YYYY-MM-DD inclusive
 }
 
 function emptyDifficultyStats() {
@@ -112,7 +156,7 @@ function emptyDifficultyStats() {
 
 export class AnalyticsService {
   /**
-   * Computes user study streak in days based on attempt timestamps
+   * Computes user current study streak in days using local calendar dates (timezone-safe)
    */
   public static calculateStreak(attempts: AttemptRecord[]): number {
     if (attempts.length === 0) return 0;
@@ -120,15 +164,15 @@ export class AnalyticsService {
     const dates = new Set<string>();
     for (const a of attempts) {
       if (a.startedAt) {
-        dates.add(new Date(a.startedAt).toISOString().split('T')[0]);
+        dates.add(toLocalDateKey(a.startedAt));
       }
     }
 
     const sortedDates = Array.from(dates).sort().reverse();
     if (sortedDates.length === 0) return 0;
 
-    const todayStr = new Date().toISOString().split('T')[0];
-    const yesterdayStr = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+    const todayStr = getTodayKey();
+    const yesterdayStr = addDaysToDateKey(todayStr, -1);
 
     // If candidate didn't study today or yesterday, streak is 0
     if (sortedDates[0] !== todayStr && sortedDates[0] !== yesterdayStr) {
@@ -136,14 +180,13 @@ export class AnalyticsService {
     }
 
     let streak = 0;
-    let expectedDate = new Date(sortedDates[0]);
+    let prevDate = sortedDates[0];
 
     for (const dateStr of sortedDates) {
-      const d = new Date(dateStr);
-      const diffDays = Math.round((expectedDate.getTime() - d.getTime()) / (1000 * 3600 * 24));
+      const diffDays = diffDaysBetweenKeys(prevDate, dateStr);
       if (diffDays <= 1) {
         streak++;
-        expectedDate = d;
+        prevDate = dateStr;
       } else {
         break;
       }
@@ -152,17 +195,46 @@ export class AnalyticsService {
     return streak;
   }
 
+  public static calculateLongestStreak(attempts: AttemptRecord[]): number {
+    if (attempts.length === 0) return 0;
+    const dates = Array.from(
+      new Set(attempts.filter((a) => a.startedAt).map((a) => toLocalDateKey(a.startedAt)))
+    ).sort();
+    if (dates.length === 0) return 0;
+
+    let longest = 1;
+    let run = 1;
+    for (let i = 1; i < dates.length; i++) {
+      if (diffDaysBetweenKeys(dates[i], dates[i - 1]) === 1) {
+        run++;
+        if (run > longest) longest = run;
+      } else {
+        run = 1;
+      }
+    }
+    return longest;
+  }
+
   /**
    * Calculates comprehensive analytics across questions, attempts, and topics.
-   * Pass `{ stage: 'ccee' }` or `{ stage: 'cmce' }` to strictly isolate analytics per stage.
+   * Pass `{ stage: 'ccee' | 'cmce', dateFrom, dateTo }` to strictly isolate analytics.
    */
   public static async getAnalytics(profileId: ProfileId, options?: AnalyticsOptions): Promise<OverallAnalytics> {
     const stageFilter: ExamStage | 'all' = options?.stage || 'all';
-    const [allQuestions, allAttempts, allBookmarks] = await Promise.all([
+    const [allQuestions, rawAttempts, allBookmarks, revisionRecords] = await Promise.all([
       questionRepository.getAllQuestions(),
       questionRepository.getAllAttempts(profileId),
       questionRepository.getBookmarks(profileId),
+      questionRepository.getRevisionSchedules(profileId),
     ]);
+
+    const allAttempts = rawAttempts.filter((a) => {
+      if (!options?.dateFrom && !options?.dateTo) return true;
+      const dk = toLocalDateKey(a.startedAt);
+      if (options.dateFrom && dk < options.dateFrom) return false;
+      if (options.dateTo && dk > options.dateTo) return false;
+      return true;
+    });
 
     const questions =
       stageFilter === 'all'
@@ -244,8 +316,27 @@ export class AnalyticsService {
     const distinctAttemptedIds = new Set<string>();
     const firstResultByQ = new Map<string, boolean>();
     const latestResultByQ = new Map<string, boolean>();
+    const firstTimestampByQ = new Map<string, number>();
     const everWrongIds = new Set<string>();
+    const everCorrectIds = new Set<string>();
     const recentEvents: boolean[] = [];
+    const allMasteryEvents: MasteryAttemptEvent[] = [];
+    const subjMasteryEvents: Record<Subject, MasteryAttemptEvent[]> = {};
+    const topicMasteryEvents: Record<string, MasteryAttemptEvent[]> = {};
+    const questionsBySubject: Record<Subject, Question[]> = {};
+    const questionsByTopic: Record<string, Question[]> = {};
+    const confidenceMatrix: ConfidenceMatrix = {
+      confidentCorrect: 0,
+      confidentIncorrect: 0,
+      unsureCorrect: 0,
+      unsureIncorrect: 0,
+      guessedCorrect: 0,
+      guessedIncorrect: 0,
+      unspecifiedCorrect: 0,
+      unspecifiedIncorrect: 0,
+    };
+    let delayedTotal = 0;
+    let delayedCorrect = 0;
 
     let totalAnsweredEvents = 0;
     let totalCorrectEvents = 0;
@@ -344,6 +435,10 @@ export class AnalyticsService {
       if (subjEvents[s].diff[q.difficulty]) {
         subjEvents[s].diff[q.difficulty].total++;
       }
+      if (!questionsBySubject[s]) questionsBySubject[s] = [];
+      questionsBySubject[s].push(q);
+      if (!questionsByTopic[q.topic]) questionsByTopic[q.topic] = [];
+      questionsByTopic[q.topic].push(q);
     }
 
     // Track per-question subject mapping for improvement count
@@ -360,6 +455,35 @@ export class AnalyticsService {
         const s = originalQ.subject || 'cosa';
         ensureSubject(s);
         qSubjectMap.set(item.questionId, s);
+        const eventTs = item.answeredAt || att.submittedAt || att.startedAt;
+        const eventMs = new Date(eventTs).getTime();
+
+        const masteryEv: MasteryAttemptEvent = {
+          questionId: item.questionId,
+          isCorrect,
+          confidence: item.confidence,
+          difficulty: originalQ.difficulty || 'intermediate',
+          timestamp: eventTs,
+        };
+        allMasteryEvents.push(masteryEv);
+        if (!subjMasteryEvents[s]) subjMasteryEvents[s] = [];
+        subjMasteryEvents[s].push(masteryEv);
+        if (!topicMasteryEvents[originalQ.topic]) topicMasteryEvents[originalQ.topic] = [];
+        topicMasteryEvents[originalQ.topic].push(masteryEv);
+
+        if (item.confidence === 'confident') {
+          if (isCorrect) confidenceMatrix.confidentCorrect++;
+          else confidenceMatrix.confidentIncorrect++;
+        } else if (item.confidence === 'unsure') {
+          if (isCorrect) confidenceMatrix.unsureCorrect++;
+          else confidenceMatrix.unsureIncorrect++;
+        } else if (item.confidence === 'guessed') {
+          if (isCorrect) confidenceMatrix.guessedCorrect++;
+          else confidenceMatrix.guessedIncorrect++;
+        } else {
+          if (isCorrect) confidenceMatrix.unspecifiedCorrect++;
+          else confidenceMatrix.unspecifiedIncorrect++;
+        }
 
         totalAnsweredEvents++;
         recentEvents.push(isCorrect);
@@ -369,6 +493,7 @@ export class AnalyticsService {
         if (isCorrect) {
           totalCorrectEvents++;
           subjEvents[s].correct++;
+          everCorrectIds.add(item.questionId);
         } else {
           totalIncorrectEvents++;
           subjEvents[s].incorrect++;
@@ -378,6 +503,7 @@ export class AnalyticsService {
 
         if (!firstResultByQ.has(item.questionId)) {
           firstResultByQ.set(item.questionId, isCorrect);
+          firstTimestampByQ.set(item.questionId, eventMs);
           firstAttemptTotal++;
           subjEvents[s].firstTotal++;
           if (isCorrect) {
@@ -385,6 +511,11 @@ export class AnalyticsService {
             subjEvents[s].firstCorrect++;
           }
         } else {
+          const firstMs = firstTimestampByQ.get(item.questionId) || eventMs;
+          if (eventMs - firstMs >= 2 * 86_400_000) {
+            delayedTotal++;
+            if (isCorrect) delayedCorrect++;
+          }
           repeatTotal++;
           subjEvents[s].repeatTotal++;
           if (isCorrect) {
@@ -427,10 +558,11 @@ export class AnalyticsService {
       }
     }
 
-    // Unique latest correct/incorrect & improvement count
+    // Unique latest correct/incorrect, improvement & regression count
     let uniqueCorrectLatest = 0;
     let uniqueIncorrectLatest = 0;
     let improvedFromIncorrectCount = 0;
+    let regressedFromCorrect = 0;
     const improvedBySubject: Record<string, number> = {};
 
     for (const [qId, latestOk] of latestResultByQ.entries()) {
@@ -443,6 +575,9 @@ export class AnalyticsService {
         }
       } else {
         uniqueIncorrectLatest++;
+        if (everCorrectIds.has(qId)) {
+          regressedFromCorrect++;
+        }
       }
     }
 
@@ -459,6 +594,24 @@ export class AnalyticsService {
         : 0;
 
     const studyStreakDays = this.calculateStreak(relevantAttempts);
+    const longestStreakDays = this.calculateLongestStreak(relevantAttempts);
+    const averageResponseTimeSeconds =
+      totalAnsweredEvents > 0 ? Math.round(totalStudyTimeSeconds / totalAnsweredEvents) : 0;
+
+    const todayKeyLocal = getTodayKey();
+    const scopedRevisions = revisionRecords.filter((r) => {
+      if (stageFilter === 'all') return true;
+      const q = allQuestionMap.get(r.questionId);
+      return q ? getQuestionStage(q) === stageFilter : getSubjectStage(r.subject) === stageFilter;
+    });
+    const dueRevisionCount = scopedRevisions.filter((r) => r.nextReviewDate <= todayKeyLocal).length;
+    const overdueRevisionCount = scopedRevisions.filter((r) => r.nextReviewDate < todayKeyLocal).length;
+    const dueBySubject = new Map<string, number>();
+    for (const r of scopedRevisions) {
+      if (r.nextReviewDate <= todayKeyLocal) {
+        dueBySubject.set(r.subject, (dueBySubject.get(r.subject) || 0) + 1);
+      }
+    }
 
     // Trend calculation if at least 6 completed attempts exist (newest first)
     let trendPct: number | undefined;
@@ -520,6 +673,13 @@ export class AnalyticsService {
         firstAttemptAccuracyPct: stats.firstAttemptAccuracyPct,
         difficultyAttemptedCount: diffTiersAttempted,
       });
+      stats.evidenceMastery = calculateEvidenceMastery({
+        questions: questionsBySubject[s] || [],
+        events: subjMasteryEvents[s] || [],
+        minSample: MASTERY_MIN_SAMPLE_SUBJECT,
+        subjectOrTopicLabel: s,
+      });
+      stats.dueRevisionCount = dueBySubject.get(s) || 0;
     }
 
     // Topic breakdown and meaningful weak topics
@@ -546,6 +706,13 @@ export class AnalyticsService {
       const accuracy = attStats.total > 0 ? Math.round((attStats.correct / attStats.total) * 100) : 0;
       const isWeak = attStats.total >= 3 && accuracy < 65;
 
+      const topMastery = calculateEvidenceMastery({
+        questions: questionsByTopic[topicName] || [],
+        events: topicMasteryEvents[topicName] || [],
+        minSample: MASTERY_MIN_SAMPLE_TOPIC,
+        subjectOrTopicLabel: topicName,
+      });
+
       topicBreakdown.push({
         topicId: info.topicId,
         topic: topicName,
@@ -558,7 +725,16 @@ export class AnalyticsService {
         accuracyPct: accuracy,
         coveragePct: info.total > 0 ? Math.round((attStats.uniqueIds.size / info.total) * 100) : 0,
         isWeakArea: isWeak,
+        mastery: topMastery,
       });
+    }
+
+    for (const tb of topicBreakdown) {
+      if (tb.isWeakArea && subjectBreakdown[tb.subject]) {
+        const list = subjectBreakdown[tb.subject].weakTopicNames || [];
+        list.push(tb.topic);
+        subjectBreakdown[tb.subject].weakTopicNames = list;
+      }
     }
 
     const weakTopics = topicBreakdown
@@ -588,7 +764,7 @@ export class AnalyticsService {
       }
     > = {};
     for (const a of attemptScopedScores) {
-      const date = a.startedAt.split('T')[0];
+      const date = toLocalDateKey(a.startedAt);
       if (!dateMap[date]) {
         dateMap[date] = {
           count: 0,
@@ -611,12 +787,29 @@ export class AnalyticsService {
       }
     }
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getTodayKey();
     const todayStats = dateMap[todayStr];
     const todayAnsweredCount = todayStats?.answeredCount ?? 0;
     const todayStudyTimeSeconds = todayStats?.studyTimeSeconds ?? 0;
 
-    const sortedDateEntries = Object.entries(dateMap).sort(([a], [b]) => a.localeCompare(b)).slice(-14);
+    const allDateEntries = Object.entries(dateMap).sort(([a], [b]) => a.localeCompare(b));
+    const sortedDateEntries = allDateEntries.slice(-14);
+
+    const calendarHeatmap: DailyActivityPoint[] = Array.from({ length: 84 }, (_, idx) => {
+      const dk = addDaysToDateKey(todayStr, idx - 83);
+      const d = dateMap[dk];
+      return {
+        date: dk,
+        attempts: d?.count ?? 0,
+        answeredCount: d?.answeredCount ?? 0,
+        correctCount: d?.correctCount ?? 0,
+        studyTimeSeconds: d?.studyTimeSeconds ?? 0,
+      };
+    });
+
+    const mockAttempts = [...relevantAttempts]
+      .filter((a) => a.isCompleted && a.mode === 'exam')
+      .sort((a, b) => new Date(b.submittedAt || b.startedAt).getTime() - new Date(a.submittedAt || a.startedAt).getTime());
 
     const timelineData = sortedDateEntries.map(([date, d]) => ({
       date,
@@ -633,40 +826,61 @@ export class AnalyticsService {
       studyTimeSeconds: d.studyTimeSeconds,
     }));
 
-    const completedMocks = relevantAttempts.filter((a) => a.isCompleted && a.mode === 'exam').length;
+    const completedMocks = mockAttempts.length;
+    const anyFullSubjectCovered = Object.values(subjectBreakdown).some(
+      (s) => s.totalQuestions >= 50 && s.coveragePct >= 100
+    );
+    const hasConfirmedMasterySubj = Object.values(subjectBreakdown).some(
+      (s) => s.evidenceMastery?.level === 'mastered'
+    );
     const studyMilestones: StudyMilestone[] = [
       {
-        id: 'first-answer',
-        label: 'First Step',
-        achieved: distinctAttemptedIds.size >= 1,
-        detail: distinctAttemptedIds.size >= 1 ? `${distinctAttemptedIds.size} unique answered` : 'Answer your first question',
-      },
-      {
         id: 'unique-100',
-        label: '100 Unique Questions',
+        label: 'First 100 Unique',
         achieved: distinctAttemptedIds.size >= 100,
-        detail: `${Math.min(distinctAttemptedIds.size, 100)} / 100 unique`,
+        detail: `${Math.min(distinctAttemptedIds.size, 100)} / 100 unique questions`,
       },
       {
-        id: 'first-mock',
-        label: 'Mock Completed',
-        achieved: completedMocks >= 1,
-        detail: completedMocks >= 1 ? `${completedMocks} mock exam(s) completed` : 'Finish 1 timed mock exam',
+        id: 'unique-500',
+        label: '500 Unique Milestone',
+        achieved: distinctAttemptedIds.size >= 500,
+        detail: `${Math.min(distinctAttemptedIds.size, 500)} / 500 unique questions`,
       },
       {
         id: 'streak-7',
         label: '7-Day Streak',
-        achieved: studyStreakDays >= 7,
-        detail: `${Math.min(studyStreakDays, 7)} / 7 consecutive days`,
+        achieved: Math.max(studyStreakDays, longestStreakDays) >= 7,
+        detail: `Best: ${longestStreakDays} consecutive day(s)`,
       },
       {
-        id: 'accuracy-80',
-        label: '80% Accuracy (50+ Qs)',
-        achieved: totalAnsweredEvents >= 50 && overallAccuracyPct >= 80,
-        detail:
-          totalAnsweredEvents >= 50
-            ? `${overallAccuracyPct}% across ${totalAnsweredEvents} answers`
-            : `${totalAnsweredEvents} / 50 answers logged`,
+        id: 'subject-complete',
+        label: 'Subject Coverage 100%',
+        achieved: anyFullSubjectCovered,
+        detail: anyFullSubjectCovered ? 'Completed every question in a subject' : 'Cover all unique questions in one subject',
+      },
+      {
+        id: 'improved-weak',
+        label: 'Improved Weak Topic',
+        achieved: improvedFromIncorrectCount >= 5,
+        detail: `${improvedFromIncorrectCount} previously missed item(s) answered correctly`,
+      },
+      {
+        id: 'first-mock',
+        label: 'First Mock Completed',
+        achieved: completedMocks >= 1,
+        detail: completedMocks >= 1 ? `${completedMocks} mock exam(s) completed` : 'Finish 1 timed mock exam',
+      },
+      {
+        id: 'delayed-revision',
+        label: 'Delayed Retention',
+        achieved: delayedTotal >= 5 && delayedCorrect / delayedTotal >= 0.75,
+        detail: delayedTotal > 0 ? `${Math.round((delayedCorrect / delayedTotal) * 100)}% across ${delayedTotal} delayed checks` : 'Pass 5+ delayed reviews (2+ days later)',
+      },
+      {
+        id: 'high-conf-mastery',
+        label: 'High-Confidence Mastery',
+        achieved: hasConfirmedMasterySubj,
+        detail: hasConfirmedMasterySubj ? 'Confirmed mastery achieved in a subject' : 'Reach Mastered band with full coverage & retention',
       },
     ];
 
@@ -695,6 +909,33 @@ export class AnalyticsService {
       difficultyAttemptedCount: overallDiffTiersAttempted,
     });
 
+    const evidenceMastery = calculateEvidenceMastery({
+      questions,
+      events: allMasteryEvents,
+      minSample: MASTERY_MIN_SAMPLE_SUBJECT,
+      subjectOrTopicLabel: stageFilter === 'all' ? 'all tracks' : stageFilter.toUpperCase(),
+    });
+
+    const subjectMasteriesMap: Record<string, MasteryResult> = {};
+    for (const [k, v] of Object.entries(subjectBreakdown)) {
+      if (v.evidenceMastery) subjectMasteriesMap[k] = v.evidenceMastery;
+    }
+    const cceePaperReadiness =
+      stageFilter !== 'cmce'
+        ? calculateOverallCCEEReadiness({
+            subjectMasteries: subjectMasteriesMap,
+            completedAttempts: mockAttempts,
+          })
+        : undefined;
+
+    const retentionStats: RetentionStats = {
+      delayedTotal,
+      delayedCorrect,
+      delayedSuccessPct: delayedTotal > 0 ? Math.round((delayedCorrect / delayedTotal) * 100) : null,
+      recoveredFromMistake: improvedFromIncorrectCount,
+      regressedFromCorrect,
+    };
+
     return {
       profileId,
       stageFilter,
@@ -718,8 +959,18 @@ export class AnalyticsService {
       recentAccuracyPct,
       improvedFromIncorrectCount,
       studyStreakDays,
+      longestStreakDays,
+      averageResponseTimeSeconds,
       trendPct,
       mastery,
+      evidenceMastery,
+      cceePaperReadiness,
+      confidenceMatrix,
+      retentionStats,
+      dueRevisionCount,
+      overdueRevisionCount,
+      mockAttempts,
+      calendarHeatmap,
       subjectBreakdown,
       topicBreakdown,
       weakTopics,

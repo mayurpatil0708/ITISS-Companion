@@ -9,6 +9,10 @@ import {
   Eye,
   RefreshCw,
   Bookmark,
+  ShieldCheck,
+  Flag,
+  Lock,
+  Database,
 } from 'lucide-react';
 import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
@@ -28,20 +32,149 @@ import {
   getQuestionOrigin,
   getQuestionStage,
   getSubjectShortTitle,
+  isReservedMockQuestion,
   matchesSubjectFilter,
 } from '@/data/subject-registry';
-import { Question, Subject, Difficulty, ExamStage, QuestionOrigin, QuestionType } from '@/types';
+import {
+  Question,
+  Subject,
+  Difficulty,
+  ExamStage,
+  QuestionOrigin,
+  QuestionType,
+  QuestionIssueReport,
+} from '@/types';
+import { formatShortDate } from '@/utils/dates';
 
 const PAGE_SIZE = 50;
+
+type ActiveTab = 'browse' | 'diagnostics' | 'issues';
+
+interface QualityDiagnostics {
+  total: number;
+  emptyQuestionText: string[];
+  emptyExplanations: string[];
+  missingOptionExplanations: number;
+  emptyOptions: string[];
+  duplicateOptions: string[];
+  invalidKeys: string[];
+  missingSectionMeta: number;
+  exactDuplicateGroups: { text: string; ids: string[] }[];
+  nearDuplicatePairs: { idA: string; idB: string; preview: string }[];
+  answerDistribution: Record<'ccee' | 'cmce', Record<string, number>>;
+}
+
+function computeQualityDiagnostics(questions: Question[]): QualityDiagnostics {
+  const emptyQuestionText: string[] = [];
+  const emptyExplanations: string[] = [];
+  const emptyOptions: string[] = [];
+  const duplicateOptions: string[] = [];
+  const invalidKeys: string[] = [];
+  let missingOptionExplanations = 0;
+  let missingSectionMeta = 0;
+
+  const exactMap = new Map<string, string[]>();
+  const stemMap = new Map<string, string>();
+  const nearDuplicatePairs: { idA: string; idB: string; preview: string }[] = [];
+
+  const answerDistribution: Record<'ccee' | 'cmce', Record<string, number>> = {
+    ccee: { A: 0, B: 0, C: 0, D: 0, other: 0 },
+    cmce: { A: 0, B: 0, C: 0, D: 0, other: 0 },
+  };
+
+  for (const q of questions) {
+    const qText = (q.question_text || q.question || '').trim();
+    if (!qText) emptyQuestionText.push(q.question_id);
+    if (!q.explanation || !q.explanation.trim()) emptyExplanations.push(q.question_id);
+
+    const optIds = new Set(q.options.map((o) => o.id));
+    if (!optIds.has(q.correct_option_id)) invalidKeys.push(q.question_id);
+
+    const seenOptTexts = new Set<string>();
+    let hasEmptyOpt = false;
+    let hasDupOpt = false;
+    let hasMissingOptExp = false;
+
+    for (const o of q.options) {
+      const normalizedOpt = (o.text || '').trim().toLowerCase();
+      if (!normalizedOpt) hasEmptyOpt = true;
+      else if (seenOptTexts.has(normalizedOpt)) hasDupOpt = true;
+      else seenOptTexts.add(normalizedOpt);
+
+      if (!q.option_explanations || !q.option_explanations[o.id]?.trim()) {
+        hasMissingOptExp = true;
+      }
+    }
+    if (hasEmptyOpt) emptyOptions.push(q.question_id);
+    if (hasDupOpt) duplicateOptions.push(q.question_id);
+    if (hasMissingOptExp) missingOptionExplanations++;
+    if (!q.source?.section) missingSectionMeta++;
+
+    // Answer key distribution
+    const stage = getQuestionStage(q) === 'ccee' ? 'ccee' : 'cmce';
+    const sorted = QuizService.sortOptionsCanonically(q.options);
+    const keyIdx = sorted.findIndex((o) => o.id === q.correct_option_id);
+    const letter = keyIdx >= 0 && keyIdx < 4 ? String.fromCharCode(65 + keyIdx) : 'other';
+    answerDistribution[stage][letter] = (answerDistribution[stage][letter] || 0) + 1;
+
+    // Exact duplicate check (normalized text)
+    if (qText) {
+      const norm = qText.toLowerCase().replace(/\s+/g, ' ');
+      const list = exactMap.get(norm) || [];
+      list.push(q.question_id);
+      exactMap.set(norm, list);
+
+      // Near-duplicate candidate check via 12-word normalized prefix fingerprint
+      const tokens = norm.replace(/[^a-z0-9\s]/g, '').split(' ').filter((w) => w.length > 2);
+      if (tokens.length >= 10) {
+        const stem = tokens.slice(0, 12).join(' ');
+        const prevId = stemMap.get(stem);
+        if (prevId && prevId !== q.question_id && nearDuplicatePairs.length < 40) {
+          nearDuplicatePairs.push({
+            idA: prevId,
+            idB: q.question_id,
+            preview: qText.slice(0, 110),
+          });
+        } else if (!prevId) {
+          stemMap.set(stem, q.question_id);
+        }
+      }
+    }
+  }
+
+  const exactDuplicateGroups: { text: string; ids: string[] }[] = [];
+  for (const [text, ids] of exactMap.entries()) {
+    if (ids.length > 1) {
+      exactDuplicateGroups.push({ text: text.slice(0, 120), ids });
+    }
+  }
+
+  return {
+    total: questions.length,
+    emptyQuestionText,
+    emptyExplanations,
+    missingOptionExplanations,
+    emptyOptions,
+    duplicateOptions,
+    invalidKeys,
+    missingSectionMeta,
+    exactDuplicateGroups,
+    nearDuplicatePairs,
+    answerDistribution,
+  };
+}
 
 export const QuestionBankPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const { stage: routeStage } = useParams<{ stage?: string }>();
   const highlightedId = searchParams.get('id');
 
-  const { addNotification, toggleBookmark, isBookmarked, refreshAppData } = useApp();
+  const { profileId, profile, addNotification, toggleBookmark, isBookmarked, refreshAppData } = useApp();
 
+  const [activeTab, setActiveTab] = useState<ActiveTab>('browse');
   const [questions, setQuestions] = useState<Question[]>([]);
+  const [reservedMockCount, setReservedMockCount] = useState<number>(0);
+  const [issues, setIssues] = useState<QuestionIssueReport[]>([]);
   const [searchQuery, setSearchQuery] = useState(highlightedId || '');
   const [stageFilter, setStageFilter] = useState<ExamStage | 'all'>(
     routeStage === 'ccee' || routeStage === 'cmce' ? routeStage : 'all'
@@ -71,22 +204,36 @@ export const QuestionBankPage: React.FC = () => {
 
   const loadQuestions = async () => {
     try {
-      const allQ = await questionRepository.getAllQuestions();
-      setQuestions(allQ);
+      const [allQ, reservedA, reservedB, issueList] = await Promise.all([
+        questionRepository.getAllQuestions(),
+        questionRepository.getReservedMockQuestions('set-a'),
+        questionRepository.getReservedMockQuestions('set-b'),
+        questionRepository.getQuestionIssues(profileId),
+      ]);
+      // Explicitly exclude reserved mock questions from normal Question Bank browse/exports
+      const safePracticeQuestions = allQ.filter((q) => !isReservedMockQuestion(q));
+      setQuestions(safePracticeQuestions);
+      setReservedMockCount(reservedA.length + reservedB.length);
+      setIssues(issueList);
       if (highlightedId) {
-        const found = allQ.find((q) => q.question_id === highlightedId);
+        const found = safePracticeQuestions.find((q) => q.question_id === highlightedId);
         if (found) setInspectQuestion(found);
       }
     } catch (e) {
       console.error('Failed to load questions', e);
+      addNotification({
+        type: 'error',
+        title: 'Failed to load question bank',
+        message: e instanceof Error ? e.message : 'Database read error.',
+      });
     } finally {
       setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    loadQuestions();
-  }, [highlightedId]);
+    void loadQuestions();
+  }, [highlightedId, profileId]);
 
   useEffect(() => {
     setPage(1);
@@ -107,6 +254,11 @@ export const QuestionBankPage: React.FC = () => {
     }
     return { cmce, ccee, imported, bySubject };
   }, [questions]);
+
+  const diagnostics = useMemo(() => {
+    if (activeTab !== 'diagnostics') return null;
+    return computeQualityDiagnostics(questions);
+  }, [activeTab, questions]);
 
   const availableTopics = useMemo(() => {
     const map = new Map<string, number>();
@@ -190,22 +342,29 @@ export const QuestionBankPage: React.FC = () => {
   };
 
   const handleExport = (scope: 'all' | 'filtered' | 'selected') => {
-    const listToExport =
+    const baseList =
       scope === 'all'
         ? questions
         : scope === 'filtered'
         ? filteredQuestions
         : questions.filter((q) => selectedQuestionIds.has(q.question_id));
 
+    const listToExport = baseList.filter((q) => !isReservedMockQuestion(q));
+
     if (listToExport.length === 0) {
-      alert('No questions available for export in the chosen scope.');
+      addNotification({
+        type: 'warning',
+        title: 'Nothing to Export',
+        message: 'No practice questions available in the chosen export scope.',
+      });
       return;
     }
 
     const exportData = {
-      schema_version: '1.0.0',
+      schema_version: '2.0.0',
       exported_at: new Date().toISOString(),
       scope,
+      reserved_mocks_excluded: true,
       question_count: listToExport.length,
       questions: listToExport,
     };
@@ -223,7 +382,28 @@ export const QuestionBankPage: React.FC = () => {
     addNotification({
       type: 'success',
       title: 'Export Complete',
-      message: `Exported ${listToExport.length} ${scope} questions to JSON.`,
+      message: `Exported ${listToExport.length} ${scope} practice questions (reserved mocks excluded).`,
+    });
+  };
+
+  const handleExportDiagnostics = () => {
+    if (!diagnostics) return;
+    const blob = new Blob(
+      [JSON.stringify({ generatedAt: new Date().toISOString(), ...diagnostics }, null, 2)],
+      { type: 'application/json' }
+    );
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `itiss_quality_diagnostics_${Date.now()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    addNotification({
+      type: 'success',
+      title: 'Diagnostics Exported',
+      message: 'Downloaded structural question-bank validation report.',
     });
   };
 
@@ -257,7 +437,11 @@ export const QuestionBankPage: React.FC = () => {
       });
     } catch (err) {
       console.error(err);
-      alert('Failed to save imported questions');
+      addNotification({
+        type: 'error',
+        title: 'Import Failed',
+        message: err instanceof Error ? err.message : 'Failed to save imported questions.',
+      });
     } finally {
       setIsProcessingImport(false);
     }
@@ -276,7 +460,11 @@ export const QuestionBankPage: React.FC = () => {
       });
     } catch (e) {
       console.error(e);
-      alert('Failed to delete question');
+      addNotification({
+        type: 'error',
+        title: 'Delete Failed',
+        message: e instanceof Error ? e.message : 'Failed to delete question.',
+      });
     }
   };
 
@@ -305,7 +493,11 @@ export const QuestionBankPage: React.FC = () => {
       });
     } catch (e) {
       console.error(e);
-      alert('Failed to restore built-in banks');
+      addNotification({
+        type: 'error',
+        title: 'Restore Failed',
+        message: e instanceof Error ? e.message : 'Failed to restore built-in banks.',
+      });
     } finally {
       setIsProcessingImport(false);
     }
@@ -318,7 +510,7 @@ export const QuestionBankPage: React.FC = () => {
         <div>
           <h1 className="workspace-title">Question bank</h1>
           <p className="workspace-description">
-            Browse native CMCE and CCEE banks ({questions.length.toLocaleString()} total: {counts.cmce.toLocaleString()} CMCE · {counts.ccee.toLocaleString()} CCEE · {counts.imported} imported).
+            Browse native CMCE and CCEE practice banks ({questions.length.toLocaleString()} total: {counts.cmce.toLocaleString()} CMCE · {counts.ccee.toLocaleString()} CCEE · {counts.imported} imported).
           </p>
         </div>
 
@@ -348,14 +540,11 @@ export const QuestionBankPage: React.FC = () => {
           <Button variant="secondary" size="sm" icon={<Download className="w-3.5 h-3.5" />} onClick={() => handleExport('all')}>
             Export All ({questions.length})
           </Button>
-          <Button variant="ghost" size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={() => setIsResetModalOpen(true)}>
-            Restore Banks
-          </Button>
         </div>
       </div>
 
-      {/* Subject Count Summary Pills */}
-      <div className="flex flex-wrap gap-1.5 text-[11px] font-mono">
+      {/* Holdout Isolation Banner & Summary Pills */}
+      <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
         <Badge variant="primary" size="sm">CMCE: {counts.cmce.toLocaleString()}</Badge>
         <Badge variant="success" size="sm">CCEE: {counts.ccee.toLocaleString()}</Badge>
         {CCEE_SUBJECT_IDS.map((id) => (
@@ -364,298 +553,466 @@ export const QuestionBankPage: React.FC = () => {
           </span>
         ))}
         {counts.imported > 0 && <Badge variant="cyan" size="sm">Imported: {counts.imported}</Badge>}
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-nexus-elevated border border-nexus-border text-nexus-text-muted ml-auto">
+          <Lock className="w-3 h-3 text-nexus-accent" />
+          Reserved Mock Holdout Isolated ({reservedMockCount} loaded, excluded from browse/export)
+        </span>
       </div>
 
-      {/* Filter Toolbar */}
-      <Card padding="md" className="space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-          <div className="sm:col-span-4 relative">
-            <Search className="w-4 h-4 text-nexus-text-muted absolute left-3 top-2.5" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search ID, text, topic, session, or tag..."
-              className="w-full bg-nexus-elevated border border-nexus-border rounded pl-9 pr-3 py-1.5 text-xs text-nexus-text placeholder:text-nexus-text-muted focus:outline-none focus:border-nexus-accent"
-            />
-          </div>
-
-          <div className="sm:col-span-2">
-            <select
-              aria-label="Filter by exam stage"
-              value={stageFilter}
-              onChange={(e) => {
-                setStageFilter(e.target.value as ExamStage | 'all');
-                setSubjectFilter('all');
-                setTopicFilter('all');
-                setSubtopicFilter('all');
-              }}
-              className="w-full bg-nexus-elevated border border-nexus-border rounded px-2.5 py-1.5 text-xs text-nexus-text focus:outline-none focus:border-nexus-accent"
+      {/* Section Tabs */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-nexus-border pb-3">
+        {[
+          { id: 'browse' as const, label: 'Browse Bank', icon: Database },
+          { id: 'diagnostics' as const, label: 'Quality Diagnostics', icon: ShieldCheck },
+          { id: 'issues' as const, label: `Reported Issues (${issues.length})`, icon: Flag },
+        ].map((t) => {
+          const Icon = t.icon;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTab(t.id)}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                activeTab === t.id
+                  ? 'bg-nexus-accent text-white dark:text-[#101316]'
+                  : 'bg-nexus-surface border border-nexus-border text-nexus-text-secondary hover:text-nexus-text'
+              }`}
             >
-              <option value="all">All Stages ({questions.length})</option>
-              <option value="ccee">CCEE ({counts.ccee})</option>
-              <option value="cmce">CMCE ({counts.cmce})</option>
-            </select>
-          </div>
+              <Icon className="w-3.5 h-3.5" />
+              <span>{t.label}</span>
+            </button>
+          );
+        })}
 
-          <div className="sm:col-span-3">
-            <select
-              aria-label="Filter by subject"
-              value={subjectFilter}
-              onChange={(e) => {
-                setSubjectFilter(e.target.value as Subject | 'all');
-                setTopicFilter('all');
-                setSubtopicFilter('all');
-              }}
-              className="w-full bg-nexus-elevated border border-nexus-border rounded px-2.5 py-1.5 text-xs text-nexus-text focus:outline-none focus:border-nexus-accent"
-            >
-              <option value="all">All Subjects</option>
-              <optgroup label="CCEE Technical Subjects">
-                {CCEE_SUBJECT_IDS.map((id) => (
-                  <option key={id} value={id}>
-                    {getSubjectShortTitle(id)} ({counts.bySubject[id] || 0})
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="CMCE Subjects">
-                {CMCE_PRIMARY_SUBJECT_IDS.map((id) => (
-                  <option key={id} value={id}>
-                    {getSubjectShortTitle(id)}
-                  </option>
-                ))}
-                <option value="linux">Linux & OS (legacy)</option>
-                <option value="windows">Windows Server (legacy)</option>
-                <option value="cross_platform">Cross-platform (legacy)</option>
-              </optgroup>
-            </select>
-          </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="ml-auto text-nexus-warning"
+          icon={<RefreshCw className="w-3.5 h-3.5" />}
+          onClick={() => setIsResetModalOpen(true)}
+        >
+          Maintenance: Restore Banks
+        </Button>
+      </div>
 
-          <div className="sm:col-span-3">
-            <select
-              aria-label="Filter by topic"
-              value={topicFilter}
-              onChange={(e) => {
-                setTopicFilter(e.target.value);
-                setSubtopicFilter('all');
-              }}
-              className="w-full bg-nexus-elevated border border-nexus-border rounded px-2.5 py-1.5 text-xs text-nexus-text focus:outline-none focus:border-nexus-accent"
-            >
-              <option value="all">All Topics ({availableTopics.length})</option>
-              {availableTopics.map((t) => (
-                <option key={t.topic} value={t.topic}>
-                  {t.topic} ({t.count})
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+      {activeTab === 'browse' && (
+        <>
+          {/* Filter Toolbar */}
+          <Card padding="md" className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+              <div className="sm:col-span-4 relative">
+                <Search className="w-4 h-4 text-nexus-text-muted absolute left-3 top-2.5" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search ID, text, topic, session, or tag..."
+                  className="w-full bg-nexus-elevated border border-nexus-border rounded pl-9 pr-3 py-1.5 text-xs text-nexus-text placeholder:text-nexus-text-muted focus:outline-none focus:border-nexus-accent"
+                />
+              </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-          <div className="sm:col-span-4">
-            <select
-              aria-label="Filter by subtopic"
-              value={subtopicFilter}
-              onChange={(e) => setSubtopicFilter(e.target.value)}
-              className="w-full bg-nexus-elevated border border-nexus-border rounded px-2.5 py-1.5 text-xs text-nexus-text focus:outline-none focus:border-nexus-accent"
-            >
-              <option value="all">All Subtopics ({availableSubtopics.length})</option>
-              {availableSubtopics.map((st) => (
-                <option key={st.subtopic} value={st.subtopic}>
-                  {st.subtopic} ({st.count})
-                </option>
-              ))}
-            </select>
-          </div>
+              <div className="sm:col-span-2">
+                <select
+                  aria-label="Filter by exam stage"
+                  value={stageFilter}
+                  onChange={(e) => {
+                    setStageFilter(e.target.value as ExamStage | 'all');
+                    setSubjectFilter('all');
+                    setTopicFilter('all');
+                    setSubtopicFilter('all');
+                  }}
+                  className="w-full bg-nexus-elevated border border-nexus-border rounded px-2.5 py-1.5 text-xs text-nexus-text focus:outline-none focus:border-nexus-accent"
+                >
+                  <option value="all">All Stages ({questions.length})</option>
+                  <option value="ccee">CCEE ({counts.ccee})</option>
+                  <option value="cmce">CMCE ({counts.cmce})</option>
+                </select>
+              </div>
 
-          <div className="sm:col-span-3">
-            <select
-              aria-label="Filter by difficulty"
-              value={difficultyFilter}
-              onChange={(e) => setDifficultyFilter(e.target.value as Difficulty | 'all')}
-              className="w-full bg-nexus-elevated border border-nexus-border rounded px-2.5 py-1.5 text-xs text-nexus-text focus:outline-none focus:border-nexus-accent"
-            >
-              <option value="all">All Difficulties</option>
-              <option value="foundational">Foundational</option>
-              <option value="intermediate">Intermediate</option>
-              <option value="advanced">Advanced</option>
-            </select>
-          </div>
+              <div className="sm:col-span-3">
+                <select
+                  aria-label="Filter by subject"
+                  value={subjectFilter}
+                  onChange={(e) => {
+                    setSubjectFilter(e.target.value as Subject | 'all');
+                    setTopicFilter('all');
+                    setSubtopicFilter('all');
+                  }}
+                  className="w-full bg-nexus-elevated border border-nexus-border rounded px-2.5 py-1.5 text-xs text-nexus-text focus:outline-none focus:border-nexus-accent"
+                >
+                  <option value="all">All Subjects</option>
+                  <optgroup label="CCEE Technical Subjects">
+                    {CCEE_SUBJECT_IDS.map((id) => (
+                      <option key={id} value={id}>
+                        {getSubjectShortTitle(id)} ({counts.bySubject[id] || 0})
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="CMCE Subjects">
+                    {CMCE_PRIMARY_SUBJECT_IDS.map((id) => (
+                      <option key={id} value={id}>
+                        {getSubjectShortTitle(id)}
+                      </option>
+                    ))}
+                    <option value="linux">Linux & OS (legacy)</option>
+                    <option value="windows">Windows Server (legacy)</option>
+                    <option value="cross_platform">Cross-platform (legacy)</option>
+                  </optgroup>
+                </select>
+              </div>
 
-          <div className="sm:col-span-3">
-            <select
-              aria-label="Filter by question type"
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value as QuestionType | 'all')}
-              className="w-full bg-nexus-elevated border border-nexus-border rounded px-2.5 py-1.5 text-xs text-nexus-text focus:outline-none focus:border-nexus-accent"
-            >
-              <option value="all">All Question Types</option>
-              {availableTypes.map((qt) => (
-                <option key={qt} value={qt}>{qt}</option>
-              ))}
-            </select>
-          </div>
+              <div className="sm:col-span-3">
+                <select
+                  aria-label="Filter by topic"
+                  value={topicFilter}
+                  onChange={(e) => {
+                    setTopicFilter(e.target.value);
+                    setSubtopicFilter('all');
+                  }}
+                  className="w-full bg-nexus-elevated border border-nexus-border rounded px-2.5 py-1.5 text-xs text-nexus-text focus:outline-none focus:border-nexus-accent"
+                >
+                  <option value="all">All Topics ({availableTopics.length})</option>
+                  {availableTopics.map((t) => (
+                    <option key={t.topic} value={t.topic}>
+                      {t.topic} ({t.count})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
 
-          <div className="sm:col-span-2">
-            <select
-              aria-label="Filter by origin"
-              value={originFilter}
-              onChange={(e) => setOriginFilter(e.target.value as QuestionOrigin | 'all')}
-              className="w-full bg-nexus-elevated border border-nexus-border rounded px-2.5 py-1.5 text-xs text-nexus-text focus:outline-none focus:border-nexus-accent"
-            >
-              <option value="all">All Origins</option>
-              <option value="verified_cmce">CMCE Bank</option>
-              <option value="syllabus_practice">CCEE Practice</option>
-              <option value="user_imported">User Imported</option>
-            </select>
-          </div>
-        </div>
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+              <div className="sm:col-span-4">
+                <select
+                  aria-label="Filter by subtopic"
+                  value={subtopicFilter}
+                  onChange={(e) => setSubtopicFilter(e.target.value)}
+                  className="w-full bg-nexus-elevated border border-nexus-border rounded px-2.5 py-1.5 text-xs text-nexus-text focus:outline-none focus:border-nexus-accent"
+                >
+                  <option value="all">All Subtopics ({availableSubtopics.length})</option>
+                  {availableSubtopics.map((st) => (
+                    <option key={st.subtopic} value={st.subtopic}>
+                      {st.subtopic} ({st.count})
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-nexus-text-muted pt-2 border-t border-nexus-border">
-          <div className="flex items-center gap-2 flex-wrap">
-            <label className="flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={filteredQuestions.length > 0 && selectedQuestionIds.size === filteredQuestions.length}
-                onChange={toggleSelectAllFiltered}
-                className="rounded text-nexus-accent focus:ring-nexus-accent"
-              />
-              <span>Select All Filtered</span>
-            </label>
-            <span>•</span>
-            <span>
-              Showing {pagedQuestions.length} of {filteredQuestions.length.toLocaleString()} matching ({questions.length.toLocaleString()} total)
-            </span>
-          </div>
-          {selectedQuestionIds.size > 0 && (
-            <span className="font-mono text-nexus-cyan">{selectedQuestionIds.size} selected</span>
-          )}
-        </div>
-      </Card>
+              <div className="sm:col-span-3">
+                <select
+                  aria-label="Filter by difficulty"
+                  value={difficultyFilter}
+                  onChange={(e) => setDifficultyFilter(e.target.value as Difficulty | 'all')}
+                  className="w-full bg-nexus-elevated border border-nexus-border rounded px-2.5 py-1.5 text-xs text-nexus-text focus:outline-none focus:border-nexus-accent"
+                >
+                  <option value="all">All Difficulties</option>
+                  <option value="foundational">Foundational</option>
+                  <option value="intermediate">Intermediate</option>
+                  <option value="advanced">Advanced</option>
+                </select>
+              </div>
 
-      {/* Paginated Questions Data Table */}
-      <Card padding="none" className="overflow-hidden border border-nexus-border">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-nexus-elevated/70 border-b border-nexus-border font-mono text-nexus-text-muted text-[11px] uppercase tracking-wider">
-                <th className="py-2.5 px-3 w-10 text-center">#</th>
-                <th className="py-2.5 px-3 w-36">ID</th>
-                <th className="py-2.5 px-3 w-32">Subject</th>
-                <th className="py-2.5 px-3">Question Text</th>
-                <th className="py-2.5 px-3 w-40">Topic</th>
-                <th className="py-2.5 px-3 w-24">Diff</th>
-                <th className="py-2.5 px-3 w-16 text-center">Key</th>
-                <th className="py-2.5 px-3 w-28 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-nexus-border/40">
-              {isLoading ? (
-                <tr>
-                  <td colSpan={8} className="py-12 text-center text-nexus-text-muted">Loading question bank…</td>
-                </tr>
-              ) : pagedQuestions.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="py-12 text-center text-nexus-text-muted">
-                    No questions found matching your filter criteria.
-                  </td>
-                </tr>
-              ) : (
-                pagedQuestions.map((q) => {
-                  const isSelected = selectedQuestionIds.has(q.question_id);
-                  const isHighlighted = q.question_id === highlightedId;
-                  const saved = isBookmarked(q.question_id);
-                  return (
-                    <tr
-                      key={q.question_id}
-                      className={`hover:bg-nexus-elevated/40 transition-colors ${
-                        isHighlighted ? 'bg-nexus-accent/10' : isSelected ? 'bg-nexus-accent/5' : ''
-                      }`}
-                    >
-                      <td className="py-2.5 px-3 text-center">
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => toggleSelectOne(q.question_id)}
-                          className="rounded text-nexus-accent focus:ring-nexus-accent"
-                        />
-                      </td>
-                      <td className="py-2.5 px-3 font-mono font-bold text-nexus-accent whitespace-nowrap">
-                        {q.question_id}
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <Badge variant={getQuestionStage(q) === 'ccee' ? 'success' : 'primary'} size="sm">
-                          {getSubjectShortTitle(q.subject)}
-                        </Badge>
-                      </td>
-                      <td
-                        className="py-2.5 px-3 font-medium text-nexus-text max-w-md truncate cursor-pointer hover:text-nexus-cyan"
-                        onClick={() => setInspectQuestion(q)}
-                        title={q.question_text}
-                      >
-                        {q.question_text}
-                      </td>
-                      <td className="py-2.5 px-3 text-nexus-text-secondary truncate max-w-xs">
-                        {q.topic}
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <span className="font-mono text-[11px] capitalize text-nexus-text-muted">{q.difficulty}</span>
-                      </td>
-                      <td className="py-2.5 px-3 text-center font-mono font-bold text-nexus-success">
-                        {q.correct_option_id}
-                      </td>
-                      <td className="py-2.5 px-3 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button
-                            type="button"
-                            onClick={() => void toggleBookmark(q.question_id)}
-                            className={`p-1 rounded hover:bg-nexus-elevated ${saved ? 'text-nexus-accent' : 'text-nexus-text-muted hover:text-nexus-text'}`}
-                            title={saved ? 'Remove bookmark' : 'Bookmark question'}
-                          >
-                            <Bookmark className="w-3.5 h-3.5 fill-current" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setInspectQuestion(q)}
-                            className="p-1 rounded text-nexus-text-muted hover:text-nexus-text hover:bg-nexus-elevated"
-                            title="Inspect Question"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTargetId(q.question_id)}
-                            className="p-1 rounded text-nexus-text-muted hover:text-nexus-error hover:bg-nexus-elevated"
-                            title="Delete Question"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
+              <div className="sm:col-span-3">
+                <select
+                  aria-label="Filter by question type"
+                  value={typeFilter}
+                  onChange={(e) => setTypeFilter(e.target.value as QuestionType | 'all')}
+                  className="w-full bg-nexus-elevated border border-nexus-border rounded px-2.5 py-1.5 text-xs text-nexus-text focus:outline-none focus:border-nexus-accent"
+                >
+                  <option value="all">All Question Types</option>
+                  {availableTypes.map((qt) => (
+                    <option key={qt} value={qt}>{qt}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="sm:col-span-2">
+                <select
+                  aria-label="Filter by origin"
+                  value={originFilter}
+                  onChange={(e) => setOriginFilter(e.target.value as QuestionOrigin | 'all')}
+                  className="w-full bg-nexus-elevated border border-nexus-border rounded px-2.5 py-1.5 text-xs text-nexus-text focus:outline-none focus:border-nexus-accent"
+                >
+                  <option value="all">All Origins</option>
+                  <option value="verified_cmce">CMCE Bank</option>
+                  <option value="syllabus_practice">CCEE Practice</option>
+                  <option value="user_imported">User Imported</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-nexus-text-muted pt-2 border-t border-nexus-border">
+              <div className="flex items-center gap-2 flex-wrap">
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={filteredQuestions.length > 0 && selectedQuestionIds.size === filteredQuestions.length}
+                    onChange={toggleSelectAllFiltered}
+                    className="rounded text-nexus-accent focus:ring-nexus-accent"
+                  />
+                  <span>Select All Filtered</span>
+                </label>
+                <span>•</span>
+                <span>
+                  Showing {pagedQuestions.length} of {filteredQuestions.length.toLocaleString()} matching ({questions.length.toLocaleString()} total)
+                </span>
+              </div>
+              {selectedQuestionIds.size > 0 && (
+                <span className="font-mono text-nexus-cyan">{selectedQuestionIds.size} selected</span>
+              )}
+            </div>
+          </Card>
+
+          {/* Paginated Questions Data Table */}
+          <Card padding="none" className="overflow-hidden border border-nexus-border">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-nexus-elevated/70 border-b border-nexus-border font-mono text-nexus-text-muted text-[11px] uppercase tracking-wider">
+                    <th className="py-2.5 px-3 w-10 text-center">#</th>
+                    <th className="py-2.5 px-3 w-36">ID</th>
+                    <th className="py-2.5 px-3 w-32">Subject</th>
+                    <th className="py-2.5 px-3">Question Text</th>
+                    <th className="py-2.5 px-3 w-40">Topic</th>
+                    <th className="py-2.5 px-3 w-24">Diff</th>
+                    <th className="py-2.5 px-3 w-16 text-center">Key</th>
+                    <th className="py-2.5 px-3 w-28 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-nexus-border/40">
+                  {isLoading ? (
+                    <tr>
+                      <td colSpan={8} className="py-12 text-center text-nexus-text-muted">Loading question bank…</td>
+                    </tr>
+                  ) : pagedQuestions.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-12 text-center text-nexus-text-muted">
+                        No questions found matching your filter criteria.
                       </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination Controls */}
-        {totalPages > 1 && (
-          <div className="px-4 py-3 border-t border-nexus-border flex items-center justify-between text-xs">
-            <span className="text-nexus-text-muted font-mono">
-              Page {page} / {totalPages}
-            </span>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-                Previous
-              </Button>
-              <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
-                Next
-              </Button>
+                  ) : (
+                    pagedQuestions.map((q) => {
+                      const isSelected = selectedQuestionIds.has(q.question_id);
+                      const isHighlighted = q.question_id === highlightedId;
+                      const saved = isBookmarked(q.question_id);
+                      return (
+                        <tr
+                          key={q.question_id}
+                          className={`hover:bg-nexus-elevated/40 transition-colors ${
+                            isHighlighted ? 'bg-nexus-accent/10' : isSelected ? 'bg-nexus-accent/5' : ''
+                          }`}
+                        >
+                          <td className="py-2.5 px-3 text-center">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleSelectOne(q.question_id)}
+                              aria-label={`Select question ${q.question_id}`}
+                              className="rounded text-nexus-accent focus:ring-nexus-accent"
+                            />
+                          </td>
+                          <td className="py-2.5 px-3 font-mono font-bold text-nexus-accent whitespace-nowrap">
+                            {q.question_id}
+                          </td>
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            <Badge variant={getQuestionStage(q) === 'ccee' ? 'success' : 'primary'} size="sm">
+                              {getSubjectShortTitle(q.subject)}
+                            </Badge>
+                          </td>
+                          <td
+                            className="py-2.5 px-3 font-medium text-nexus-text max-w-md truncate cursor-pointer hover:text-nexus-cyan"
+                            onClick={() => setInspectQuestion(q)}
+                            title={q.question_text}
+                          >
+                            {q.question_text}
+                          </td>
+                          <td className="py-2.5 px-3 text-nexus-text-secondary truncate max-w-xs">
+                            {q.topic}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span className="font-mono text-[11px] capitalize text-nexus-text-muted">{q.difficulty}</span>
+                          </td>
+                          <td className="py-2.5 px-3 text-center font-mono font-bold text-nexus-success">
+                            {q.correct_option_id}
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <button
+                                type="button"
+                                onClick={() => void toggleBookmark(q.question_id)}
+                                className={`p-1 rounded hover:bg-nexus-elevated ${saved ? 'text-nexus-accent' : 'text-nexus-text-muted hover:text-nexus-text'}`}
+                                title={saved ? 'Remove bookmark' : 'Bookmark question'}
+                                aria-label={saved ? `Remove bookmark for ${q.question_id}` : `Bookmark ${q.question_id}`}
+                              >
+                                <Bookmark className="w-3.5 h-3.5 fill-current" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setInspectQuestion(q)}
+                                className="p-1 rounded text-nexus-text-muted hover:text-nexus-text hover:bg-nexus-elevated"
+                                title="Inspect Question"
+                                aria-label={`Inspect ${q.question_id}`}
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTargetId(q.question_id)}
+                                className="p-1 rounded text-nexus-text-muted hover:text-nexus-error hover:bg-nexus-elevated"
+                                title="Delete Question"
+                                aria-label={`Delete ${q.question_id}`}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
             </div>
+
+            {totalPages > 1 && (
+              <div className="px-4 py-3 border-t border-nexus-border flex items-center justify-between text-xs">
+                <span className="text-nexus-text-muted font-mono">
+                  Page {page} / {totalPages}
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+                    Previous
+                  </Button>
+                  <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
+                    Next
+                  </Button>
+                </div>
+              </div>
+            )}
+          </Card>
+        </>
+      )}
+
+      {activeTab === 'diagnostics' && diagnostics && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-nexus-elevated/40 border border-nexus-border text-xs text-nexus-text-secondary">
+            <span>
+              <strong>Structural Validation Only:</strong> Automated checks detect missing fields, duplicate text, key balance, and malformed options. They do <strong>not</strong> guarantee factual accuracy; legacy bank items are preserved untouched without auto-merging.
+            </span>
+            <Button variant="outline" size="sm" icon={<Download className="w-3.5 h-3.5" />} onClick={handleExportDiagnostics}>
+              Export Report JSON
+            </Button>
           </div>
-        )}
-      </Card>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            {[
+              { label: 'Total Practice Qs', val: diagnostics.total, bad: false },
+              { label: 'Invalid Answer Keys', val: diagnostics.invalidKeys.length, bad: diagnostics.invalidKeys.length > 0 },
+              { label: 'Empty Question Text', val: diagnostics.emptyQuestionText.length, bad: diagnostics.emptyQuestionText.length > 0 },
+              { label: 'Empty Explanations', val: diagnostics.emptyExplanations.length, bad: diagnostics.emptyExplanations.length > 0 },
+              { label: 'Missing Opt Exp', val: diagnostics.missingOptionExplanations, bad: diagnostics.missingOptionExplanations > 0 },
+              { label: 'Empty Option Text', val: diagnostics.emptyOptions.length, bad: diagnostics.emptyOptions.length > 0 },
+              { label: 'Duplicate Options', val: diagnostics.duplicateOptions.length, bad: diagnostics.duplicateOptions.length > 0 },
+              { label: 'Exact Dup Text Grps', val: diagnostics.exactDuplicateGroups.length, bad: diagnostics.exactDuplicateGroups.length > 0 },
+              { label: 'Near-Dup Candidates', val: diagnostics.nearDuplicatePairs.length, bad: diagnostics.nearDuplicatePairs.length > 0 },
+              { label: 'Missing Section Meta', val: diagnostics.missingSectionMeta, bad: false },
+            ].map((item) => (
+              <Card key={item.label} padding="sm">
+                <div className="text-[11px] text-nexus-text-muted">{item.label}</div>
+                <div className={`text-xl font-bold font-mono mt-0.5 ${item.bad ? 'text-nexus-warning' : 'text-nexus-text'}`}>
+                  {item.val.toLocaleString()}
+                </div>
+              </Card>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {(['ccee', 'cmce'] as const).map((st) => {
+              const dist = diagnostics.answerDistribution[st];
+              const total = Object.values(dist).reduce((a, b) => a + b, 0) || 1;
+              return (
+                <Card key={st} padding="md" className="space-y-3">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-nexus-text">
+                    {st.toUpperCase()} Answer-Key Position Balance
+                  </h2>
+                  <div className="grid grid-cols-4 gap-2 text-center">
+                    {['A', 'B', 'C', 'D'].map((letter) => {
+                      const pct = Math.round(((dist[letter] || 0) / total) * 100);
+                      return (
+                        <div key={letter} className="p-2 rounded-lg bg-nexus-elevated/50 border border-nexus-border">
+                          <div className="text-xs font-mono font-bold text-nexus-accent">{letter}</div>
+                          <div className="text-sm font-mono font-bold text-nexus-text">{dist[letter] || 0}</div>
+                          <div className="text-[10px] font-mono text-nexus-text-muted">{pct}%</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+
+          {diagnostics.exactDuplicateGroups.length > 0 && (
+            <Card padding="md" className="space-y-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-nexus-text">
+                Exact Duplicate Question Groups ({diagnostics.exactDuplicateGroups.length}) — Preserved Untouched
+              </h2>
+              <div className="max-h-60 overflow-y-auto divide-y divide-nexus-border/40 text-xs">
+                {diagnostics.exactDuplicateGroups.slice(0, 25).map((grp, i) => (
+                  <div key={i} className="py-2 flex flex-col gap-1">
+                    <div className="text-nexus-text line-clamp-1">{grp.text}</div>
+                    <div className="text-[10px] font-mono text-nexus-text-muted">{grp.ids.join(', ')}</div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'issues' && (
+        <Card padding="md" className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-nexus-text">
+              Question Issues Reported by {profile.displayName}
+            </h2>
+            <span className="text-[11px] font-mono text-nexus-text-muted">Profile-scoped</span>
+          </div>
+          {issues.length === 0 ? (
+            <p className="text-xs text-nexus-text-muted py-6 text-center">
+              No question issues reported yet. Use the Flag button inside Practice/Quiz mode to report ambiguous items.
+            </p>
+          ) : (
+            <div className="divide-y divide-nexus-border/40 text-xs">
+              {issues.map((issue) => (
+                <div key={issue.id} className="py-3 flex flex-wrap items-start justify-between gap-2">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-bold text-nexus-accent">{issue.questionId}</span>
+                      <Badge variant="warning" size="sm">{issue.reason}</Badge>
+                      <Badge variant="outline" size="sm">{issue.status}</Badge>
+                    </div>
+                    {issue.description && <p className="text-nexus-text-secondary">{issue.description}</p>}
+                    <div className="text-[10px] font-mono text-nexus-text-muted">
+                      Logged {formatShortDate(issue.createdAt.slice(0, 10))}
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const found = questions.find((q) => q.question_id === issue.questionId);
+                      if (found) setInspectQuestion(found);
+                    }}
+                  >
+                    Inspect
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
 
       {/* Inspect Modal */}
       {inspectQuestion && (
@@ -817,7 +1174,7 @@ export const QuestionBankPage: React.FC = () => {
                   size="sm"
                   isLoading={isProcessingImport}
                   disabled={importReport.validQuestions.length === 0}
-                  onClick={handleConfirmImport}
+                  onClick={() => void handleConfirmImport()}
                 >
                   Commit Import ({importReport.validQuestions.length})
                 </Button>
@@ -836,13 +1193,13 @@ export const QuestionBankPage: React.FC = () => {
             </p>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" size="sm" onClick={() => setDeleteTargetId(null)}>Cancel</Button>
-              <Button variant="danger" size="sm" onClick={() => handleDeleteQuestion(deleteTargetId)}>Delete Shared Question</Button>
+              <Button variant="danger" size="sm" onClick={() => void handleDeleteQuestion(deleteTargetId)}>Delete Shared Question</Button>
             </div>
           </div>
         </Modal>
       )}
 
-      {/* Restore Built-in Seed Banks Modal (clearly distinguishes seed banks vs user imports vs progress) */}
+      {/* Restore Built-in Seed Banks Modal */}
       {isResetModalOpen && (
         <Modal
           isOpen={isResetModalOpen}
@@ -850,14 +1207,14 @@ export const QuestionBankPage: React.FC = () => {
             setIsResetModalOpen(false);
             setResetConfirmAllProfiles(false);
           }}
-          title="Restore Shared Built-in Question Banks"
+          title="Maintenance: Restore Built-in Question Banks"
           maxWidth="md"
         >
           <div className="space-y-4">
             <div className="p-3 rounded bg-amber-500/15 border border-amber-500/30 flex items-start gap-2.5 text-xs text-amber-700 dark:text-amber-300">
               <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
               <div>
-                The question bank is shared by <strong>both Mayur and Sakshi</strong>. Re-loads built-in seed banks ({EXPECTED_CMCE_TOTAL.toLocaleString()} CMCE verified + {EXPECTED_CCEE_TOTAL.toLocaleString()} CCEE syllabus-based practice questions) only after replacement files load and pass validation.
+                The question bank is shared by <strong>both Mayur and Sakshi</strong>. Re-loads built-in seed banks ({EXPECTED_CMCE_TOTAL.toLocaleString()} CMCE + {EXPECTED_CCEE_TOTAL.toLocaleString()} CCEE practice questions) only after replacement files load and pass validation.
               </div>
             </div>
 
@@ -881,7 +1238,7 @@ export const QuestionBankPage: React.FC = () => {
                   }}
                   className="rounded text-nexus-accent"
                 />
-                <span>Keep attempts, bookmarks, and progress history for both profiles</span>
+                <span>Keep attempts, bookmarks, notes, and progress history for both profiles</span>
               </label>
 
               {!resetPreserveProgress && (
@@ -915,7 +1272,7 @@ export const QuestionBankPage: React.FC = () => {
                 size="sm"
                 disabled={!resetPreserveProgress && !resetConfirmAllProfiles}
                 isLoading={isProcessingImport}
-                onClick={handleRestoreBuiltInBanks}
+                onClick={() => void handleRestoreBuiltInBanks()}
               >
                 Restore Built-in Banks
               </Button>

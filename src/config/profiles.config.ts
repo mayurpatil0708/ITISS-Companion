@@ -1,16 +1,18 @@
+import { constantTimeEqual, sha256Hex } from '@/utils/crypto';
+
 /**
  * Centralized Fixed Candidate Profiles Configuration
  *
  * IMPORTANT SECURITY NOTE:
- * This is a personal, client-side study-profile gate. Because these credentials
- * live in frontend source code, they are discoverable via source inspection or
- * the compiled JavaScript bundle and do NOT constitute real security against a
- * user with browser developer tools. Never log, export, persist in sessions, or
- * display passwords in the UI.
+ * In local-only mode (when Supabase Auth is not configured), this acts strictly
+ * as a personal client-side study-profile gate. Plaintext passcodes are NOT stored
+ * in source code or production bundles; only salted SHA-256 digests are kept for
+ * local profile separation. Client-side verification does NOT provide strong
+ * production security or confidentiality against local inspection.
  *
- * Architecture note: The AuthContext consumes this module through a clean
- * verifier boundary so a real backend (e.g., Supabase Auth or Firebase Auth)
- * can replace validateProfileCredentials later without rewriting pages.
+ * Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (see .env.example and
+ * docs/SUPABASE_SETUP.md) to enable server-validated Supabase Auth with PostgreSQL
+ * Row Level Security (RLS). Never log, export, persist, or display credentials.
  */
 
 export type ProfileId = 'mayur' | 'sakshi';
@@ -65,10 +67,16 @@ export const PROFILE_LIST: CandidateProfile[] = [
   CANDIDATE_PROFILES.sakshi,
 ];
 
-// Single centralized credential store (never exported, never logged, never persisted).
-const PROFILE_PASSWORDS: Record<ProfileId, string> = {
-  mayur: '0708@mayur',
-  sakshi: '0708@sakshi',
+// Salted SHA-256 digests for local-only gate mode (no plaintext passwords embedded).
+const PROFILE_LOCAL_DIGESTS: Record<ProfileId, { salt: string; sha256: string }> = {
+  mayur: {
+    salt: 'itiss-nexus-local-v1:mayur:b7c391a4',
+    sha256: '99c91105bec3822b5b3fc13da5abd08c3c88f956221ba051bd6b5ed5145b7356',
+  },
+  sakshi: {
+    salt: 'itiss-nexus-local-v1:sakshi:b7c391a4',
+    sha256: '9f0bd4208418aebfc722c6441cd08717ae301a3c15c9dc6e057cfe1f993af637',
+  },
 };
 
 export function isValidProfileId(value: unknown): value is ProfileId {
@@ -80,22 +88,16 @@ export function getProfileById(profileId: ProfileId): CandidateProfile {
 }
 
 /**
- * Validates credentials strictly for the explicitly selected profile.
- * Never allows one profile's password to authenticate the other profile.
+ * Validates credentials strictly for the explicitly selected profile in local-only mode.
+ * Never allows one profile's passcode to authenticate the other profile.
  */
 export function validateProfileCredentials(profileId: ProfileId, password: string): boolean {
-  if (!isValidProfileId(profileId) || typeof password !== 'string') {
+  if (!isValidProfileId(profileId) || typeof password !== 'string' || password.length === 0) {
     return false;
   }
-  const expected = PROFILE_PASSWORDS[profileId];
-  if (password.length !== expected.length) {
-    return false;
-  }
-  let mismatch = 0;
-  for (let i = 0; i < expected.length; i++) {
-    mismatch |= password.charCodeAt(i) ^ expected.charCodeAt(i);
-  }
-  return mismatch === 0;
+  const entry = PROFILE_LOCAL_DIGESTS[profileId];
+  const candidate = sha256Hex(`${entry.salt}:${password}`);
+  return constantTimeEqual(candidate, entry.sha256);
 }
 
 export function getPreferencesStorageKey(profileId: ProfileId): string {

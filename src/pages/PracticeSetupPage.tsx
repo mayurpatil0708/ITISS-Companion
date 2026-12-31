@@ -33,7 +33,18 @@ import {
   matchesSubjectFilter,
   resolveSubjectFromRoute,
 } from '@/data/subject-registry';
-import { Subject, Difficulty, Question, ExamStage } from '@/types';
+import {
+  Subject,
+  Difficulty,
+  Question,
+  ExamStage,
+  PracticeModeId,
+  PracticePresetRecord,
+  QuestionType,
+  ConfidenceLevel,
+} from '@/types';
+import { getModeFilterOverrides, PRACTICE_MODES } from '@/services/learning/adaptive.engine';
+import { getTodayKey } from '@/utils/dates';
 
 const ICON_MAP: Record<string, React.FC<{ className?: string }>> = {
   Sparkles,
@@ -104,14 +115,21 @@ export const PracticeSetupPage: React.FC = () => {
     if (detectedRouteStage !== 'all') return detectedRouteStage;
     if (detectedSubject !== 'all' && CCEE_SUBJECT_IDS.includes(detectedSubject as any)) return 'ccee';
     if (detectedSubject !== 'all' && (CMCE_PRIMARY_SUBJECT_IDS as readonly string[]).includes(detectedSubject)) return 'cmce';
-    return 'all';
+    return 'ccee';
   });
+  const [practiceModeId, setPracticeModeId] = useState<PracticeModeId>(() =>
+    location.pathname.includes('/adaptive') ? 'adaptive' : 'custom'
+  );
   const [subject, setSubject] = useState<Subject | 'all'>(detectedSubject);
   const [selectedTopics, setSelectedTopics] = useState<string[]>(() => location.state?.topics || []);
   const [selectedSubtopics, setSelectedSubtopics] = useState<string[]>(() => location.state?.subtopics || []);
+  const [selectedSections, setSelectedSections] = useState<string[]>(() => location.state?.sections || []);
   const [expandedTopics, setExpandedTopics] = useState<Set<string>>(new Set());
   const [topicSearch, setTopicSearch] = useState('');
   const [difficulty, setDifficulty] = useState<Difficulty | 'mixed'>(() => location.state?.difficulty || 'mixed');
+  const [questionType, setQuestionType] = useState<QuestionType | 'all'>('all');
+  const [confidenceFilter, setConfidenceFilter] = useState<ConfidenceLevel | 'all'>('all');
+  const [revisionFilter, setRevisionFilter] = useState<'all' | 'due' | 'overdue' | 'upcoming'>('all');
   const [selection, setSelection] = useState<PracticeConfig['selection']>(() => location.state?.selection || 'all');
   const [mode, setMode] = useState<'practice' | 'exam'>('practice');
   const [randomizeQuestions, setRandomizeQuestions] = useState(true);
@@ -120,6 +138,12 @@ export const PracticeSetupPage: React.FC = () => {
   const [enableTimer, setEnableTimer] = useState(false);
   const [timerMinutes, setTimerMinutes] = useState(30);
   const [customQuestionCount, setCustomQuestionCount] = useState<number>(20);
+  const [savedPresets, setSavedPresets] = useState<PracticePresetRecord[]>([]);
+  const [presetName, setPresetName] = useState('');
+  const [launchError, setLaunchError] = useState<string | null>(null);
+  const [poolStats, setPoolStats] = useState<{ unseen: number; incorrect: number; due: number; easy: number; med: number; hard: number }>({
+    unseen: 0, incorrect: 0, due: 0, easy: 0, med: 0, hard: 0,
+  });
 
   // Question bank state
   const [allQuestions, setAllQuestions] = useState<Question[]>([]);
@@ -138,9 +162,24 @@ export const PracticeSetupPage: React.FC = () => {
     }
     if (location.state?.topics) setSelectedTopics(location.state.topics);
     if (location.state?.subtopics) setSelectedSubtopics(location.state.subtopics);
+    if (location.state?.sections) setSelectedSections(location.state.sections);
     if (location.state?.difficulty) setDifficulty(location.state.difficulty);
     if (location.state?.selection) setSelection(location.state.selection);
   }, [detectedSubject, detectedRouteStage, location.state]);
+
+  // Load saved practice presets for this profile
+  useEffect(() => {
+    let active = true;
+    questionRepository
+      .getPracticePresets(profileId)
+      .then((list) => {
+        if (active) setSavedPresets(list);
+      })
+      .catch(console.error);
+    return () => {
+      active = false;
+    };
+  }, [profileId]);
 
   // Load all questions from repository
   useEffect(() => {
@@ -281,22 +320,52 @@ export const PracticeSetupPage: React.FC = () => {
       .sort((a, b) => b.count - a.count);
   }, [allQuestions, stageFilter, subject]);
 
-  // Calculate live preview of eligible questions count
+  // Available question types & syllabus sections for filter dropdowns
+  const availableQuestionTypes = useMemo(() => {
+    const set = new Set<string>();
+    for (const q of allQuestions) {
+      if (stageFilter !== 'all' && getQuestionStage(q) !== stageFilter) continue;
+      if (!matchesSubjectFilter(q.subject, subject)) continue;
+      if (q.question_type) set.add(q.question_type);
+    }
+    return Array.from(set).sort();
+  }, [allQuestions, stageFilter, subject]);
+
+  const availableSections = useMemo(() => {
+    const set = new Set<string>();
+    for (const q of allQuestions) {
+      if (stageFilter !== 'all' && getQuestionStage(q) !== stageFilter) continue;
+      if (!matchesSubjectFilter(q.subject, subject)) continue;
+      if (q.source?.section) set.add(String(q.source.section));
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  }, [allQuestions, stageFilter, subject]);
+
+  // Calculate live preview of eligible questions count and pool breakdown
   useEffect(() => {
     let isMounted = true;
     const calculateEligible = async () => {
       try {
-        if (allQuestions.length > 0 && selection === 'all') {
-          let list = allQuestions;
+        const canUseFastPath =
+          allQuestions.length > 0 &&
+          selection === 'all' &&
+          questionType === 'all' &&
+          confidenceFilter === 'all' &&
+          revisionFilter === 'all' &&
+          selectedSections.length === 0;
+
+        let matches: Question[];
+        if (canUseFastPath) {
+          matches = allQuestions;
           if (stageFilter !== 'all') {
-            list = list.filter((q) => getQuestionStage(q) === stageFilter);
+            matches = matches.filter((q) => getQuestionStage(q) === stageFilter);
           }
           if (subject !== 'all') {
-            list = list.filter((q) => matchesSubjectFilter(q.subject, subject));
+            matches = matches.filter((q) => matchesSubjectFilter(q.subject, subject));
           }
           if (selectedTopics.length > 0) {
             const topSet = new Set(selectedTopics);
-            list = list.filter(
+            matches = matches.filter(
               (q) =>
                 topSet.has(q.topic) ||
                 topSet.has(q.topic_id) ||
@@ -305,7 +374,7 @@ export const PracticeSetupPage: React.FC = () => {
           }
           if (selectedSubtopics.length > 0) {
             const subSet = new Set(selectedSubtopics);
-            list = list.filter(
+            matches = matches.filter(
               (q) =>
                 subSet.has(q.subtopic) ||
                 subSet.has(q.subtopic_id) ||
@@ -313,22 +382,52 @@ export const PracticeSetupPage: React.FC = () => {
             );
           }
           if (difficulty !== 'mixed') {
-            list = list.filter((q) => q.difficulty === difficulty);
+            matches = matches.filter((q) => q.difficulty === difficulty);
           }
-          if (isMounted) setEligibleCount(list.length);
-          return;
+        } else {
+          matches = await questionRepository.getQuestions({
+            profileId,
+            stage: stageFilter,
+            subject,
+            topics: selectedTopics.length > 0 ? selectedTopics : undefined,
+            subtopics: selectedSubtopics.length > 0 ? selectedSubtopics : undefined,
+            sections: selectedSections.length > 0 ? selectedSections : undefined,
+            difficulty,
+            questionType,
+            confidence: confidenceFilter,
+            revisionStatus: revisionFilter,
+            excludeReservedMock: true,
+            selection,
+          });
         }
 
-        const matches = await questionRepository.getQuestions({
-          profileId,
-          stage: stageFilter,
-          subject,
-          topics: selectedTopics.length > 0 ? selectedTopics : undefined,
-          subtopics: selectedSubtopics.length > 0 ? selectedSubtopics : undefined,
-          difficulty,
-          selection,
+        if (!isMounted) return;
+        setEligibleCount(matches.length);
+
+        const [attempts, revisions] = await Promise.all([
+          questionRepository.getAllAttempts(profileId),
+          questionRepository.getRevisionSchedules(profileId),
+        ]);
+        if (!isMounted) return;
+        const attempted = new Set<string>();
+        const incorrect = new Set<string>();
+        for (const a of attempts) {
+          for (const it of a.items) {
+            if (!it.selectedOptionId) continue;
+            attempted.add(it.questionId);
+            if (it.selectedOptionId !== it.originalQuestion.correct_option_id) incorrect.add(it.questionId);
+          }
+        }
+        const today = getTodayKey();
+        const revDue = new Set(revisions.filter((r) => r.nextReviewDate <= today).map((r) => r.questionId));
+        setPoolStats({
+          unseen: matches.filter((q) => !attempted.has(q.question_id)).length,
+          incorrect: matches.filter((q) => incorrect.has(q.question_id)).length,
+          due: matches.filter((q) => revDue.has(q.question_id)).length,
+          easy: matches.filter((q) => q.difficulty === 'foundational').length,
+          med: matches.filter((q) => q.difficulty === 'intermediate').length,
+          hard: matches.filter((q) => q.difficulty === 'advanced').length,
         });
-        if (isMounted) setEligibleCount(matches.length);
       } catch (e) {
         console.error(e);
       }
@@ -337,7 +436,7 @@ export const PracticeSetupPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [profileId, stageFilter, subject, selectedTopics, selectedSubtopics, difficulty, selection, allQuestions]);
+  }, [profileId, stageFilter, subject, selectedTopics, selectedSubtopics, selectedSections, difficulty, questionType, confidenceFilter, revisionFilter, selection, allQuestions]);
 
   // Filtered topics for search (includes syllabus session metadata!)
   const filteredTopics = useMemo(() => {
@@ -386,8 +485,81 @@ export const PracticeSetupPage: React.FC = () => {
     setSelectedSubtopics([]);
   };
 
+  const applyMode = (id: PracticeModeId) => {
+    setPracticeModeId(id);
+    const spec = PRACTICE_MODES.find((m) => m.id === id);
+    const ov = getModeFilterOverrides(id);
+    if (ov.stage) setStageFilter(ov.stage);
+    if (ov.difficulty) setDifficulty(ov.difficulty);
+    if (ov.selection) setSelection(ov.selection);
+    if (ov.mode) setMode(ov.mode);
+    if (spec?.defaultCount) setCustomQuestionCount(spec.defaultCount);
+    if (spec?.recommendedMinutes) {
+      setEnableTimer(true);
+      setTimerMinutes(spec.recommendedMinutes);
+    }
+  };
+
+  const handleSavePreset = async () => {
+    if (!presetName.trim()) return;
+    const now = new Date().toISOString();
+    const preset: PracticePresetRecord = {
+      id: `preset_${profileId}_${Date.now()}`,
+      profileId,
+      name: presetName.trim(),
+      config: {
+        stage: stageFilter,
+        subject,
+        topics: selectedTopics,
+        subtopics: selectedSubtopics,
+        sections: selectedSections,
+        difficulty,
+        questionType,
+        selection,
+        mode,
+        practiceModeId,
+        questionCount: customQuestionCount,
+        randomizeQuestions,
+        randomizeOptions,
+        prioritizeRevision,
+        enableTimer,
+        timerMinutes,
+        confidenceFilter,
+        revisionFilter,
+      },
+      createdAt: now,
+      updatedAt: now,
+    };
+    await questionRepository.savePracticePreset(profileId, preset);
+    setSavedPresets((prev) => [preset, ...prev]);
+    setPresetName('');
+  };
+
+  const loadPreset = (preset: PracticePresetRecord) => {
+    const c = preset.config;
+    setStageFilter(c.stage);
+    setSubject(c.subject);
+    setSelectedTopics(c.topics || []);
+    setSelectedSubtopics(c.subtopics || []);
+    setSelectedSections(c.sections || []);
+    setDifficulty(c.difficulty);
+    setQuestionType((c.questionType as QuestionType | 'all') || 'all');
+    setSelection((c.selection as PracticeConfig['selection']) || 'all');
+    setMode(c.mode);
+    setPracticeModeId(c.practiceModeId || 'custom');
+    setCustomQuestionCount(c.questionCount || 20);
+    setRandomizeQuestions(c.randomizeQuestions);
+    setRandomizeOptions(c.randomizeOptions);
+    setPrioritizeRevision(c.prioritizeRevision);
+    setEnableTimer(c.enableTimer);
+    setTimerMinutes(c.timerMinutes || 30);
+    if (c.confidenceFilter) setConfidenceFilter(c.confidenceFilter);
+    if (c.revisionFilter) setRevisionFilter(c.revisionFilter);
+  };
+
   const handleStartPractice = async () => {
     if (eligibleCount === 0) return;
+    setLaunchError(null);
     setIsStarting(true);
     try {
       const config: PracticeConfig = {
@@ -395,7 +567,12 @@ export const PracticeSetupPage: React.FC = () => {
         subject,
         topics: selectedTopics,
         subtopics: selectedSubtopics.length > 0 ? selectedSubtopics : undefined,
+        sections: selectedSections.length > 0 ? selectedSections : undefined,
         difficulty,
+        questionType,
+        confidenceFilter,
+        revisionFilter,
+        practiceModeId,
         questionCount: Math.min(customQuestionCount, eligibleCount),
         selection,
         mode,
@@ -408,8 +585,7 @@ export const PracticeSetupPage: React.FC = () => {
       const attempt = await QuizService.createAttempt(profileId, config);
       navigate(`/quiz/${attempt.id}`);
     } catch (err: unknown) {
-      console.error(err);
-      alert(err instanceof Error ? err.message : 'Failed to generate quiz');
+      setLaunchError(err instanceof Error ? err.message : 'Failed to generate quiz');
       setIsStarting(false);
     }
   };
@@ -426,6 +602,56 @@ export const PracticeSetupPage: React.FC = () => {
         </p>
         <a className="module-practice mt-3 lg:hidden" href="#session-summary">Jump to session summary</a>
       </div>
+
+      {/* One-Click Adaptive & Quick Modes */}
+      <Card padding="md" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-nexus-text">
+            Quick Adaptive Modes (15)
+          </span>
+          <span className="text-[11px] text-nexus-text-muted">
+            {PRACTICE_MODES.find((m) => m.id === practiceModeId)?.eligibilityNote}
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {PRACTICE_MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => applyMode(m.id)}
+              title={m.description}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                practiceModeId === m.id
+                  ? 'bg-nexus-accent text-white dark:text-[#101316] border-nexus-accent font-semibold'
+                  : 'bg-nexus-elevated/50 border-nexus-border text-nexus-text-secondary hover:text-nexus-text'
+              }`}
+            >
+              {m.shortLabel}
+            </button>
+          ))}
+        </div>
+        {savedPresets.length > 0 && (
+          <div className="pt-2 border-t border-nexus-border/50 flex flex-wrap items-center gap-1.5">
+            <span className="text-[10px] font-mono uppercase text-nexus-text-muted mr-1">Saved:</span>
+            {savedPresets.map((p) => (
+              <span key={p.id} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-nexus-surface border border-nexus-border text-[11px]">
+                <button type="button" onClick={() => loadPreset(p)} className="hover:text-nexus-accent">{p.name}</button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await questionRepository.deletePracticePreset(profileId, p.id);
+                    setSavedPresets((prev) => prev.filter((x) => x.id !== p.id));
+                  }}
+                  aria-label={`Delete preset ${p.name}`}
+                  className="text-nexus-text-muted hover:text-nexus-error ml-0.5"
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+      </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left 2 Columns: Configuration Controls */}
@@ -577,6 +803,11 @@ export const PracticeSetupPage: React.FC = () => {
                             {isSelected && <Check className="w-2.5 h-2.5" />}
                           </div>
                           <span className="truncate">{top.topic}</span>
+                          {subject === 'all' && (
+                            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-nexus-bg-secondary border border-nexus-border text-nexus-text-muted shrink-0">
+                              {getSubjectShortTitle(top.subject)}
+                            </span>
+                          )}
                           {activeSubtopicsInTopic.length > 0 && !isSelected && (
                             <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-nexus-accent/20 text-nexus-accent">
                               {activeSubtopicsInTopic.length} subtopics
@@ -681,6 +912,7 @@ export const PracticeSetupPage: React.FC = () => {
                     { id: 'all', label: 'All Eligible Questions' },
                     { id: 'unseen', label: 'Never Attempted (Unseen)' },
                     { id: 'incorrect', label: 'Previously Incorrect (Revision)' },
+                    { id: 'due_revision', label: 'Due for SRS Revision' },
                     { id: 'bookmarked', label: 'Bookmarked Only' },
                     { id: 'previously_correct', label: 'Previously Correct' },
                     { id: 'previously_attempted', label: 'Previously Attempted' },
@@ -704,6 +936,74 @@ export const PracticeSetupPage: React.FC = () => {
                     </label>
                   ))}
                 </div>
+              </div>
+            </div>
+
+            {/* Extra Granular Filters */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4 mt-4 border-t border-nexus-border">
+              <div>
+                <label htmlFor="filter-qtype" className="text-[11px] font-medium text-nexus-text-muted block mb-1">
+                  Question Type
+                </label>
+                <select
+                  id="filter-qtype"
+                  value={questionType}
+                  onChange={(e) => setQuestionType(e.target.value as QuestionType | 'all')}
+                  className="w-full rounded-lg bg-nexus-elevated border border-nexus-border px-2.5 py-1.5 text-xs text-nexus-text"
+                >
+                  <option value="all">All Types</option>
+                  {availableQuestionTypes.map((qt) => (
+                    <option key={qt} value={qt}>{qt}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="filter-confidence" className="text-[11px] font-medium text-nexus-text-muted block mb-1">
+                  Confidence Status
+                </label>
+                <select
+                  id="filter-confidence"
+                  value={confidenceFilter}
+                  onChange={(e) => setConfidenceFilter(e.target.value as ConfidenceLevel | 'all')}
+                  className="w-full rounded-lg bg-nexus-elevated border border-nexus-border px-2.5 py-1.5 text-xs text-nexus-text"
+                >
+                  <option value="all">Any Confidence</option>
+                  <option value="confident">Confident</option>
+                  <option value="unsure">Unsure</option>
+                  <option value="guessed">Guessed</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="filter-revision" className="text-[11px] font-medium text-nexus-text-muted block mb-1">
+                  SRS Revision Status
+                </label>
+                <select
+                  id="filter-revision"
+                  value={revisionFilter}
+                  onChange={(e) => setRevisionFilter(e.target.value as 'all' | 'due' | 'overdue' | 'upcoming')}
+                  className="w-full rounded-lg bg-nexus-elevated border border-nexus-border px-2.5 py-1.5 text-xs text-nexus-text"
+                >
+                  <option value="all">All Items</option>
+                  <option value="due">Due Today (+ Overdue)</option>
+                  <option value="overdue">Overdue Only</option>
+                  <option value="upcoming">Upcoming Scheduled</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="filter-section" className="text-[11px] font-medium text-nexus-text-muted block mb-1">
+                  Syllabus Session
+                </label>
+                <select
+                  id="filter-section"
+                  value={selectedSections[0] || ''}
+                  onChange={(e) => setSelectedSections(e.target.value ? [e.target.value] : [])}
+                  className="w-full rounded-lg bg-nexus-elevated border border-nexus-border px-2.5 py-1.5 text-xs text-nexus-text"
+                >
+                  <option value="">All Sessions ({availableSections.length})</option>
+                  {availableSections.map((sec) => (
+                    <option key={sec} value={sec}>{sec}</option>
+                  ))}
+                </select>
               </div>
             </div>
           </Card>
@@ -834,10 +1134,36 @@ export const PracticeSetupPage: React.FC = () => {
               )}
             </div>
 
-            <div className="space-y-2 mb-5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-nexus-text-secondary">Session Question Count:</span>
-                <span className="font-mono font-bold text-nexus-text">{effectiveCount}</span>
+            <div className="space-y-3 mb-5">
+              <div className="flex items-center justify-between text-xs gap-2">
+                <span className="text-nexus-text-secondary">Question Count:</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={Math.max(1, eligibleCount)}
+                  value={effectiveCount || 0}
+                  disabled={eligibleCount === 0}
+                  aria-label="Custom question count"
+                  onChange={(e) => setCustomQuestionCount(Math.max(1, Math.min(eligibleCount || 1, Number(e.target.value) || 1)))}
+                  className="w-20 px-2 py-1 rounded-lg bg-nexus-surface border border-nexus-border text-xs font-mono font-bold text-nexus-text text-right"
+                />
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[5, 10, 20, 30, 40, 50, 100].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    disabled={preset > eligibleCount && eligibleCount > 0}
+                    onClick={() => setCustomQuestionCount(preset)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-mono border transition-colors disabled:opacity-35 ${
+                      effectiveCount === preset
+                        ? 'bg-nexus-accent text-white dark:text-[#101316] border-nexus-accent font-bold'
+                        : 'bg-nexus-surface border-nexus-border text-nexus-text-secondary hover:text-nexus-text'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                ))}
               </div>
               <input
                 type="range"
@@ -850,11 +1176,34 @@ export const PracticeSetupPage: React.FC = () => {
                 aria-label="Session question count"
                 className="w-full accent-nexus-accent"
               />
-              <div className="flex justify-between text-[10px] font-mono text-nexus-text-muted">
-                <span>1</span>
-                <span>Max: {eligibleCount}</span>
+              <div className="grid grid-cols-3 gap-1.5 text-[10px] font-mono text-center text-nexus-text-muted pt-1">
+                <div className="p-1.5 rounded bg-nexus-surface border border-nexus-border">Unseen: <strong className="text-nexus-text">{poolStats.unseen}</strong></div>
+                <div className="p-1.5 rounded bg-nexus-surface border border-nexus-border">Missed: <strong className="text-nexus-error">{poolStats.incorrect}</strong></div>
+                <div className="p-1.5 rounded bg-nexus-surface border border-nexus-border">Due SRS: <strong className="text-nexus-accent">{poolStats.due}</strong></div>
+              </div>
+              <div className="text-[10px] font-mono text-nexus-text-muted text-center">
+                Difficulty: F {poolStats.easy} · I {poolStats.med} · A {poolStats.hard} · Est ~{Math.max(1, Math.round(effectiveCount * 1.15))}m
               </div>
             </div>
+
+            {/* Save named preset */}
+            <div className="flex gap-1.5 mb-4">
+              <input
+                type="text"
+                value={presetName}
+                onChange={(e) => setPresetName(e.target.value)}
+                placeholder="Save preset (e.g. Morning NDC)..."
+                className="flex-1 min-w-0 rounded-lg bg-nexus-surface border border-nexus-border px-2.5 py-1 text-[11px] text-nexus-text"
+              />
+              <Button size="sm" variant="outline" disabled={!presetName.trim()} onClick={() => void handleSavePreset()}>
+                Save
+              </Button>
+            </div>
+            {launchError && (
+              <div role="alert" className="mb-3 p-2.5 rounded-lg border border-nexus-error/40 bg-nexus-error/10 text-[11px] text-nexus-error">
+                {launchError}
+              </div>
+            )}
 
             <div className="space-y-2 text-xs text-nexus-text-secondary border-t border-nexus-border pt-4 mb-6">
               <div className="flex justify-between">

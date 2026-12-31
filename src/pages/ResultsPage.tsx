@@ -25,7 +25,9 @@ import { useApp } from '@/context/AppContext';
 import { questionRepository } from '@/services/storage/indexeddb.repository';
 import { QuizService, QuizScoreBreakdown } from '@/services/quiz/quiz.service';
 import { getOriginLabel, getQuestionOrigin, getSubjectShortTitle } from '@/data/subject-registry';
-import { AttemptRecord, QuestionOption, Difficulty } from '@/types';
+import { AttemptRecord, MistakeCategory, QuestionOption, Difficulty } from '@/types';
+import { MISTAKE_CATEGORY_LABELS } from '@/services/learning/srs.engine';
+import { makeCompositeKey } from '@/services/storage/indexeddb.repository';
 
 export const ResultsPage: React.FC = () => {
   const { attemptId } = useParams<{ attemptId: string }>();
@@ -33,10 +35,12 @@ export const ResultsPage: React.FC = () => {
   const { profileId, profile, preferences, toggleBookmark, isBookmarked } = useApp();
 
   const [attempt, setAttempt] = useState<AttemptRecord | null>(null);
+  const [comparablePrev, setComparablePrev] = useState<AttemptRecord | null>(null);
   const [breakdown, setBreakdown] = useState<QuizScoreBreakdown | null>(null);
   const [accessState, setAccessState] = useState<'loading' | 'ok' | 'forbidden' | 'not_found'>('loading');
   const [filter, setFilter] = useState<'all' | 'incorrect' | 'unanswered' | 'correct' | 'bookmarked'>('all');
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [mistakeCategories, setMistakeCategories] = useState<Record<string, MistakeCategory>>({});
 
   useEffect(() => {
     let isMounted = true;
@@ -61,15 +65,32 @@ export const ResultsPage: React.FC = () => {
           return;
         }
 
-        const att = await questionRepository.getAttemptById(currentProfileId, attemptId);
+        const [att, allAttempts, existingMistakes] = await Promise.all([
+          questionRepository.getAttemptById(currentProfileId, attemptId),
+          questionRepository.getAllAttempts(currentProfileId),
+          questionRepository.getMistakeNotes(currentProfileId),
+        ]);
         if (!isMounted) return;
         if (!att) {
           setAccessState('not_found');
           return;
         }
 
+        const prevComparable = allAttempts.find(
+          (a) =>
+            a.id !== att.id &&
+            a.isCompleted &&
+            a.mode === att.mode &&
+            ((att.paperId && a.paperId === att.paperId) ||
+              (!att.paperId && a.subjectFilter === att.subjectFilter))
+        );
+        const catMap: Record<string, MistakeCategory> = {};
+        for (const m of existingMistakes) catMap[m.questionId] = m.category;
+
         const stats = QuizService.calculateScore(att);
         setAttempt(att);
+        setComparablePrev(prevComparable || null);
+        setMistakeCategories(catMap);
         setBreakdown(stats);
         setAccessState('ok');
       } catch (err) {
@@ -163,15 +184,61 @@ export const ResultsPage: React.FC = () => {
     return true;
   });
 
+  const confidenceSummary = attempt.items.reduce(
+    (acc, item) => {
+      if (!item.selectedOptionId || !item.confidence) return acc;
+      const ok = item.selectedOptionId === item.originalQuestion.correct_option_id;
+      const key = `${item.confidence}_${ok ? 'ok' : 'err'}` as keyof typeof acc;
+      acc[key]++;
+      return acc;
+    },
+    { confident_ok: 0, confident_err: 0, unsure_ok: 0, unsure_err: 0, guessed_ok: 0, guessed_err: 0 }
+  );
+  const hasConfidenceData = Object.values(confidenceSummary).some((v) => v > 0);
+  const scoreDelta =
+    comparablePrev?.score !== undefined ? breakdown.accuracyPct - comparablePrev.score.accuracyPct : null;
+
+  const handleClassifyMistake = async (questionId: string, selectedOptionId: string, category: MistakeCategory) => {
+    const q = attempt.items.find((i) => i.questionId === questionId)?.originalQuestion;
+    if (!q) return;
+    setMistakeCategories((prev) => ({ ...prev, [questionId]: category }));
+    const existing = (await questionRepository.getMistakeNotes(profileId)).find((m) => m.questionId === questionId);
+    const now = new Date().toISOString();
+    await questionRepository.saveMistakeNote(profileId, {
+      compositeKey: makeCompositeKey(profileId, questionId),
+      profileId,
+      questionId,
+      subject: q.subject,
+      topic: q.topic,
+      selectedOptionId,
+      correctOptionId: q.correct_option_id,
+      attemptDate: existing?.attemptDate || now,
+      attemptNumber: existing?.attemptNumber || 1,
+      category,
+      personalNote: existing?.personalNote,
+      repeatMistakeCount: existing?.repeatMistakeCount || 1,
+      resolved: existing?.resolved ?? false,
+      updatedAt: now,
+    });
+  };
+
   return (
     <div className="space-y-8 animate-fadeIn max-w-5xl mx-auto pb-16">
       {/* 1. Header & Summary Hero */}
       <div className="p-6 sm:p-8 rounded-3xl bg-nexus-surface border border-nexus-border flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-card glass-sheen">
         <div className="space-y-2">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge variant={passedBenchmark ? 'success' : 'warning'}>
               {passedBenchmark ? 'Benchmark Achieved' : 'Review Required'}
             </Badge>
+            {attempt.isReservedMock && (
+              <Badge variant="cyan">
+                {attempt.isFirstExposureMock ? 'First Exposure Mock' : 'Repeat Mock'}
+              </Badge>
+            )}
+            {attempt.submittedVia === 'timeout' && (
+              <Badge variant="outline">Auto-submitted on timeout</Badge>
+            )}
             <span className="text-xs font-mono text-nexus-text-muted">
               {new Date(attempt.startedAt).toLocaleDateString()} • {attempt.mode.toUpperCase()}
             </span>
@@ -181,6 +248,11 @@ export const ResultsPage: React.FC = () => {
           </h1>
           <p className="text-xs sm:text-sm text-nexus-text-secondary leading-relaxed max-w-xl">
             Score · {breakdown.correctCount} of {breakdown.total} correct ({breakdown.accuracyPct}%).
+            {scoreDelta !== null && (
+              <span className={`ml-2 font-mono font-semibold ${scoreDelta >= 0 ? 'text-nexus-success' : 'text-nexus-error'}`}>
+                {scoreDelta >= 0 ? `+${scoreDelta}%` : `${scoreDelta}%`} vs previous comparable attempt ({comparablePrev?.score?.accuracyPct}%)
+              </span>
+            )}
           </p>
         </div>
 
@@ -352,6 +424,50 @@ export const ResultsPage: React.FC = () => {
         </Card>
       </div>
 
+      {/* Confidence Analysis & Recommended Revision Plan */}
+      {(hasConfidenceData || breakdown.incorrectCount > 0) && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {hasConfidenceData && (
+            <Card padding="md" className="space-y-3">
+              <h3 className="text-xs font-semibold text-nexus-text uppercase tracking-wider">Confidence Calibration</h3>
+              <div className="grid grid-cols-3 gap-2 text-center text-xs font-mono">
+                <div className="p-2.5 rounded-lg bg-nexus-success/10 border border-nexus-success/30">
+                  <div className="text-[10px] text-nexus-text-muted">Confident ✓</div>
+                  <div className="font-bold text-nexus-success">{confidenceSummary.confident_ok}</div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-nexus-error/10 border border-nexus-error/30">
+                  <div className="text-[10px] text-nexus-text-muted">Overconfident ✗</div>
+                  <div className="font-bold text-nexus-error">{confidenceSummary.confident_err}</div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-nexus-warning/10 border border-nexus-warning/30">
+                  <div className="text-[10px] text-nexus-text-muted">Guessed ✓/✗</div>
+                  <div className="font-bold text-nexus-warning">{confidenceSummary.guessed_ok}/{confidenceSummary.guessed_err}</div>
+                </div>
+              </div>
+              <p className="text-[11px] text-nexus-text-muted">
+                Unsure: {confidenceSummary.unsure_ok} right / {confidenceSummary.unsure_err} missed. Guessed items schedule faster SRS review (+1 day).
+              </p>
+            </Card>
+          )}
+          {breakdown.incorrectCount > 0 && (
+            <Card padding="md" className="space-y-2.5">
+              <h3 className="text-xs font-semibold text-nexus-text uppercase tracking-wider">Recommended Revision Plan</h3>
+              <p className="text-xs text-nexus-text-secondary leading-relaxed">
+                All {breakdown.incorrectCount} missed question(s) have been automatically added to your Error Notebook and scheduled for tomorrow in your Revision Center.
+              </p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Button variant="outline" size="sm" onClick={() => navigate('/revision')}>
+                  Open Revision Center
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => navigate('/error-notebook')}>
+                  Open Error Notebook
+                </Button>
+              </div>
+            </Card>
+          )}
+        </div>
+      )}
+
       {/* 4. Detailed Answer Review List */}
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-nexus-border">
@@ -516,6 +632,24 @@ export const ResultsPage: React.FC = () => {
                             <span className="whitespace-pre-wrap break-words">{exp}</span>
                           </div>
                         ))}
+                      </div>
+                    )}
+
+                    {!isCorrect && !isUnanswered && (
+                      <div className="pt-2 border-t border-nexus-border/60 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <span className="text-nexus-text-muted font-medium">Classify mistake:</span>
+                        <select
+                          aria-label={`Mistake category for ${q.question_id}`}
+                          value={mistakeCategories[q.question_id] || 'concept_not_understood'}
+                          onChange={(e) =>
+                            void handleClassifyMistake(q.question_id, item.selectedOptionId!, e.target.value as MistakeCategory)
+                          }
+                          className="rounded-lg bg-nexus-surface border border-nexus-border px-2.5 py-1 text-[11px] text-nexus-text"
+                        >
+                          {Object.entries(MISTAKE_CATEGORY_LABELS).map(([k, label]) => (
+                            <option key={k} value={k}>{label}</option>
+                          ))}
+                        </select>
                       </div>
                     )}
 

@@ -297,7 +297,9 @@ export const DashboardPage: React.FC = () => {
 
               <div className="flex items-center justify-between mt-4">
                 <span className="text-xs font-mono text-nexus-text-muted">
-                  Accuracy: {analytics?.subjectBreakdown['fundamental-computer-networks']?.accuracyPct ?? 0}%
+                  {analytics?.subjectBreakdown['fundamental-computer-networks']?.totalAnswerEvents
+                    ? `Accuracy: ${analytics.subjectBreakdown['fundamental-computer-networks'].accuracyPct}%`
+                    : 'Not assessed'}
                 </span>
                 <span className="inline-flex items-center text-xs font-medium text-blue-400 group-hover:translate-x-1 transition-transform">
                   Enter Module <ArrowRight className="w-3.5 h-3.5 ml-1" />
@@ -324,7 +326,7 @@ export const DashboardPage: React.FC = () => {
                 Programming Concepts
               </h3>
               <p className="text-xs text-nexus-text-secondary mt-1 line-clamp-2">
-                C programming, pointers, memory allocation, data structures, algorithms, and SQL databases.
+                MySQL relational modeling, SQL DDL/DML, normalization, ACID transactions, Python core, OOP, and scripting.
               </p>
             </div>
 
@@ -344,7 +346,9 @@ export const DashboardPage: React.FC = () => {
 
               <div className="flex items-center justify-between mt-4">
                 <span className="text-xs font-mono text-nexus-text-muted">
-                  Accuracy: {analytics?.subjectBreakdown['programming-concepts']?.accuracyPct ?? 0}%
+                  {analytics?.subjectBreakdown['programming-concepts']?.totalAnswerEvents
+                    ? `Accuracy: ${analytics.subjectBreakdown['programming-concepts'].accuracyPct}%`
+                    : 'Not assessed'}
                 </span>
                 <span className="inline-flex items-center text-xs font-medium text-violet-400 group-hover:translate-x-1 transition-transform">
                   Enter Module <ArrowRight className="w-3.5 h-3.5 ml-1" />
@@ -391,7 +395,9 @@ export const DashboardPage: React.FC = () => {
 
               <div className="flex items-center justify-between mt-4">
                 <span className="text-xs font-mono text-nexus-text-muted">
-                  Accuracy: {analytics?.subjectBreakdown['cosa']?.accuracyPct ?? 0}%
+                  {analytics?.subjectBreakdown['cosa']?.totalAnswerEvents
+                    ? `Accuracy: ${analytics.subjectBreakdown['cosa'].accuracyPct}%`
+                    : 'Not assessed'}
                 </span>
                 <span className="inline-flex items-center text-xs font-medium text-indigo-400 group-hover:translate-x-1 transition-transform">
                   Enter Module <ArrowRight className="w-3.5 h-3.5 ml-1" />
@@ -438,7 +444,9 @@ export const DashboardPage: React.FC = () => {
 
               <div className="flex items-center justify-between mt-4">
                 <span className="text-xs font-mono text-nexus-text-muted">
-                  Accuracy: {analytics?.subjectBreakdown['it-infrastructure-devops']?.accuracyPct ?? 0}%
+                  {analytics?.subjectBreakdown['it-infrastructure-devops']?.totalAnswerEvents
+                    ? `Accuracy: ${analytics.subjectBreakdown['it-infrastructure-devops'].accuracyPct}%`
+                    : 'Not assessed'}
                 </span>
                 <span className="inline-flex items-center text-xs font-medium text-sky-400 group-hover:translate-x-1 transition-transform">
                   Enter Module <ArrowRight className="w-3.5 h-3.5 ml-1" />
