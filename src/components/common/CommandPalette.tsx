@@ -27,7 +27,7 @@ import { useApp } from '@/context/AppContext';
 import { useTheme } from '@/context/ThemeContext';
 import { PersonalNoteRecord, Question } from '@/types';
 import { questionRepository } from '@/services/storage/indexeddb.repository';
-import { isReservedMockQuestion } from '@/data/subject-registry';
+import { getSubjectStage, isReservedMockQuestion } from '@/data/subject-registry';
 
 interface CommandItem {
   id: string;
@@ -50,6 +50,9 @@ export const CommandPalette: React.FC = () => {
   const [noteResults, setNoteResults] = useState<PersonalNoteRecord[]>([]);
   const [topicResults, setTopicResults] = useState<{ topic: string; subject: string }[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
+  const resultRef = useRef<HTMLDivElement>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -59,7 +62,8 @@ export const CommandPalette: React.FC = () => {
       previousFocusRef.current = document.activeElement as HTMLElement | null;
       setQuery('');
       setSelectedIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 40);
+      const timer = setTimeout(() => inputRef.current?.focus(), 40);
+      return () => clearTimeout(timer);
     } else if (previousFocusRef.current) {
       previousFocusRef.current.focus?.();
       previousFocusRef.current = null;
@@ -67,7 +71,11 @@ export const CommandPalette: React.FC = () => {
   }, [commandPaletteOpen]);
 
   useEffect(() => {
-    if (!query.trim()) {
+    setQuestionResults([]);
+    setNoteResults([]);
+    setTopicResults([]);
+    setSearchFailed(false);
+    if (!commandPaletteOpen || !query.trim()) {
       setQuestionResults([]);
       setNoteResults([]);
       setTopicResults([]);
@@ -75,9 +83,10 @@ export const CommandPalette: React.FC = () => {
       return;
     }
 
+    let cancelled = false;
+    setIsSearching(true);
     const qLower = query.trim().toLowerCase();
     const timer = setTimeout(async () => {
-      setIsSearching(true);
       try {
         const [matches, notes, topics] = await Promise.all([
           questionRepository.getQuestions({
@@ -89,6 +98,7 @@ export const CommandPalette: React.FC = () => {
           questionRepository.getAllTopics(),
         ]);
 
+        if (cancelled) return;
         setQuestionResults(matches.filter((q) => !isReservedMockQuestion(q)));
         setNoteResults(
           notes
@@ -107,14 +117,14 @@ export const CommandPalette: React.FC = () => {
             .map((t) => ({ topic: t.topic, subject: t.subject }))
         );
       } catch (e) {
-        console.error('Search error', e);
+        if (!cancelled) { console.error('Search error', e); setSearchFailed(true); }
       } finally {
-        setIsSearching(false);
+        if (!cancelled) setIsSearching(false);
       }
     }, 160);
 
-    return () => clearTimeout(timer);
-  }, [query, profileId]);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [query, profileId, commandPaletteOpen, retryCount]);
 
   const close = () => setCommandPaletteOpen(false);
 
@@ -362,7 +372,8 @@ export const CommandPalette: React.FC = () => {
     description: t.subject.toUpperCase(),
     icon: <FolderTree className="w-4 h-4 text-nexus-accent" />,
     onSelect: () => {
-      navigate('/practice', { state: { subject: t.subject, topics: [t.topic] } });
+      const stage = getSubjectStage(t.subject);
+      navigate(stage ? `/${stage}/practice` : '/practice', { state: { subject: t.subject, topics: [t.topic] } });
       close();
     },
   }));
@@ -392,6 +403,11 @@ export const CommandPalette: React.FC = () => {
   }));
 
   const allItems = [...filteredActions, ...topicItems, ...noteItems, ...questionItems];
+
+  useEffect(() => {
+    if (selectedIndex >= allItems.length) setSelectedIndex(0);
+    resultRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' });
+  }, [selectedIndex, allItems.length]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
@@ -429,6 +445,8 @@ export const CommandPalette: React.FC = () => {
           <input
             ref={inputRef}
             type="text"
+            role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="command-results"
+            aria-activedescendant={allItems[selectedIndex] ? `command-result-${selectedIndex}` : undefined}
             aria-label="Search pages, subjects, topics, notes, or practice questions"
             className="w-full bg-transparent border-none text-nexus-text text-sm placeholder:text-nexus-text-muted focus:outline-none"
             placeholder="Search pages, subjects, topics, notes, or practice MCQs..."
@@ -436,6 +454,9 @@ export const CommandPalette: React.FC = () => {
             onChange={(e) => {
               setQuery(e.target.value);
               setSelectedIndex(0);
+              setQuestionResults([]);
+              setNoteResults([]);
+              setTopicResults([]);
             }}
           />
           <kbd className="hidden sm:inline-block px-2 py-0.5 text-[11px] font-mono text-nexus-text-secondary bg-nexus-elevated border border-nexus-border rounded-md">
@@ -443,10 +464,10 @@ export const CommandPalette: React.FC = () => {
           </kbd>
         </div>
 
-        <div className="overflow-y-auto p-2 divide-y divide-nexus-border/30" role="listbox">
+        <div ref={resultRef} id="command-results" className="overflow-y-auto p-2 divide-y divide-nexus-border/30" role="listbox" aria-busy={isSearching}>
           {allItems.length === 0 ? (
             <div className="py-12 text-center text-sm text-nexus-text-secondary">
-              {isSearching ? 'Searching...' : `No matching results for "${query}"`}
+              {isSearching ? 'Searching…' : searchFailed ? 'Search could not finish.' : `No matching results for "${query}"`}
             </div>
           ) : (
             allItems.map((item, index) => {
@@ -455,6 +476,7 @@ export const CommandPalette: React.FC = () => {
                 <div
                   key={item.id}
                   role="option"
+                  id={`command-result-${index}`}
                   aria-selected={isSelected}
                   onClick={() => item.onSelect()}
                   onMouseEnter={() => setSelectedIndex(index)}
@@ -489,6 +511,7 @@ export const CommandPalette: React.FC = () => {
           )}
         </div>
 
+        {searchFailed && <div role="alert" className="flex items-center justify-between p-3 text-sm text-nexus-text-secondary">Some search results could not load.<button type="button" className="text-nexus-accent underline" onClick={() => setRetryCount(value => value + 1)}>Retry</button></div>}
         <div className="px-4 py-2.5 border-t border-nexus-border bg-nexus-elevated/30 flex items-center justify-between text-[11px] text-nexus-text-muted font-mono">
           <div className="flex items-center gap-3">
             <span>↑↓ Navigate</span>

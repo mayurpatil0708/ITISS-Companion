@@ -22,6 +22,8 @@ import {
   ShieldAlert as LockAlert,
   Lock,
   Keyboard,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
@@ -64,6 +66,8 @@ export const ActiveQuizPage: React.FC = () => {
   const [isTimerPaused, setIsTimerPaused] = useState<boolean>(false);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
+  const [focusMode, setFocusMode] = useState(false);
+  const questionRef = useRef<HTMLDivElement>(null);
   const [showNavigatorDrawer, setShowNavigatorDrawer] = useState<boolean>(false);
   const [showShortcutsModal, setShowShortcutsModal] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -341,10 +345,11 @@ export const ActiveQuizPage: React.FC = () => {
         timeSpentSeconds: elapsedRef.current,
       };
       setCurrentIndex(nextIdx);
+      if (nextIdx !== currentIndex) requestAnimationFrame(() => questionRef.current?.scrollIntoView?.({ block: "start", behavior: "instant" }));
       setAttempt(nextAttempt);
       await persistAttempt(nextAttempt);
     },
-    [attempt, persistAttempt]
+    [attempt, currentIndex, persistAttempt]
   );
 
   const handleSelectOption = useCallback(
@@ -502,16 +507,21 @@ export const ActiveQuizPage: React.FC = () => {
   useEffect(() => {
     if (!preferences.keyboardShortcutsEnabled) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.defaultPrevented) return;
       if (showSubmitModal || showNoteModal || showIssueModal || showShortcutsModal) return;
-      if (document.querySelector('dialog[open]')) return;
+      if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
       const target = e.target as HTMLElement | null;
       if (target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)) return;
 
+      if (e.key === 'Enter' && target?.closest('button, a, summary')) return;
       const key = e.key.toUpperCase();
       if (e.key === '?') {
         e.preventDefault();
         setShowShortcutsModal(true);
+      } else if (key === 'F') {
+        e.preventDefault();
+        setFocusMode(value => !value);
+        setShowNavigatorDrawer(false);
       } else if (key === 'B' && e.shiftKey && currentItem) {
         e.preventDefault();
         void toggleBookmark(currentItem.questionId);
@@ -524,9 +534,14 @@ export const ActiveQuizPage: React.FC = () => {
       } else if (['4', 'D'].includes(key) && orderedDisplayOptions[3]) {
         void handleSelectOption(orderedDisplayOptions[3].id);
       } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
         void navigateToIndex(currentIndex - 1);
       } else if (e.key === 'ArrowRight' || (e.key === 'Enter' && currentItem?.selectedOptionId !== null && currentIndex < items.length - 1)) {
+        e.preventDefault();
         void navigateToIndex(currentIndex + 1);
+      } else if (e.key === 'Enter' && currentIndex === items.length - 1 && currentItem?.selectedOptionId) {
+        e.preventDefault();
+        setShowSubmitModal(true);
       } else if (key === 'M') {
         void handleToggleMarkForReview();
       } else if (key === 'K' && currentItem) {
@@ -554,9 +569,14 @@ export const ActiveQuizPage: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="py-20 text-center space-y-3" role="status">
-        <div className="w-10 h-10 border-2 border-nexus-accent border-t-transparent rounded-full animate-spin mx-auto" />
-        <p className="text-xs font-mono text-nexus-text-secondary">Loading examination environment...</p>
+      <div className="max-w-3xl mx-auto space-y-5" role="status" aria-label="Loading quiz">
+        <div className="quiz-skeleton h-16 rounded-xl" />
+        <Card padding="lg" className="space-y-5">
+          <div className="quiz-skeleton h-5 w-3/4 rounded" />
+          <div className="quiz-skeleton h-5 w-1/2 rounded" />
+          {[0, 1, 2, 3].map(i => <div key={i} className="quiz-skeleton h-16 rounded-xl" />)}
+        </Card>
+        <p className="text-sm text-nexus-text-secondary">Loading your session…</p>
       </div>
     );
   }
@@ -641,6 +661,12 @@ export const ActiveQuizPage: React.FC = () => {
       bgClass = 'bg-nexus-accent/20 border-nexus-accent text-nexus-accent font-semibold';
       statusLabel = 'Answered';
       symbol = '✓';
+      if (isPracticeMode) {
+        const correct = item.selectedOptionId === item.originalQuestion.correct_option_id;
+        bgClass = correct ? 'bg-nexus-success/15 border-nexus-success text-nexus-success font-semibold' : 'bg-nexus-error/15 border-nexus-error text-nexus-error font-semibold';
+        statusLabel = correct ? 'Correct' : 'Incorrect';
+        symbol = correct ? '✓' : '×';
+      }
     } else if (isVisited) {
       bgClass = 'bg-nexus-elevated border-nexus-border-strong text-nexus-text';
       statusLabel = 'Unanswered (visited)';
@@ -662,7 +688,8 @@ export const ActiveQuizPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowNavigatorDrawer((p) => !p)}
-            className="lg:hidden p-2 rounded-lg bg-nexus-elevated border border-nexus-border text-nexus-text-secondary hover:text-nexus-text shrink-0"
+            className={`${focusMode ? "" : "lg:hidden"} p-2 rounded-lg bg-nexus-elevated border border-nexus-border text-nexus-text-secondary hover:text-nexus-text shrink-0`}
+            aria-expanded={showNavigatorDrawer}
             aria-label="Toggle Question Navigator"
           >
             {showNavigatorDrawer ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
@@ -729,6 +756,12 @@ export const ActiveQuizPage: React.FC = () => {
             )}
           </div>
 
+          <Button variant="ghost" size="sm"
+            onClick={() => { setFocusMode(value => !value); setShowNavigatorDrawer(false); }}
+            aria-pressed={focusMode} aria-label={focusMode ? 'Exit focus mode' : 'Enter focus mode'}
+            icon={focusMode ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+          >{focusMode ? 'Exit focus' : 'Focus'}</Button>
+
           <Button
             variant="ghost"
             size="sm"
@@ -789,9 +822,9 @@ export const ActiveQuizPage: React.FC = () => {
       </div>
 
       {/* Main Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className={`grid grid-cols-1 gap-5 items-start ${focusMode ? "max-w-3xl mx-auto" : "lg:grid-cols-12"}`}>
         {/* Question Palette */}
-        <div className={`lg:col-span-3 space-y-4 ${showNavigatorDrawer ? 'block' : 'hidden lg:block'}`}>
+        <div className={`${focusMode ? "" : "lg:col-span-3"} space-y-4 ${showNavigatorDrawer ? 'block' : focusMode ? 'hidden' : 'hidden lg:block'}`}>
           <Card padding="md" className="sticky top-36">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-semibold text-nexus-text uppercase tracking-wider">
@@ -846,11 +879,15 @@ export const ActiveQuizPage: React.FC = () => {
                 <span>Marked ({markedCount})</span>
               </div>
             </div>
+            {isPracticeMode && <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+              <span className="text-nexus-success">✓ Correct</span>
+              <span className="text-nexus-error">× Incorrect</span>
+            </div>}
           </Card>
         </div>
 
         {/* Question Card */}
-        <div className="lg:col-span-7 min-w-0 space-y-4">
+        <div ref={questionRef} className={`quiz-question-anchor min-w-0 space-y-4 ${focusMode ? "" : "lg:col-span-9 xl:col-span-7"}`}>
           <Card variant="elevated" padding="lg" className="border-t-2 border-t-nexus-accent">
             {/* Top Metadata & Actions */}
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-nexus-border mb-4">
@@ -925,7 +962,7 @@ export const ActiveQuizPage: React.FC = () => {
             </div>
 
             {/* Question Text */}
-            <div className="quiz-question">
+            <div className="quiz-question mb-5">
               <FormattedQuestionText text={q?.question_text || ''} />
             </div>
 
@@ -977,7 +1014,7 @@ export const ActiveQuizPage: React.FC = () => {
                       </span>
 
                       <span
-                        className={`flex-1 text-sm leading-normal pt-0.5 whitespace-pre-wrap break-words ${
+                        className={`flex-1 text-base leading-relaxed pt-0.5 whitespace-pre-wrap break-words ${
                           isEliminated ? 'line-through decoration-nexus-text-muted' : ''
                         }`}
                       >
@@ -1054,13 +1091,15 @@ export const ActiveQuizPage: React.FC = () => {
                 </div>
 
                 {q?.explanation ? (
-                  <FormattedQuestionText text={q.explanation} className="text-sm text-nexus-text leading-relaxed" />
+                  <FormattedQuestionText text={q.explanation} className="text-base text-nexus-text leading-relaxed" />
                 ) : (
                   <p className="text-xs text-nexus-text-muted italic">No conceptual explanation provided in source bank.</p>
                 )}
 
                 {q?.option_explanations && Object.keys(q.option_explanations).length > 0 && (
-                  <div className="pt-3 border-t border-nexus-border space-y-1.5 text-xs text-nexus-text-secondary">
+                  <details key={q.question_id} className="pt-3 border-t border-nexus-border text-sm text-nexus-text-secondary">
+                    <summary className="cursor-pointer font-semibold mb-2">Why each option is right or wrong</summary>
+                    <div className="space-y-2">
                     {orderedDisplayOptions.map((opt) => {
                       const exp = q.option_explanations?.[opt.id];
                       if (!exp) return null;
@@ -1074,7 +1113,8 @@ export const ActiveQuizPage: React.FC = () => {
                         </div>
                       );
                     })}
-                  </div>
+                    </div>
+                  </details>
                 )}
 
                 {existingNote && (
@@ -1087,7 +1127,7 @@ export const ActiveQuizPage: React.FC = () => {
             )}
 
             {/* Bottom Navigation */}
-            <div className="flex flex-wrap items-center justify-between gap-2 mt-6 pt-4 border-t border-nexus-border">
+            <div className="quiz-action-bar flex flex-wrap items-center justify-between gap-2 mt-6 pt-4 border-t border-nexus-border">
               <Button
                 variant="outline"
                 size="md"
@@ -1098,7 +1138,7 @@ export const ActiveQuizPage: React.FC = () => {
                 Previous
               </Button>
 
-              {currentIndex < items.length - 1 && (
+              {currentIndex < items.length - 1 && !hasAnsweredCurrent && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -1133,7 +1173,7 @@ export const ActiveQuizPage: React.FC = () => {
         </div>
 
         {/* Right Context Panel */}
-        <div className="lg:col-span-2 min-w-0 space-y-4">
+        <div className={`min-w-0 space-y-4 ${focusMode ? "hidden" : "lg:col-span-12 xl:col-span-2"}`}>
           <Card padding="md">
             <h4 className="text-xs font-semibold text-nexus-text uppercase tracking-wider mb-2 flex items-center gap-1.5">
               <BookOpen className="w-3.5 h-3.5 text-nexus-accent" />

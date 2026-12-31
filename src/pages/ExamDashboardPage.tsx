@@ -174,6 +174,17 @@ export const ExamDashboardPage: React.FC = () => {
     (m) => m.contentStatus === 'available' || isModuleAvailable(m.id)
   );
   const hasAvailableModules = availableModules.length > 0;
+  const unfinished = recentAttempts.find(attempt => !attempt.isCompleted);
+  const resumeSession = unfinished ? (
+    <Link to={`/quiz/${unfinished.id}`} className="nexus-path-option">
+      <span className="nexus-path-icon"><Play size={20} /></span>
+      <span className="min-w-0 flex-1">
+        <strong>Continue {unfinished.mode === 'exam' ? 'exam' : 'practice'}</strong>
+        <small>{unfinished.title} · {unfinished.items.filter(item => item.selectedOptionId).length}/{unfinished.totalQuestions} answered</small>
+      </span>
+      <ArrowRight size={18} />
+    </Link>
+  ) : null;
 
   if (currentStage === 'cmce') {
     return (
@@ -186,6 +197,7 @@ export const ExamDashboardPage: React.FC = () => {
           </div>
           {hasAvailableModules && <Link className="cover-action" to={`/${stage}/practice`}><Play size={16}/> Start practice</Link>}
         </section>
+        {resumeSession}
         <section><h2 className="study-heading">Curriculum modules</h2>
           <div className="stage-pair">{modules.map(mod => {
             const ready = availableModules.includes(mod);
@@ -248,6 +260,7 @@ export const ExamDashboardPage: React.FC = () => {
         </div>
       </section>
 
+      {resumeSession}
       {/* Real-data KPI Metrics */}
       <section aria-labelledby="ccee-progress-heading">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">

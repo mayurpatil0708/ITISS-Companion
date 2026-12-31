@@ -22,6 +22,7 @@ const SHORTCUT_GROUPS = [
       { keys: 'A / B / C / D  or  1–4', description: 'Select answer option' },
       { keys: '← / →', description: 'Previous / Next question' },
       { keys: 'Enter', description: 'Advance to next question (practice/exam)' },
+      { keys: 'F', description: 'Toggle distraction-free question view' },
       { keys: 'M', description: 'Mark / unmark current question for review' },
       { keys: 'K  or  Shift+B', description: 'Bookmark question (avoids conflict with option B)' },
     ],

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
 import { AlertTriangle, RefreshCw, WifiOff, Loader2 } from 'lucide-react';
+import { MobileStudyNavigation, WorkspaceScrollRestoration } from './WorkspaceNavigation';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 import { CommandPalette } from '@/components/common/CommandPalette';
@@ -46,6 +47,7 @@ export const AppLayout: React.FC = () => {
 
   return (
     <div className={`nexus-app min-h-screen bg-nexus-bg text-nexus-text flex flex-col selection:bg-nexus-accent/30 selection:text-white ${rootModifierClasses}`}>
+      <WorkspaceScrollRestoration />
       <a className="skip-content" href="#workspace-content">Skip to content</a>
       <Sidebar
         isCollapsed={isCollapsed}
@@ -132,9 +134,13 @@ export const AppLayout: React.FC = () => {
           tabIndex={-1}
           className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto animate-fadeIn focus-visible:outline-none safe-bottom"
         >
-          <Outlet />
+          <React.Suspense fallback={<div role="status" aria-label="Loading workspace" className="space-y-4"><div className="quiz-skeleton h-10 w-1/2 rounded-lg" /><div className="quiz-skeleton h-36 rounded-xl" /><div className="grid sm:grid-cols-2 gap-4"><div className="quiz-skeleton h-28 rounded-xl" /><div className="quiz-skeleton h-28 rounded-xl" /></div><p className="text-sm text-nexus-text-secondary">Loading workspace…</p></div>}>
+            <Outlet />
+          </React.Suspense>
         </main>
       </div>
+
+      <MobileStudyNavigation />
 
       {/* Global Command Palette */}
       <CommandPalette />
