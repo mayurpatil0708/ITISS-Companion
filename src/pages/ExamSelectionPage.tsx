@@ -48,7 +48,17 @@ interface PriorityAction {
 export const ExamSelectionPage: React.FC = () => {
   const navigate = useNavigate();
   const { setStage } = useExamStage();
-  const { profileId, profile, preferences, updatePreferences, profileMeta } = useApp();
+  const {
+    profileId,
+    profile,
+    preferences,
+    updatePreferences,
+    profileMeta,
+    isInitialized,
+    isCmceLoaded,
+    isLoadingCmce,
+    loadCmceBanks,
+  } = useApp();
 
   const preferredTrack: ExamStage = preferences.preferredTrack || 'ccee';
   const [attempts, setAttempts] = useState<AttemptRecord[]>([]);
@@ -116,14 +126,17 @@ export const ExamSelectionPage: React.FC = () => {
           setTodayTasks(generated);
         }
       })
-      .catch(console.error)
+      .catch((err) => {
+        console.error(err);
+        if (active) setLaunchError(err instanceof Error ? err.message : 'Unable to load question banks.');
+      })
       .finally(() => {
         if (active) setIsLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [profileId, preferredTrack, preferences.examDate, preferences.dailyQuestionTarget, preferences.weekdayStudyMinutes, preferences.weekendStudyMinutes, preferences.studyPlanConfig]);
+  }, [profileId, preferredTrack, isInitialized, preferences.examDate, preferences.dailyQuestionTarget, preferences.weekdayStudyMinutes, preferences.weekendStudyMinutes, preferences.studyPlanConfig]);
 
   const unfinished = attempts.find((row) => !row.isCompleted);
   const unfinishedExam = attempts.find((row) => !row.isCompleted && row.mode === 'exam');
@@ -306,6 +319,9 @@ export const ExamSelectionPage: React.FC = () => {
                   onClick={() => {
                     updatePreferences({ preferredTrack: tr });
                     setStage(tr);
+                    if (tr === 'cmce' && !isCmceLoaded) {
+                      void loadCmceBanks();
+                    }
                   }}
                   className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
                     preferredTrack === tr
@@ -331,11 +347,12 @@ export const ExamSelectionPage: React.FC = () => {
               <Button
                 size="md"
                 variant="primary"
-                isLoading={isLaunching}
+                isLoading={isLaunching || isLoading}
+                disabled={isLoading || isLaunching}
                 icon={<Sparkles className="w-4 h-4" />}
                 onClick={() => void launchAdaptive('all', 'adaptive', 20)}
               >
-                Start {preferredTrack.toUpperCase()} Adaptive
+                {isLoading ? 'Loading questions…' : `Start ${preferredTrack.toUpperCase()} Adaptive`}
               </Button>
             )}
           </div>
@@ -439,6 +456,23 @@ export const ExamSelectionPage: React.FC = () => {
           </div>
         </div>
 
+        {preferredTrack === 'cmce' && !isCmceLoaded && (
+          <Card padding="md" className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-l-4 border-l-nexus-accent">
+            <div className="text-xs text-nexus-text-secondary">
+              <strong className="text-nexus-text block">CMCE question bank is loaded on demand (~48 MB, 7,782 MCQs)</strong>
+              Click below to download and cache CMCE locally. Your CCEE bank stays fast and ready immediately.
+            </div>
+            <Button
+              size="sm"
+              variant="primary"
+              isLoading={isLoadingCmce}
+              onClick={() => void loadCmceBanks()}
+            >
+              {isLoadingCmce ? 'Loading CMCE…' : 'Load CMCE Bank (7,782 Qs)'}
+            </Button>
+          </Card>
+        )}
+
         <div className={`grid grid-cols-1 sm:grid-cols-2 ${preferredTrack === 'ccee' ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-3`}>
           {trackSubjects.map((subId) => {
             const cfg = getSubjectConfig(subId);
@@ -469,37 +503,41 @@ export const ExamSelectionPage: React.FC = () => {
 
                   <div className="space-y-1">
                     <div className="flex justify-between text-[11px] text-nexus-text-secondary font-mono">
-                      <span>{attempted}/{totalQ}</span>
-                      <span>{cov}%</span>
+                      <span>{isLoading ? 'Loading…' : `${attempted}/${totalQ}`}</span>
+                      <span>{isLoading ? '—' : `${cov}%`}</span>
                     </div>
                     <div className="w-full h-1.5 rounded-full bg-nexus-bg-secondary overflow-hidden">
-                      <div className="h-full bg-nexus-accent transition-all" style={{ width: `${cov}%` }} />
+                      <div
+                        className={`h-full bg-nexus-accent transition-all ${isLoading ? 'w-1/3 animate-pulse opacity-60' : ''}`}
+                        style={isLoading ? undefined : { width: `${cov}%` }}
+                      />
                     </div>
                   </div>
 
                   <div className="flex items-center justify-between text-[10px]">
                     <span className="text-nexus-text-muted">
-                      {st && st.totalAnswerEvents > 0 ? `${st.accuracyPct}% acc` : 'Not assessed'}
+                      {isLoading ? 'Syncing bank…' : st && st.totalAnswerEvents > 0 ? `${st.accuracyPct}% acc` : 'Not assessed'}
                     </span>
                     <Badge variant={mastery?.badgeVariant || 'default'} size="sm">
-                      {mastery?.label || 'Not assessed'}
+                      {isLoading ? 'Loading' : mastery?.label || 'Not assessed'}
                     </Badge>
                   </div>
 
                   <div className="text-[10px] text-nexus-text-muted flex flex-wrap gap-x-2 gap-y-0.5">
-                    <span>{remaining} left</span>
-                    {weakCount > 0 && <span className="text-nexus-warning">{weakCount} weak</span>}
-                    {dueCount > 0 && <span className="text-nexus-accent">{dueCount} due</span>}
+                    <span>{isLoading ? 'Preparing questions…' : `${remaining} left`}</span>
+                    {!isLoading && weakCount > 0 && <span className="text-nexus-warning">{weakCount} weak</span>}
+                    {!isLoading && dueCount > 0 && <span className="text-nexus-accent">{dueCount} due</span>}
                   </div>
                 </div>
 
                 <Button
                   size="sm"
                   variant="secondary"
+                  disabled={isLoading || isLaunching || totalQ === 0}
                   className="w-full justify-center !py-1.5"
                   onClick={() => void launchAdaptive(subId, 'adaptive', Math.min(20, Math.max(1, remaining || totalQ)))}
                 >
-                  Continue <ArrowRight className="w-3 h-3" />
+                  {isLoading ? 'Loading…' : <>Continue <ArrowRight className="w-3 h-3" /></>}
                 </Button>
               </Card>
             );

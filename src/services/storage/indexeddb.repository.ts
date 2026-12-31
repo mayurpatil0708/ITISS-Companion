@@ -23,6 +23,7 @@ import {
   QuestionIssueReport,
   SyncQueueItem,
   ConfidenceLevel,
+  ExamStage,
 } from '@/types';
 import {
   AttemptAccessResult,
@@ -98,6 +99,8 @@ interface BankManifestState {
 
 export interface MigrateOptions {
   banks?: BuiltInBankSpec[];
+  /** Optionally restrict migration to specific stages (e.g. ['ccee'] on initial load, ['cmce'] on demand). */
+  stages?: ExamStage[];
   forceFetch?: boolean;
   forceRefetch?: boolean;
   fetcher?: typeof fetch;
@@ -330,7 +333,41 @@ export class IndexedDBRepository implements IQuestionRepository {
   private isInitialized = false;
   private cacheHydrated = false;
   private initPromise: Promise<void> | null = null;
+  private stageLoadPromises: Map<ExamStage, Promise<MigrationReport>> = new Map();
   private lastMigrationReport: MigrationReport | null = null;
+  private bankProgress: { loadedBanks: number; totalBanks: number; loadedQuestions: number; currentLabel: string; active: boolean } = {
+    loadedBanks: 0,
+    totalBanks: 0,
+    loadedQuestions: 0,
+    currentLabel: '',
+    active: false,
+  };
+  private progressListeners: Set<(p: { loadedBanks: number; totalBanks: number; loadedQuestions: number; currentLabel: string; active: boolean }) => void> = new Set();
+
+  public getBankLoadProgress() {
+    return this.bankProgress;
+  }
+
+  public subscribeBankLoadProgress(
+    listener: (p: { loadedBanks: number; totalBanks: number; loadedQuestions: number; currentLabel: string; active: boolean }) => void
+  ): () => void {
+    this.progressListeners.add(listener);
+    listener(this.bankProgress);
+    return () => {
+      this.progressListeners.delete(listener);
+    };
+  }
+
+  private emitBankProgress(partial: Partial<typeof this.bankProgress>): void {
+    this.bankProgress = { ...this.bankProgress, ...partial };
+    for (const fn of this.progressListeners) {
+      try {
+        fn(this.bankProgress);
+      } catch {
+        // Ignore subscriber error
+      }
+    }
+  }
 
   private async getDB(): Promise<IDBPDatabase | null> {
     if (typeof window === 'undefined' || !window.indexedDB) {
@@ -631,7 +668,8 @@ export class IndexedDBRepository implements IQuestionRepository {
 
     try {
       const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = controller ? setTimeout(() => controller.abort(), 30000) : null;
+  // Allow AbortController to wait longer for large CMCE files on slower connections
+      const timer = controller ? setTimeout(() => controller.abort(), 90000) : null;
       try {
         res = await fetcher(url, controller ? { signal: controller.signal } : undefined);
       } finally {
@@ -716,7 +754,9 @@ export class IndexedDBRepository implements IQuestionRepository {
 
   public async migrateBuiltInBanks(options: MigrateOptions = {}): Promise<MigrationReport> {
     const startedAt = new Date().toISOString();
-    const targetBanks = options.banks || BUILT_IN_QUESTION_BANKS;
+    const baseBanks = options.banks || BUILT_IN_QUESTION_BANKS;
+    const stageSet = options.stages ? new Set(options.stages) : null;
+    const targetBanks = stageSet ? baseBanks.filter((b) => stageSet.has(b.stage)) : baseBanks;
     const baseUrl = options.baseUrl !== undefined ? options.baseUrl : getDefaultBaseUrl();
     const fetcher =
       options.fetcher ||
@@ -784,6 +824,8 @@ export class IndexedDBRepository implements IQuestionRepository {
       return report;
     }
 
+    // Fetch pending banks in parallel (CCEE 5 tiny files first, then CMCE 4 larger files)
+    const banksToFetch: BuiltInBankSpec[] = [];
     for (const bank of targetBanks) {
       const installed = installedBanks[bank.bankId];
 
@@ -833,108 +875,156 @@ export class IndexedDBRepository implements IQuestionRepository {
         continue;
       }
 
-      const fetchResult = await this.fetchAndValidateBuiltInBank(bank, baseUrl, fetcher);
-      if (!fetchResult.ok) {
-        failedBanks.push(bank.bankId);
-        diagnostics.push({
-          bankId: bank.bankId,
-          subject: bank.subject,
-          stage: bank.stage,
-          file: bank.file,
-          version: bank.version,
-          status: 'failed',
-          insertedCount: 0,
-          skippedExistingCount: 0,
-          conflictIds: [],
-          expectedCount: bank.expectedCount,
-          error: fetchResult.error,
-        });
-        console.warn(`[Migration] ${fetchResult.error}`);
-        continue;
-      }
+      banksToFetch.push(bank);
+    }
 
-      const toInsert: Question[] = [];
-      const conflictIds: string[] = [];
-      let skippedExistingCount = 0;
+    let completedCount = targetBanks.length - banksToFetch.length;
+    if (banksToFetch.length > 0) {
+      this.emitBankProgress({
+        active: true,
+        loadedBanks: completedCount,
+        totalBanks: targetBanks.length,
+        loadedQuestions: existingMap.size,
+        currentLabel: 'Downloading CCEE & CMCE question banks…',
+      });
+    }
 
-      for (const incoming of fetchResult.questions) {
-        const existing = existingMap.get(incoming.question_id);
-        if (!existing) {
-          toInsert.push(incoming);
+    // Start parallel fetch promises in priority order (CCEE first, then CMCE)
+    const cceeBatch = banksToFetch.filter((b) => b.stage === 'ccee');
+    const cmceBatch = banksToFetch.filter((b) => b.stage !== 'ccee');
+    const orderedBatches = [cceeBatch, cmceBatch].filter((b) => b.length > 0);
+
+    for (const batch of orderedBatches) {
+      const fetchPromises = batch.map((bank) =>
+        this.fetchAndValidateBuiltInBank(bank, baseUrl, fetcher).then((res) => ({ bank, res }))
+      );
+      const settled = await Promise.all(fetchPromises);
+
+      for (const { bank, res: fetchResult } of settled) {
+        if (!fetchResult.ok) {
+          failedBanks.push(bank.bankId);
+          diagnostics.push({
+            bankId: bank.bankId,
+            subject: bank.subject,
+            stage: bank.stage,
+            file: bank.file,
+            version: bank.version,
+            status: 'failed',
+            insertedCount: 0,
+            skippedExistingCount: 0,
+            conflictIds: [],
+            expectedCount: bank.expectedCount,
+            error: fetchResult.error,
+          });
+          console.warn(`[Migration] ${fetchResult.error}`);
+          completedCount++;
+          this.emitBankProgress({
+            loadedBanks: completedCount,
+            loadedQuestions: this.inMemoryQuestions.size,
+            currentLabel: `Skipped ${bank.bankId} (retry available)`,
+          });
           continue;
         }
 
-        const isUserImport = existing.origin === 'user_imported';
-        const differentSubject = existing.subject !== incoming.subject;
-        const differentText =
-          normalizeQuestionText(existing.question_text || existing.question) !==
-          normalizeQuestionText(incoming.question_text || incoming.question);
+        const toInsert: Question[] = [];
+        const conflictIds: string[] = [];
+        let skippedExistingCount = 0;
 
-        if (isUserImport || differentSubject || differentText) {
-          conflictIds.push(incoming.question_id);
-        } else {
-          skippedExistingCount++;
+        for (const incoming of fetchResult.questions) {
+          const existing = existingMap.get(incoming.question_id);
+          if (!existing) {
+            toInsert.push(incoming);
+            continue;
+          }
+
+          const isUserImport = existing.origin === 'user_imported';
+          const differentSubject = existing.subject !== incoming.subject;
+          const differentText =
+            normalizeQuestionText(existing.question_text || existing.question) !==
+            normalizeQuestionText(incoming.question_text || incoming.question);
+
+          if (isUserImport || differentSubject || differentText) {
+            conflictIds.push(incoming.question_id);
+          } else {
+            skippedExistingCount++;
+          }
         }
-      }
 
-      try {
-        const insertedCount = await this.insertQuestionsChunked(toInsert);
-        totalInserted += insertedCount;
-        totalConflicts += conflictIds.length;
+        try {
+          const insertedCount = await this.insertQuestionsChunked(toInsert);
+          totalInserted += insertedCount;
+          totalConflicts += conflictIds.length;
 
-        if (conflictIds.length > 0) {
-          const msg = `Bank "${bank.bankId}" skipped ${conflictIds.length} conflicting ID(s) to preserve existing records: ${conflictIds.slice(0, 5).join(', ')}`;
-          warnings.push(msg);
-          console.warn(`[Migration] ${msg}`);
+          if (conflictIds.length > 0) {
+            const msg = `Bank "${bank.bankId}" skipped ${conflictIds.length} conflicting ID(s) to preserve existing records: ${conflictIds.slice(0, 5).join(', ')}`;
+            warnings.push(msg);
+            console.warn(`[Migration] ${msg}`);
+          }
+
+          installedBanks[bank.bankId] = {
+            version: bank.version,
+            questionCount: fetchResult.questions.length,
+            insertedCount,
+            skippedExistingCount,
+            conflictIds,
+            installedAt: new Date().toISOString(),
+          };
+
+          await this.putMetadata({
+            key: BANK_MANIFEST_STATE_KEY,
+            version: BANK_MANIFEST_VERSION,
+            installedBanks,
+            updatedAt: new Date().toISOString(),
+          });
+
+          diagnostics.push({
+            bankId: bank.bankId,
+            subject: bank.subject,
+            stage: bank.stage,
+            file: bank.file,
+            version: bank.version,
+            status: conflictIds.length > 0 ? 'conflict_skipped' : 'loaded',
+            insertedCount,
+            skippedExistingCount,
+            conflictIds,
+            expectedCount: bank.expectedCount,
+          });
+        } catch (writeErr) {
+          const msg = writeErr instanceof Error ? writeErr.message : String(writeErr);
+          failedBanks.push(bank.bankId);
+          diagnostics.push({
+            bankId: bank.bankId,
+            subject: bank.subject,
+            stage: bank.stage,
+            file: bank.file,
+            version: bank.version,
+            status: 'failed',
+            insertedCount: 0,
+            skippedExistingCount,
+            conflictIds,
+            expectedCount: bank.expectedCount,
+            error: `IndexedDB write failed for ${bank.bankId}: ${msg}`,
+          });
+          console.warn(`[Migration] Write failed for ${bank.bankId}:`, writeErr);
         }
 
-        installedBanks[bank.bankId] = {
-          version: bank.version,
-          questionCount: fetchResult.questions.length,
-          insertedCount,
-          skippedExistingCount,
-          conflictIds,
-          installedAt: new Date().toISOString(),
-        };
-
-        await this.putMetadata({
-          key: BANK_MANIFEST_STATE_KEY,
-          version: BANK_MANIFEST_VERSION,
-          installedBanks,
-          updatedAt: new Date().toISOString(),
+        completedCount++;
+        this.emitBankProgress({
+          loadedBanks: completedCount,
+          totalBanks: targetBanks.length,
+          loadedQuestions: this.inMemoryQuestions.size,
+          currentLabel: `Loaded ${bank.stage.toUpperCase()} · ${bank.subject}`,
         });
-
-        diagnostics.push({
-          bankId: bank.bankId,
-          subject: bank.subject,
-          stage: bank.stage,
-          file: bank.file,
-          version: bank.version,
-          status: conflictIds.length > 0 ? 'conflict_skipped' : 'loaded',
-          insertedCount,
-          skippedExistingCount,
-          conflictIds,
-          expectedCount: bank.expectedCount,
-        });
-      } catch (writeErr) {
-        const msg = writeErr instanceof Error ? writeErr.message : String(writeErr);
-        failedBanks.push(bank.bankId);
-        diagnostics.push({
-          bankId: bank.bankId,
-          subject: bank.subject,
-          stage: bank.stage,
-          file: bank.file,
-          version: bank.version,
-          status: 'failed',
-          insertedCount: 0,
-          skippedExistingCount,
-          conflictIds,
-          expectedCount: bank.expectedCount,
-          error: `IndexedDB write failed for ${bank.bankId}: ${msg}`,
-        });
-        console.warn(`[Migration] Write failed for ${bank.bankId}:`, writeErr);
       }
     }
+
+    this.emitBankProgress({
+      active: false,
+      loadedBanks: targetBanks.length,
+      totalBanks: targetBanks.length,
+      loadedQuestions: this.inMemoryQuestions.size,
+      currentLabel: '',
+    });
 
     await this.syncTopicsFromQuestions(Array.from(this.inMemoryQuestions.values()));
 
@@ -968,7 +1058,10 @@ export class IndexedDBRepository implements IQuestionRepository {
         updatedAt: report.completedAt,
       });
 
-      if (allSucceeded) {
+      const allBuiltInInstalled = BUILT_IN_QUESTION_BANKS.every(
+        (b) => installedBanks[b.bankId] && installedBanks[b.bankId].version === b.version
+      );
+      if (allSucceeded && allBuiltInInstalled) {
         await this.putMetadata({
           key: 'seeded_version',
           value: BANK_MANIFEST_VERSION,
@@ -996,13 +1089,54 @@ export class IndexedDBRepository implements IQuestionRepository {
     return report;
   }
 
+  public isStageLoaded(stage: ExamStage): boolean {
+    const stageBanks = BUILT_IN_QUESTION_BANKS.filter((b) => b.stage === stage);
+    if (stageBanks.length === 0) return true;
+    // Check in-memory question counts by subject (covers already-cached IndexedDB banks immediately)
+    for (const bank of stageBanks) {
+      let count = 0;
+      for (const q of this.inMemoryQuestions.values()) {
+        if (q.subject === bank.subject) count++;
+      }
+      if (count < bank.expectedCount) return false;
+    }
+    return true;
+  }
+
+  public async loadStageBanks(stage: ExamStage): Promise<MigrationReport> {
+    await this.init();
+    if (this.isStageLoaded(stage)) {
+      return {
+        status: 'complete',
+        startedAt: new Date().toISOString(),
+        completedAt: new Date().toISOString(),
+        banks: [],
+        totalInserted: 0,
+        totalConflicts: 0,
+        failedBanks: [],
+        warnings: [],
+      };
+    }
+    const existing = this.stageLoadPromises.get(stage);
+    if (existing) return existing;
+
+    const promise = this.migrateBuiltInBanks({ stages: [stage] }).finally(() => {
+      this.stageLoadPromises.delete(stage);
+    });
+    this.stageLoadPromises.set(stage, promise);
+    return promise;
+  }
+
   public async init(): Promise<void> {
     if (this.isInitialized) return;
     if (this.initPromise) return this.initPromise;
 
     this.initPromise = (async () => {
       try {
-        await this.migrateBuiltInBanks();
+        // In browser runtime, load ONLY CCEE (~2.5 MB, 1,200 Qs) automatically on startup.
+        // CMCE (~47.8 MB, 7,782 Qs) is loaded strictly on demand when the user clicks into CMCE.
+        // Any previously cached CMCE questions remain hydrated directly from IndexedDB.
+        await this.migrateBuiltInBanks(isTestRuntime() ? undefined : { stages: ['ccee'] });
       } catch (err) {
         console.warn('Repository init migration error:', err);
         if (this.inMemoryQuestions.size === 0 && isTestRuntime()) {

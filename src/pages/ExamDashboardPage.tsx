@@ -52,7 +52,7 @@ export const ExamDashboardPage: React.FC = () => {
   const { stage } = useParams<{ stage: string }>();
   const navigate = useNavigate();
   const { setStage } = useExamStage();
-  const { profileId, updateProfileMeta } = useApp();
+  const { profileId, updateProfileMeta, isCmceLoaded, loadCmceBanks } = useApp();
 
   const [questionCounts, setQuestionCounts] = useState<Record<string, number>>({});
   const [totalStageQuestions, setTotalStageQuestions] = useState<number>(0);
@@ -98,6 +98,9 @@ export const ExamDashboardPage: React.FC = () => {
         }
 
         const currentProfileId = profileId;
+        if (currentStage === 'cmce' && !questionRepository.isStageLoaded('cmce')) {
+          await loadCmceBanks();
+        }
         const [allQuestions, analytics, attempts] = await Promise.all([
           questionRepository.getAllQuestions(),
           AnalyticsService.getAnalytics(currentProfileId, { stage: currentStage }),
@@ -144,7 +147,7 @@ export const ExamDashboardPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [isValidStage, currentStage, profileId]);
+  }, [isValidStage, currentStage, profileId, isCmceLoaded, loadCmceBanks]);
 
   const handleLaunchBlueprint = async (bp: ExamPaperBlueprint) => {
     setPaperError(null);
