@@ -1,0 +1,415 @@
+[
+  {
+    "theme": "dark",
+    "viewport": "desktop",
+    "route": "/",
+    "filename": "dark_desktop-1440x900_landing.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "desktop",
+    "route": "/cmce",
+    "filename": "dark_desktop-1440x900_cmce-dashboard.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "desktop",
+    "route": "/cmce/pc",
+    "filename": "dark_desktop-1440x900_pc-workspace.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "desktop",
+    "route": "/cmce/cosa",
+    "filename": "dark_desktop-1440x900_cosa-workspace.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "desktop",
+    "route": "/cmce/practice",
+    "filename": "dark_desktop-1440x900_practice-setup.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "desktop",
+    "route": "/cmce/topics",
+    "filename": "dark_desktop-1440x900_topic-explorer.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "desktop",
+    "route": "/cmce/exam",
+    "filename": "dark_desktop-1440x900_mock-exam.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "desktop",
+    "route": "/cmce/question-bank",
+    "filename": "dark_desktop-1440x900_question-bank.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "desktop",
+    "route": "/cmce/analytics",
+    "filename": "dark_desktop-1440x900_analytics.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "desktop",
+    "route": "/settings",
+    "filename": "dark_desktop-1440x900_settings.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "laptop",
+    "route": "/",
+    "filename": "dark_laptop-1280x800_landing.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "laptop",
+    "route": "/cmce",
+    "filename": "dark_laptop-1280x800_cmce-dashboard.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "laptop",
+    "route": "/cmce/pc",
+    "filename": "dark_laptop-1280x800_pc-workspace.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "laptop",
+    "route": "/cmce/cosa",
+    "filename": "dark_laptop-1280x800_cosa-workspace.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "laptop",
+    "route": "/cmce/practice",
+    "filename": "dark_laptop-1280x800_practice-setup.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "laptop",
+    "route": "/cmce/topics",
+    "filename": "dark_laptop-1280x800_topic-explorer.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "laptop",
+    "route": "/cmce/exam",
+    "filename": "dark_laptop-1280x800_mock-exam.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "laptop",
+    "route": "/cmce/question-bank",
+    "filename": "dark_laptop-1280x800_question-bank.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "laptop",
+    "route": "/cmce/analytics",
+    "filename": "dark_laptop-1280x800_analytics.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "laptop",
+    "route": "/settings",
+    "filename": "dark_laptop-1280x800_settings.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "mobile",
+    "route": "/",
+    "filename": "dark_mobile-390x844_landing.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "mobile",
+    "route": "/cmce",
+    "filename": "dark_mobile-390x844_cmce-dashboard.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "mobile",
+    "route": "/cmce/pc",
+    "filename": "dark_mobile-390x844_pc-workspace.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "mobile",
+    "route": "/cmce/cosa",
+    "filename": "dark_mobile-390x844_cosa-workspace.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "mobile",
+    "route": "/cmce/practice",
+    "filename": "dark_mobile-390x844_practice-setup.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "mobile",
+    "route": "/cmce/topics",
+    "filename": "dark_mobile-390x844_topic-explorer.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "mobile",
+    "route": "/cmce/exam",
+    "filename": "dark_mobile-390x844_mock-exam.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "mobile",
+    "route": "/cmce/question-bank",
+    "filename": "dark_mobile-390x844_question-bank.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "mobile",
+    "route": "/cmce/analytics",
+    "filename": "dark_mobile-390x844_analytics.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "dark",
+    "viewport": "mobile",
+    "route": "/settings",
+    "filename": "dark_mobile-390x844_settings.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "desktop",
+    "route": "/",
+    "filename": "light_desktop-1440x900_landing.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "desktop",
+    "route": "/cmce",
+    "filename": "light_desktop-1440x900_cmce-dashboard.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "desktop",
+    "route": "/cmce/cosa",
+    "filename": "light_desktop-1440x900_cosa-workspace.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "desktop",
+    "route": "/cmce/practice",
+    "filename": "light_desktop-1440x900_practice-setup.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "desktop",
+    "route": "/cmce/topics",
+    "filename": "light_desktop-1440x900_topic-explorer.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "desktop",
+    "route": "/cmce/exam",
+    "filename": "light_desktop-1440x900_mock-exam.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "desktop",
+    "route": "/cmce/question-bank",
+    "filename": "light_desktop-1440x900_question-bank.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "desktop",
+    "route": "/cmce/analytics",
+    "filename": "light_desktop-1440x900_analytics.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "desktop",
+    "route": "/settings",
+    "filename": "light_desktop-1440x900_settings.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "laptop",
+    "route": "/",
+    "filename": "light_laptop-1280x800_landing.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "laptop",
+    "route": "/cmce",
+    "filename": "light_laptop-1280x800_cmce-dashboard.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "laptop",
+    "route": "/cmce/pc",
+    "filename": "light_laptop-1280x800_pc-workspace.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "laptop",
+    "route": "/cmce/cosa",
+    "filename": "light_laptop-1280x800_cosa-workspace.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "laptop",
+    "route": "/cmce/practice",
+    "filename": "light_laptop-1280x800_practice-setup.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "laptop",
+    "route": "/cmce/topics",
+    "filename": "light_laptop-1280x800_topic-explorer.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "laptop",
+    "route": "/cmce/exam",
+    "filename": "light_laptop-1280x800_mock-exam.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "laptop",
+    "route": "/cmce/question-bank",
+    "filename": "light_laptop-1280x800_question-bank.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "laptop",
+    "route": "/cmce/analytics",
+    "filename": "light_laptop-1280x800_analytics.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "laptop",
+    "route": "/settings",
+    "filename": "light_laptop-1280x800_settings.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "mobile",
+    "route": "/",
+    "filename": "light_mobile-390x844_landing.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "mobile",
+    "route": "/cmce",
+    "filename": "light_mobile-390x844_cmce-dashboard.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "mobile",
+    "route": "/cmce/pc",
+    "filename": "light_mobile-390x844_pc-workspace.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "mobile",
+    "route": "/cmce/cosa",
+    "filename": "light_mobile-390x844_cosa-workspace.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "mobile",
+    "route": "/cmce/practice",
+    "filename": "light_mobile-390x844_practice-setup.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "mobile",
+    "route": "/cmce/topics",
+    "filename": "light_mobile-390x844_topic-explorer.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "mobile",
+    "route": "/cmce/exam",
+    "filename": "light_mobile-390x844_mock-exam.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "mobile",
+    "route": "/cmce/question-bank",
+    "filename": "light_mobile-390x844_question-bank.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "mobile",
+    "route": "/cmce/analytics",
+    "filename": "light_mobile-390x844_analytics.png",
+    "hasHorizontalScroll": false
+  },
+  {
+    "theme": "light",
+    "viewport": "mobile",
+    "route": "/settings",
+    "filename": "light_mobile-390x844_settings.png",
+    "hasHorizontalScroll": false
+  }
+]

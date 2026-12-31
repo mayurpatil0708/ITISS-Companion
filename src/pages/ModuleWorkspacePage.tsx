@@ -195,7 +195,7 @@ export const ModuleWorkspacePage: React.FC = () => {
     return module.categories && module.categories.length > 0
       ? module.categories
       : getModuleCategories(module.id);
-  }, [module, profileId, updateProfileMeta]);
+  }, [module]);
 
   const moduleCategories = useMemo(() => {
     if (!module) return [];

@@ -13,14 +13,27 @@ import {
   ProfileProgressMeta,
   ProfileStudyBackup,
   ProfileBackupSchema,
+  MockSetId,
+  RevisionScheduleRecord,
+  MistakeNoteRecord,
+  PersonalNoteRecord,
+  StudyPlanTask,
+  SyllabusProgressRecord,
+  PracticePresetRecord,
+  QuestionIssueReport,
+  SyncQueueItem,
+  ConfidenceLevel,
 } from '@/types';
 import {
   AttemptAccessResult,
+  BackupImportOptions,
+  BackupImportPreview,
   BackupImportResult,
   IQuestionRepository,
   QuestionFilter,
   ResetOptions,
 } from './repository.interface';
+import { getTodayKey } from '@/utils/dates';
 import { APP_CONFIG } from '@/config/app.config';
 import {
   DEFAULT_LEGACY_OWNER_PROFILE_ID,
@@ -35,6 +48,7 @@ import {
   getQuestionOrigin,
   getQuestionStage,
   isBuiltInQuestion,
+  isReservedMockQuestion,
   matchesSubjectFilter,
 } from '@/data/subject-registry';
 import { QuestionBankValidator } from '@/services/validation/bank-validator';
@@ -47,13 +61,23 @@ import crossBank from '@/data/seed/cross_platform_question_bank.json';
 import topicInventory from '@/data/seed/topic_inventory.json';
 
 export const DB_NAME = 'nexus_cmce_database';
-export const DB_VERSION = 3; // v3: adds profileId ownership to attempts & composite-key profile_bookmarks store
+export const DB_VERSION = 4; // v4: additive stores for SRS, Error Notebook, notes, planner, syllabus, presets, issues, sync queue & reserved mock bank
 const LEGACY_PREFS_STORAGE_KEY = 'nexus_user_preferences';
 const BANK_MANIFEST_STATE_KEY = 'bank_manifest_state';
 const BANK_MANIFEST_VERSION = '3.0.0';
 const PROFILE_MIGRATION_V3_KEY = 'profile_migration_v3';
 export const BOOKMARKS_STORE = 'profile_bookmarks';
 export const LEGACY_BOOKMARKS_STORE = 'bookmarks';
+export const REVISION_STORE = 'revision_schedule';
+export const MISTAKES_STORE = 'mistake_notes';
+export const NOTES_STORE = 'personal_notes';
+export const PLAN_TASKS_STORE = 'study_plan_tasks';
+export const SYLLABUS_STORE = 'syllabus_progress';
+export const PRESETS_STORE = 'practice_presets';
+export const ISSUES_STORE = 'question_issues';
+export const SYNC_QUEUE_STORE = 'sync_queue';
+export const RESERVED_MOCK_STORE = 'reserved_mock_questions';
+const MAX_BACKUP_BYTES = 25 * 1024 * 1024;
 
 interface InstalledBankRecord {
   version: string;
@@ -88,18 +112,40 @@ function getDefaultPreferencesForProfile(profileId: ProfileId): UserPreferences 
     userName: profile.displayName,
     sidebarCollapsed: false,
     practicePassingThreshold: APP_CONFIG.defaultPassingThreshold,
-    soundEnabled: true,
+    soundEnabled: false,
     keyboardShortcutsEnabled: true,
-    defaultTimerMinutes: 30,
+    defaultTimerMinutes: 45,
     dailyQuestionTarget: 30,
-    dailyMinutesTarget: 45,
+    dailyMinutesTarget: 60,
+    preferredTrack: 'ccee',
+    weekdayStudyMinutes: 120,
+    weekendStudyMinutes: 240,
+    restDays: [],
+    revisionBufferDays: 5,
+    preferredSessionMinutes: 30,
+    masteryTargetPct: 85,
+    preferredDifficulty: 'mixed',
+    defaultShuffleOptions: false,
+    defaultShuffleQuestions: true,
+    defaultPracticeTimerEnabled: false,
+    confirmBeforeLogout: true,
+    reducedMotion: false,
+    compactLayout: false,
+    textScale: 'normal',
+    reminders: {
+      revision: true,
+      dailyStudy: true,
+      examCountdown: true,
+      upcomingMock: true,
+      silent: true,
+    },
   };
 }
 
 function sanitizePreferences(raw: Partial<UserPreferences> & Record<string, unknown>): Partial<UserPreferences> {
   const allowed: Partial<UserPreferences> = {};
   if (raw.theme === 'dark' || raw.theme === 'light' || raw.theme === 'system') allowed.theme = raw.theme;
-  if (typeof raw.userName === 'string' && raw.userName.trim()) allowed.userName = raw.userName.trim();
+  if (typeof raw.userName === 'string' && raw.userName.trim()) allowed.userName = raw.userName.trim().slice(0, 60);
   if (typeof raw.sidebarCollapsed === 'boolean') allowed.sidebarCollapsed = raw.sidebarCollapsed;
   if (typeof raw.practicePassingThreshold === 'number' && Number.isFinite(raw.practicePassingThreshold)) {
     allowed.practicePassingThreshold = Math.min(100, Math.max(10, raw.practicePassingThreshold));
@@ -115,7 +161,56 @@ function sanitizePreferences(raw: Partial<UserPreferences> & Record<string, unkn
   if (typeof raw.dailyMinutesTarget === 'number' && Number.isFinite(raw.dailyMinutesTarget)) {
     allowed.dailyMinutesTarget = Math.min(480, Math.max(5, Math.round(raw.dailyMinutesTarget)));
   }
+  if (raw.preferredTrack === 'ccee' || raw.preferredTrack === 'cmce') allowed.preferredTrack = raw.preferredTrack;
+  if (typeof raw.examDate === 'string' && (/^\d{4}-\d{2}-\d{2}$/.test(raw.examDate) || raw.examDate === '')) {
+    allowed.examDate = raw.examDate;
+  }
+  if (typeof raw.weekdayStudyMinutes === 'number' && Number.isFinite(raw.weekdayStudyMinutes)) {
+    allowed.weekdayStudyMinutes = Math.min(720, Math.max(15, Math.round(raw.weekdayStudyMinutes)));
+  }
+  if (typeof raw.weekendStudyMinutes === 'number' && Number.isFinite(raw.weekendStudyMinutes)) {
+    allowed.weekendStudyMinutes = Math.min(720, Math.max(15, Math.round(raw.weekendStudyMinutes)));
+  }
+  if (Array.isArray(raw.restDays)) {
+    allowed.restDays = Array.from(new Set(raw.restDays.filter((d): d is number => typeof d === 'number' && d >= 0 && d <= 6)));
+  }
+  if (typeof raw.revisionBufferDays === 'number' && Number.isFinite(raw.revisionBufferDays)) {
+    allowed.revisionBufferDays = Math.min(60, Math.max(0, Math.round(raw.revisionBufferDays)));
+  }
+  if (typeof raw.preferredSessionMinutes === 'number' && Number.isFinite(raw.preferredSessionMinutes)) {
+    allowed.preferredSessionMinutes = Math.min(180, Math.max(10, Math.round(raw.preferredSessionMinutes)));
+  }
+  if (typeof raw.masteryTargetPct === 'number' && Number.isFinite(raw.masteryTargetPct)) {
+    allowed.masteryTargetPct = Math.min(100, Math.max(50, Math.round(raw.masteryTargetPct)));
+  }
+  if (raw.preferredDifficulty === 'foundational' || raw.preferredDifficulty === 'intermediate' || raw.preferredDifficulty === 'advanced' || raw.preferredDifficulty === 'mixed') {
+    allowed.preferredDifficulty = raw.preferredDifficulty;
+  }
+  if (typeof raw.defaultShuffleOptions === 'boolean') allowed.defaultShuffleOptions = raw.defaultShuffleOptions;
+  if (typeof raw.defaultShuffleQuestions === 'boolean') allowed.defaultShuffleQuestions = raw.defaultShuffleQuestions;
+  if (typeof raw.defaultPracticeTimerEnabled === 'boolean') allowed.defaultPracticeTimerEnabled = raw.defaultPracticeTimerEnabled;
+  if (typeof raw.confirmBeforeLogout === 'boolean') allowed.confirmBeforeLogout = raw.confirmBeforeLogout;
+  if (typeof raw.reducedMotion === 'boolean') allowed.reducedMotion = raw.reducedMotion;
+  if (raw.compactLayout === true || raw.compactLayout === false) allowed.compactLayout = raw.compactLayout;
+  if (raw.textScale === 'normal' || raw.textScale === 'large') allowed.textScale = raw.textScale;
+  if (raw.reminders && typeof raw.reminders === 'object') {
+    const rem = raw.reminders as Record<string, unknown>;
+    allowed.reminders = {
+      revision: typeof rem.revision === 'boolean' ? rem.revision : true,
+      dailyStudy: typeof rem.dailyStudy === 'boolean' ? rem.dailyStudy : true,
+      examCountdown: typeof rem.examCountdown === 'boolean' ? rem.examCountdown : true,
+      upcomingMock: typeof rem.upcomingMock === 'boolean' ? rem.upcomingMock : true,
+      silent: typeof rem.silent === 'boolean' ? rem.silent : true,
+    };
+  }
+  if (raw.studyPlanConfig && typeof raw.studyPlanConfig === 'object') {
+    allowed.studyPlanConfig = raw.studyPlanConfig as UserPreferences['studyPlanConfig'];
+  }
   return allowed;
+}
+
+export function makeCompositeKey(profileId: ProfileId, entityId: string): string {
+  return `${profileId}::${entityId}`;
 }
 
 export function makeBookmarkCompositeKey(profileId: ProfileId, questionId: string): string {
@@ -223,6 +318,15 @@ export class IndexedDBRepository implements IQuestionRepository {
   private inMemoryAttempts: Map<string, AttemptRecord> = new Map();
   private inMemoryBookmarks: Map<string, BookmarkRecord> = new Map();
   private inMemoryPreferences: Map<ProfileId, UserPreferences> = new Map();
+  private inMemoryRevision: Map<string, RevisionScheduleRecord> = new Map();
+  private inMemoryMistakes: Map<string, MistakeNoteRecord> = new Map();
+  private inMemoryNotes: Map<string, PersonalNoteRecord> = new Map();
+  private inMemoryPlanTasks: Map<string, StudyPlanTask> = new Map();
+  private inMemorySyllabus: Map<string, SyllabusProgressRecord> = new Map();
+  private inMemoryPresets: Map<string, PracticePresetRecord> = new Map();
+  private inMemoryIssues: Map<string, QuestionIssueReport> = new Map();
+  private inMemorySyncQueue: Map<string, SyncQueueItem> = new Map();
+  private inMemoryReservedMocks: Map<string, Question> = new Map();
   private isInitialized = false;
   private cacheHydrated = false;
   private initPromise: Promise<void> | null = null;
@@ -342,6 +446,57 @@ export class IndexedDBRepository implements IQuestionRepository {
                 previousDbVersion: oldVersion,
               });
             }
+          }
+
+          // Additive v4 stores — strictly preserves all v2/v3 data untouched
+          if (!db.objectStoreNames.contains(REVISION_STORE)) {
+            const store = db.createObjectStore(REVISION_STORE, { keyPath: 'compositeKey' });
+            store.createIndex('profileId', 'profileId', { unique: false });
+            store.createIndex('nextReviewDate', 'nextReviewDate', { unique: false });
+            store.createIndex('profile_question', ['profileId', 'questionId'], { unique: true });
+          }
+          if (!db.objectStoreNames.contains(MISTAKES_STORE)) {
+            const store = db.createObjectStore(MISTAKES_STORE, { keyPath: 'compositeKey' });
+            store.createIndex('profileId', 'profileId', { unique: false });
+            store.createIndex('questionId', 'questionId', { unique: false });
+            store.createIndex('category', 'category', { unique: false });
+          }
+          if (!db.objectStoreNames.contains(NOTES_STORE)) {
+            const store = db.createObjectStore(NOTES_STORE, { keyPath: 'id' });
+            store.createIndex('profileId', 'profileId', { unique: false });
+            store.createIndex('subject', 'subject', { unique: false });
+            store.createIndex('questionId', 'questionId', { unique: false });
+          }
+          if (!db.objectStoreNames.contains(PLAN_TASKS_STORE)) {
+            const store = db.createObjectStore(PLAN_TASKS_STORE, { keyPath: 'id' });
+            store.createIndex('profileId', 'profileId', { unique: false });
+            store.createIndex('date', 'date', { unique: false });
+            store.createIndex('status', 'status', { unique: false });
+          }
+          if (!db.objectStoreNames.contains(SYLLABUS_STORE)) {
+            const store = db.createObjectStore(SYLLABUS_STORE, { keyPath: 'compositeKey' });
+            store.createIndex('profileId', 'profileId', { unique: false });
+            store.createIndex('subject', 'subject', { unique: false });
+          }
+          if (!db.objectStoreNames.contains(PRESETS_STORE)) {
+            const store = db.createObjectStore(PRESETS_STORE, { keyPath: 'id' });
+            store.createIndex('profileId', 'profileId', { unique: false });
+          }
+          if (!db.objectStoreNames.contains(ISSUES_STORE)) {
+            const store = db.createObjectStore(ISSUES_STORE, { keyPath: 'id' });
+            store.createIndex('profileId', 'profileId', { unique: false });
+            store.createIndex('questionId', 'questionId', { unique: false });
+            store.createIndex('status', 'status', { unique: false });
+          }
+          if (!db.objectStoreNames.contains(SYNC_QUEUE_STORE)) {
+            const store = db.createObjectStore(SYNC_QUEUE_STORE, { keyPath: 'id' });
+            store.createIndex('profileId', 'profileId', { unique: false });
+            store.createIndex('status', 'status', { unique: false });
+          }
+          if (!db.objectStoreNames.contains(RESERVED_MOCK_STORE)) {
+            const store = db.createObjectStore(RESERVED_MOCK_STORE, { keyPath: 'question_id' });
+            store.createIndex('mockSetId', 'mock_set_id', { unique: false });
+            store.createIndex('subject', 'subject', { unique: false });
           }
         },
       });
@@ -865,8 +1020,11 @@ export class IndexedDBRepository implements IQuestionRepository {
 
   public async getQuestions(filter?: QuestionFilter): Promise<Question[]> {
     let questions = await this.getAllQuestions();
-    if (!filter) return questions;
+    if (!filter) return questions.filter((q) => !isReservedMockQuestion(q));
 
+    if (filter.excludeReservedMock !== false) {
+      questions = questions.filter((q) => !isReservedMockQuestion(q));
+    }
     if (filter.stage && filter.stage !== 'all') {
       questions = questions.filter((q) => getQuestionStage(q) === filter.stage);
     }
@@ -899,6 +1057,10 @@ export class IndexedDBRepository implements IQuestionRepository {
           (q.subtopicName && subtopicSet.has(q.subtopicName))
       );
     }
+    if (filter.sections && filter.sections.length > 0) {
+      const secSet = new Set(filter.sections);
+      questions = questions.filter((q) => q.source?.section && secSet.has(String(q.source.section)));
+    }
     if (filter.difficulty && filter.difficulty !== 'mixed') {
       questions = questions.filter((q) => q.difficulty === filter.difficulty);
     }
@@ -916,51 +1078,84 @@ export class IndexedDBRepository implements IQuestionRepository {
       );
     }
 
-    if (filter.selection && filter.selection !== 'all') {
-      if (filter.selection === 'randomized') {
-        questions = [...questions].sort(() => Math.random() - 0.5);
-      } else {
-        assertProfileId(filter.profileId);
-        const [attempts, bookmarks] = await Promise.all([
-          this.getAllAttempts(filter.profileId),
-          this.getBookmarks(filter.profileId),
-        ]);
-        const bookmarkedIds = new Set(bookmarks.map((b) => b.questionId));
-        const attemptedQuestionIds = new Set<string>();
-        const incorrectQuestionIds = new Set<string>();
-        const correctQuestionIds = new Set<string>();
+    const needsProfile =
+      (filter.selection && filter.selection !== 'all' && filter.selection !== 'randomized') ||
+      (filter.confidence && filter.confidence !== 'all') ||
+      (filter.revisionStatus && filter.revisionStatus !== 'all');
 
-        for (const att of attempts) {
-          for (const item of att.items) {
-            if (item.selectedOptionId) {
-              attemptedQuestionIds.add(item.questionId);
-              if (item.selectedOptionId === item.originalQuestion.correct_option_id) {
-                correctQuestionIds.add(item.questionId);
-              } else {
-                incorrectQuestionIds.add(item.questionId);
-              }
+    if (needsProfile) {
+      assertProfileId(filter.profileId);
+      const [attempts, bookmarks, revisions] = await Promise.all([
+        this.getAllAttempts(filter.profileId),
+        this.getBookmarks(filter.profileId),
+        this.getRevisionSchedules(filter.profileId),
+      ]);
+      const bookmarkedIds = new Set(bookmarks.map((b) => b.questionId));
+      const attemptedQuestionIds = new Set<string>();
+      const incorrectQuestionIds = new Set<string>();
+      const correctQuestionIds = new Set<string>();
+      const latestConfidence = new Map<string, ConfidenceLevel>();
+
+      const chronoAttempts = [...attempts].sort(
+        (a, b) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime()
+      );
+      for (const att of chronoAttempts) {
+        for (const item of att.items) {
+          if (item.selectedOptionId) {
+            attemptedQuestionIds.add(item.questionId);
+            if (item.confidence) latestConfidence.set(item.questionId, item.confidence);
+            if (item.selectedOptionId === item.originalQuestion.correct_option_id) {
+              correctQuestionIds.add(item.questionId);
+            } else {
+              incorrectQuestionIds.add(item.questionId);
             }
           }
         }
-
-        switch (filter.selection) {
-          case 'unseen':
-            questions = questions.filter((q) => !attemptedQuestionIds.has(q.question_id));
-            break;
-          case 'incorrect':
-            questions = questions.filter((q) => incorrectQuestionIds.has(q.question_id));
-            break;
-          case 'previously_correct':
-            questions = questions.filter((q) => correctQuestionIds.has(q.question_id));
-            break;
-          case 'bookmarked':
-            questions = questions.filter((q) => bookmarkedIds.has(q.question_id));
-            break;
-          case 'previously_attempted':
-            questions = questions.filter((q) => attemptedQuestionIds.has(q.question_id));
-            break;
-        }
       }
+
+      const todayKey = getTodayKey();
+      const revisionMap = new Map(revisions.map((r) => [r.questionId, r]));
+
+      if (filter.confidence && filter.confidence !== 'all') {
+        questions = questions.filter((q) => latestConfidence.get(q.question_id) === filter.confidence);
+      }
+
+      if (filter.revisionStatus && filter.revisionStatus !== 'all') {
+        questions = questions.filter((q) => {
+          const rev = revisionMap.get(q.question_id);
+          if (!rev) return false;
+          if (filter.revisionStatus === 'overdue') return rev.nextReviewDate < todayKey;
+          if (filter.revisionStatus === 'due') return rev.nextReviewDate <= todayKey;
+          if (filter.revisionStatus === 'upcoming') return rev.nextReviewDate > todayKey;
+          return true;
+        });
+      }
+
+      switch (filter.selection) {
+        case 'unseen':
+          questions = questions.filter((q) => !attemptedQuestionIds.has(q.question_id));
+          break;
+        case 'incorrect':
+          questions = questions.filter((q) => incorrectQuestionIds.has(q.question_id));
+          break;
+        case 'previously_correct':
+          questions = questions.filter((q) => correctQuestionIds.has(q.question_id));
+          break;
+        case 'bookmarked':
+          questions = questions.filter((q) => bookmarkedIds.has(q.question_id));
+          break;
+        case 'previously_attempted':
+          questions = questions.filter((q) => attemptedQuestionIds.has(q.question_id));
+          break;
+        case 'due_revision':
+          questions = questions.filter((q) => {
+            const rev = revisionMap.get(q.question_id);
+            return rev ? rev.nextReviewDate <= todayKey : incorrectQuestionIds.has(q.question_id);
+          });
+          break;
+      }
+    } else if (filter.selection === 'randomized') {
+      questions = [...questions].sort(() => Math.random() - 0.5);
     }
 
     if (filter.limit && filter.limit > 0 && filter.limit < questions.length) {
@@ -989,8 +1184,15 @@ export class IndexedDBRepository implements IQuestionRepository {
   }
 
   public async saveQuestions(questions: Question[]): Promise<number> {
+    const normalBatch = questions.filter((q) => !isReservedMockQuestion(q));
+    const reservedBatch = questions.filter((q) => isReservedMockQuestion(q));
     let savedCount = 0;
-    const normalizedBatch = questions.map((rawQ) =>
+    if (reservedBatch.length > 0) {
+      savedCount += await this.saveReservedMockQuestions(reservedBatch);
+    }
+    if (normalBatch.length === 0) return savedCount;
+
+    const normalizedBatch = normalBatch.map((rawQ) =>
       normalizeQuestion(rawQ, undefined, {
         origin: rawQ.origin || (rawQ.bank_id ? undefined : 'user_imported'),
       })
@@ -1439,6 +1641,38 @@ export class IndexedDBRepository implements IQuestionRepository {
     await this.clearAttempts(profileId);
     await this.clearBookmarks(profileId);
 
+    const profileStores: Array<{ store: string; mem: Map<string, any> }> = [
+      { store: REVISION_STORE, mem: this.inMemoryRevision },
+      { store: MISTAKES_STORE, mem: this.inMemoryMistakes },
+      { store: NOTES_STORE, mem: this.inMemoryNotes },
+      { store: PLAN_TASKS_STORE, mem: this.inMemoryPlanTasks },
+      { store: SYLLABUS_STORE, mem: this.inMemorySyllabus },
+      { store: PRESETS_STORE, mem: this.inMemoryPresets },
+      { store: ISSUES_STORE, mem: this.inMemoryIssues },
+      { store: SYNC_QUEUE_STORE, mem: this.inMemorySyncQueue },
+    ];
+
+    for (const entry of profileStores) {
+      try {
+        const db = await this.getDB();
+        if (db && db.objectStoreNames.contains(entry.store)) {
+          const tx = db.transaction(entry.store, 'readwrite');
+          const keys = tx.store.indexNames.contains('profileId')
+            ? await tx.store.index('profileId').getAllKeys(profileId)
+            : [];
+          for (const key of keys) {
+            tx.store.delete(key);
+          }
+          await tx.done;
+        }
+      } catch (e) {
+        console.warn(`IDB resetProfileProgress(${entry.store}) error`, e);
+      }
+      for (const [key, val] of Array.from(entry.mem.entries())) {
+        if (val?.profileId === profileId) entry.mem.delete(key);
+      }
+    }
+
     try {
       const db = await this.getDB();
       if (db) await db.delete('metadata', `profile_meta_${profileId}`);
@@ -1459,14 +1693,272 @@ export class IndexedDBRepository implements IQuestionRepository {
     }
   }
 
-  // ── Profile-Specific Backup & Restoration ────────────────────
+  // ── Profile-Scoped v4 Stores (SRS, Mistakes, Notes, Planner, Syllabus, Presets, Issues, Sync) ──
+
+  private async getByProfile<T extends { profileId: ProfileId }>(
+    storeName: string,
+    mem: Map<string, T>,
+    profileId: ProfileId
+  ): Promise<T[]> {
+    assertProfileId(profileId);
+    try {
+      const db = await this.getDB();
+      if (db && db.objectStoreNames.contains(storeName)) {
+        const tx = db.transaction(storeName, 'readonly');
+        const rows = tx.store.indexNames.contains('profileId')
+          ? await tx.store.index('profileId').getAll(profileId)
+          : (await tx.store.getAll()).filter((r: any) => r.profileId === profileId);
+        return (rows as T[]).filter((r) => r.profileId === profileId);
+      }
+    } catch (e) {
+      console.warn(`IDB getByProfile(${storeName}) error`, e);
+    }
+    return Array.from(mem.values()).filter((r) => r.profileId === profileId);
+  }
+
+  private async putOwned<T extends { profileId: ProfileId }>(
+    storeName: string,
+    mem: Map<string, T>,
+    key: string,
+    profileId: ProfileId,
+    record: T
+  ): Promise<void> {
+    assertProfileId(profileId);
+    if (record.profileId && record.profileId !== profileId) {
+      throw new Error(`Ownership mismatch on ${storeName} for key "${key}".`);
+    }
+    const stamped: T = { ...record, profileId };
+    try {
+      const db = await this.getDB();
+      if (db && db.objectStoreNames.contains(storeName)) {
+        const existing = (await db.get(storeName, key)) as T | undefined;
+        if (existing && existing.profileId && existing.profileId !== profileId) {
+          throw new Error(`Record "${key}" in ${storeName} belongs to another profile.`);
+        }
+        await db.put(storeName, stamped);
+      }
+    } catch (e) {
+      if (e instanceof Error && /belongs to another profile/i.test(e.message)) throw e;
+      console.warn(`IDB putOwned(${storeName}) error`, e);
+    }
+    mem.set(key, stamped);
+  }
+
+  private async deleteOwned<T extends { profileId: ProfileId }>(
+    storeName: string,
+    mem: Map<string, T>,
+    key: string,
+    profileId: ProfileId
+  ): Promise<void> {
+    assertProfileId(profileId);
+    try {
+      const db = await this.getDB();
+      if (db && db.objectStoreNames.contains(storeName)) {
+        const existing = (await db.get(storeName, key)) as T | undefined;
+        if (existing && existing.profileId && existing.profileId !== profileId) {
+          throw new Error(`Cannot delete "${key}" in ${storeName}: owned by another profile.`);
+        }
+        await db.delete(storeName, key);
+      }
+    } catch (e) {
+      if (e instanceof Error && /owned by another profile/i.test(e.message)) throw e;
+      console.warn(`IDB deleteOwned(${storeName}) error`, e);
+    }
+    const memItem = mem.get(key);
+    if (memItem && memItem.profileId !== profileId) {
+      throw new Error(`Cannot delete "${key}" in ${storeName}: owned by another profile.`);
+    }
+    mem.delete(key);
+  }
+
+  public async getRevisionSchedules(profileId: ProfileId): Promise<RevisionScheduleRecord[]> {
+    return this.getByProfile(REVISION_STORE, this.inMemoryRevision, profileId);
+  }
+
+  public async saveRevisionSchedule(profileId: ProfileId, record: RevisionScheduleRecord): Promise<void> {
+    const compositeKey = makeCompositeKey(profileId, record.questionId);
+    await this.putOwned(REVISION_STORE, this.inMemoryRevision, compositeKey, profileId, {
+      ...record,
+      compositeKey,
+      profileId,
+    });
+  }
+
+  public async getMistakeNotes(profileId: ProfileId): Promise<MistakeNoteRecord[]> {
+    return this.getByProfile(MISTAKES_STORE, this.inMemoryMistakes, profileId);
+  }
+
+  public async saveMistakeNote(profileId: ProfileId, record: MistakeNoteRecord): Promise<void> {
+    const compositeKey = makeCompositeKey(profileId, record.questionId);
+    await this.putOwned(MISTAKES_STORE, this.inMemoryMistakes, compositeKey, profileId, {
+      ...record,
+      compositeKey,
+      profileId,
+    });
+  }
+
+  public async getPersonalNotes(profileId: ProfileId): Promise<PersonalNoteRecord[]> {
+    const rows = await this.getByProfile(NOTES_STORE, this.inMemoryNotes, profileId);
+    return rows.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+  }
+
+  public async savePersonalNote(profileId: ProfileId, note: PersonalNoteRecord): Promise<void> {
+    await this.putOwned(NOTES_STORE, this.inMemoryNotes, note.id, profileId, { ...note, profileId });
+  }
+
+  public async deletePersonalNote(profileId: ProfileId, noteId: string): Promise<void> {
+    await this.deleteOwned(NOTES_STORE, this.inMemoryNotes, noteId, profileId);
+  }
+
+  public async getStudyPlanTasks(profileId: ProfileId): Promise<StudyPlanTask[]> {
+    const rows = await this.getByProfile(PLAN_TASKS_STORE, this.inMemoryPlanTasks, profileId);
+    return rows.sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order);
+  }
+
+  public async saveStudyPlanTask(profileId: ProfileId, task: StudyPlanTask): Promise<void> {
+    await this.putOwned(PLAN_TASKS_STORE, this.inMemoryPlanTasks, task.id, profileId, { ...task, profileId });
+  }
+
+  public async saveStudyPlanTasks(profileId: ProfileId, tasks: StudyPlanTask[]): Promise<void> {
+    assertProfileId(profileId);
+    for (const task of tasks) {
+      await this.saveStudyPlanTask(profileId, task);
+    }
+  }
+
+  public async deleteStudyPlanTask(profileId: ProfileId, taskId: string): Promise<void> {
+    await this.deleteOwned(PLAN_TASKS_STORE, this.inMemoryPlanTasks, taskId, profileId);
+  }
+
+  public async getSyllabusProgress(profileId: ProfileId): Promise<SyllabusProgressRecord[]> {
+    return this.getByProfile(SYLLABUS_STORE, this.inMemorySyllabus, profileId);
+  }
+
+  public async saveSyllabusProgress(profileId: ProfileId, record: SyllabusProgressRecord): Promise<void> {
+    const compositeKey = makeCompositeKey(profileId, record.entryId);
+    await this.putOwned(SYLLABUS_STORE, this.inMemorySyllabus, compositeKey, profileId, {
+      ...record,
+      compositeKey,
+      profileId,
+    });
+  }
+
+  public async getPracticePresets(profileId: ProfileId): Promise<PracticePresetRecord[]> {
+    const rows = await this.getByProfile(PRESETS_STORE, this.inMemoryPresets, profileId);
+    return rows.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+  }
+
+  public async savePracticePreset(profileId: ProfileId, preset: PracticePresetRecord): Promise<void> {
+    await this.putOwned(PRESETS_STORE, this.inMemoryPresets, preset.id, profileId, { ...preset, profileId });
+  }
+
+  public async deletePracticePreset(profileId: ProfileId, presetId: string): Promise<void> {
+    await this.deleteOwned(PRESETS_STORE, this.inMemoryPresets, presetId, profileId);
+  }
+
+  public async getQuestionIssues(profileId: ProfileId): Promise<QuestionIssueReport[]> {
+    const rows = await this.getByProfile(ISSUES_STORE, this.inMemoryIssues, profileId);
+    return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }
+
+  public async saveQuestionIssue(profileId: ProfileId, issue: QuestionIssueReport): Promise<void> {
+    await this.putOwned(ISSUES_STORE, this.inMemoryIssues, issue.id, profileId, { ...issue, profileId });
+  }
+
+  public async getSyncQueue(profileId: ProfileId): Promise<SyncQueueItem[]> {
+    return this.getByProfile(SYNC_QUEUE_STORE, this.inMemorySyncQueue, profileId);
+  }
+
+  public async enqueueSyncItem(profileId: ProfileId, item: SyncQueueItem): Promise<void> {
+    await this.putOwned(SYNC_QUEUE_STORE, this.inMemorySyncQueue, item.id, profileId, { ...item, profileId });
+  }
+
+  public async updateSyncItem(profileId: ProfileId, item: SyncQueueItem): Promise<void> {
+    await this.putOwned(SYNC_QUEUE_STORE, this.inMemorySyncQueue, item.id, profileId, { ...item, profileId });
+  }
+
+  public async clearSyncedItems(profileId: ProfileId): Promise<void> {
+    const items = await this.getSyncQueue(profileId);
+    for (const item of items) {
+      if (item.status === 'synced') {
+        await this.deleteOwned(SYNC_QUEUE_STORE, this.inMemorySyncQueue, item.id, profileId);
+      }
+    }
+  }
+
+  // ── Reserved Unseen Mock Bank (Strictly Separate Store) ──────
+
+  public async getReservedMockQuestions(mockSetId?: MockSetId): Promise<Question[]> {
+    await this.init();
+    let rows: Question[] = [];
+    try {
+      const db = await this.getDB();
+      if (db && db.objectStoreNames.contains(RESERVED_MOCK_STORE)) {
+        rows = (await db.getAll(RESERVED_MOCK_STORE)) as Question[];
+        this.inMemoryReservedMocks.clear();
+        for (const q of rows) this.inMemoryReservedMocks.set(q.question_id, q);
+      } else {
+        rows = Array.from(this.inMemoryReservedMocks.values());
+      }
+    } catch (e) {
+      console.warn('IDB getReservedMockQuestions error', e);
+      rows = Array.from(this.inMemoryReservedMocks.values());
+    }
+    return mockSetId ? rows.filter((q) => q.mock_set_id === mockSetId) : rows;
+  }
+
+  public async saveReservedMockQuestions(questions: Question[]): Promise<number> {
+    const normalized = questions.map((raw) =>
+      normalizeQuestion(
+        { ...raw, origin: 'reserved_mock' },
+        raw.subject,
+        { bankId: raw.bank_id || `reserved-${raw.mock_set_id || 'set-a'}`, origin: 'reserved_mock' }
+      )
+    );
+    try {
+      const db = await this.getDB();
+      if (db && db.objectStoreNames.contains(RESERVED_MOCK_STORE)) {
+        const tx = db.transaction(RESERVED_MOCK_STORE, 'readwrite');
+        for (const q of normalized) {
+          tx.store.put(q);
+          this.inMemoryReservedMocks.set(q.question_id, q);
+        }
+        await tx.done;
+        return normalized.length;
+      }
+    } catch (e) {
+      console.warn('IDB saveReservedMockQuestions error', e);
+    }
+    for (const q of normalized) this.inMemoryReservedMocks.set(q.question_id, q);
+    return normalized.length;
+  }
+
+  // ── Profile-Specific Backup & Restoration (v2.0.0, backward-compatible with v1.0.0) ──
 
   public async exportProfileBackup(profileId: ProfileId): Promise<ProfileStudyBackup> {
     assertProfileId(profileId);
-    const [attempts, bookmarks, progressMeta] = await Promise.all([
+    const [
+      attempts,
+      bookmarks,
+      progressMeta,
+      revisionSchedule,
+      mistakeNotes,
+      personalNotes,
+      studyPlanTasks,
+      syllabusProgress,
+      practicePresets,
+      questionIssues,
+    ] = await Promise.all([
       this.getAllAttempts(profileId),
       this.getBookmarks(profileId),
       this.getProfileMeta(profileId),
+      this.getRevisionSchedules(profileId),
+      this.getMistakeNotes(profileId),
+      this.getPersonalNotes(profileId),
+      this.getStudyPlanTasks(profileId),
+      this.getSyllabusProgress(profileId),
+      this.getPracticePresets(profileId),
+      this.getQuestionIssues(profileId),
     ]);
     const rawPrefs = this.getPreferences(profileId);
     const preferences: UserPreferences = {
@@ -1474,11 +1966,20 @@ export class IndexedDBRepository implements IQuestionRepository {
       ...sanitizePreferences(rawPrefs as UserPreferences & Record<string, unknown>),
     };
 
+    const exportedAt = new Date().toISOString();
+    const prevHistory = progressMeta?.backupHistory || [];
+    const nextHistory = [
+      { exportedAt, attemptsCount: attempts.length, bookmarksCount: bookmarks.length, notesCount: personalNotes.length },
+      ...prevHistory,
+    ].slice(0, 10);
+    await this.saveProfileMeta(profileId, { lastBackupAt: exportedAt, backupHistory: nextHistory });
+
     return {
-      schemaVersion: '1.0.0',
+      schemaVersion: '2.0.0',
       app: APP_CONFIG.name,
       profileId,
-      exportedAt: new Date().toISOString(),
+      questionBankVersion: BANK_MANIFEST_VERSION,
+      exportedAt,
       attempts: attempts.map((a) => ({ ...a, profileId })),
       bookmarks: bookmarks.map((b) => ({
         compositeKey: makeBookmarkCompositeKey(profileId, b.questionId),
@@ -1488,14 +1989,25 @@ export class IndexedDBRepository implements IQuestionRepository {
         ...(b.notes !== undefined ? { notes: b.notes } : {}),
       })),
       preferences,
-      progressMeta,
+      progressMeta: progressMeta ? { ...progressMeta, lastBackupAt: exportedAt, backupHistory: nextHistory } : null,
+      revisionSchedule,
+      mistakeNotes,
+      personalNotes,
+      studyPlanConfig: preferences.studyPlanConfig,
+      studyPlanTasks,
+      syllabusProgress,
+      practicePresets,
+      questionIssues,
     };
   }
 
-  public async importProfileBackup(profileId: ProfileId, rawJson: string | unknown): Promise<BackupImportResult> {
+  private parseAndValidateBackup(profileId: ProfileId, rawJson: string | unknown) {
     assertProfileId(profileId);
     let parsed: unknown;
     if (typeof rawJson === 'string') {
+      if (rawJson.length > MAX_BACKUP_BYTES) {
+        throw new Error('Backup file exceeds the 25 MB safety limit.');
+      }
       try {
         parsed = JSON.parse(rawJson);
       } catch {
@@ -1516,77 +2028,199 @@ export class IndexedDBRepository implements IQuestionRepository {
         `Backup profile mismatch: this file belongs to "${backup.profileId}", not "${profileId}". Cross-profile restore is blocked.`
       );
     }
+    return backup;
+  }
+
+  public async previewProfileBackup(profileId: ProfileId, rawJson: string | unknown): Promise<BackupImportPreview> {
+    const backup = this.parseAndValidateBackup(profileId, rawJson);
+    const existingAttempts = await this.getAllAttempts(profileId);
+    const existingIds = new Set(existingAttempts.map((a) => a.id));
+    const warnings: string[] = [];
+
+    let duplicateAttemptsCount = 0;
+    for (const rawAtt of backup.attempts) {
+      if (rawAtt && typeof rawAtt === 'object' && rawAtt.id && existingIds.has(String(rawAtt.id))) {
+        duplicateAttemptsCount++;
+      }
+    }
+    if (backup.questionBankVersion && backup.questionBankVersion !== BANK_MANIFEST_VERSION) {
+      warnings.push(
+        `Backup question bank version (${backup.questionBankVersion}) differs from current (${BANK_MANIFEST_VERSION}); attempt snapshots remain intact.`
+      );
+    }
+    if (duplicateAttemptsCount > 0) {
+      warnings.push(`${duplicateAttemptsCount} attempt ID(s) already exist in this profile.`);
+    }
+
+    return {
+      profileId: backup.profileId,
+      schemaVersion: backup.schemaVersion,
+      exportedAt: backup.exportedAt,
+      questionBankVersion: backup.questionBankVersion,
+      attemptsCount: backup.attempts.length,
+      duplicateAttemptsCount,
+      bookmarksCount: backup.bookmarks.length,
+      notesCount: backup.personalNotes?.length || 0,
+      revisionCount: backup.revisionSchedule?.length || 0,
+      mistakesCount: backup.mistakeNotes?.length || 0,
+      tasksCount: backup.studyPlanTasks?.length || 0,
+      syllabusCount: backup.syllabusProgress?.length || 0,
+      presetsCount: backup.practicePresets?.length || 0,
+      warnings,
+    };
+  }
+
+  public async importProfileBackup(
+    profileId: ProfileId,
+    rawJson: string | unknown,
+    options: BackupImportOptions = {}
+  ): Promise<BackupImportResult> {
+    const backup = this.parseAndValidateBackup(profileId, rawJson);
+    const mode = options.mode || 'merge';
+
+    // Snapshot rollback state in memory before destructive replace
+    const rollbackSnapshot = mode === 'replace' ? await this.exportProfileBackup(profileId) : null;
 
     const warnings: string[] = [];
     let attemptsImported = 0;
     let attemptsSkippedConflicts = 0;
     let bookmarksImported = 0;
+    let notesImported = 0;
+    let revisionImported = 0;
+    let mistakesImported = 0;
+    let tasksImported = 0;
+    let syllabusImported = 0;
+    let presetsImported = 0;
 
-    for (const rawAtt of backup.attempts) {
-      if (!rawAtt || typeof rawAtt !== 'object' || !rawAtt.id || !Array.isArray(rawAtt.items)) {
-        warnings.push('Skipped malformed attempt entry in backup.');
-        continue;
+    try {
+      if (mode === 'replace') {
+        await this.resetProfileProgress(profileId);
       }
-      if (rawAtt.profileId && rawAtt.profileId !== profileId) {
-        attemptsSkippedConflicts++;
-        warnings.push(`Skipped attempt "${rawAtt.id}" because its owner does not match "${profileId}".`);
-        continue;
+
+      for (const rawAtt of backup.attempts) {
+        if (!rawAtt || typeof rawAtt !== 'object' || !rawAtt.id || !Array.isArray(rawAtt.items)) {
+          warnings.push('Skipped malformed attempt entry in backup.');
+          continue;
+        }
+        if (rawAtt.profileId && rawAtt.profileId !== profileId) {
+          attemptsSkippedConflicts++;
+          warnings.push(`Skipped attempt "${rawAtt.id}" because its owner does not match "${profileId}".`);
+          continue;
+        }
+        const access = await this.getAttemptAccess(profileId, String(rawAtt.id));
+        if (access === 'forbidden') {
+          attemptsSkippedConflicts++;
+          warnings.push(`Skipped attempt "${rawAtt.id}" because that ID belongs to the other profile.`);
+          continue;
+        }
+        await this.saveAttempt(profileId, {
+          ...(rawAtt as AttemptRecord),
+          id: String(rawAtt.id),
+          profileId,
+        });
+        attemptsImported++;
       }
-      const access = await this.getAttemptAccess(profileId, String(rawAtt.id));
-      if (access === 'forbidden') {
-        attemptsSkippedConflicts++;
-        warnings.push(`Skipped attempt "${rawAtt.id}" because that ID belongs to the other profile.`);
-        continue;
+
+      for (const rawBm of backup.bookmarks) {
+        if (!rawBm || typeof rawBm !== 'object' || !rawBm.questionId) {
+          warnings.push('Skipped malformed bookmark entry in backup.');
+          continue;
+        }
+        if (rawBm.profileId && rawBm.profileId !== profileId) {
+          warnings.push(`Skipped bookmark "${rawBm.questionId}" owned by another profile.`);
+          continue;
+        }
+        await this.saveBookmark(profileId, {
+          profileId,
+          questionId: String(rawBm.questionId),
+          bookmarkedAt: typeof rawBm.bookmarkedAt === 'string' ? rawBm.bookmarkedAt : new Date().toISOString(),
+          notes: typeof rawBm.notes === 'string' ? rawBm.notes : undefined,
+        });
+        bookmarksImported++;
       }
-      await this.saveAttempt(profileId, {
-        ...(rawAtt as AttemptRecord),
-        id: String(rawAtt.id),
-        profileId,
-      });
-      attemptsImported++;
+
+      for (const rawRev of backup.revisionSchedule || []) {
+        if (!rawRev || typeof rawRev !== 'object' || !rawRev.questionId) continue;
+        await this.saveRevisionSchedule(profileId, { ...(rawRev as RevisionScheduleRecord), profileId });
+        revisionImported++;
+      }
+
+      for (const rawMis of backup.mistakeNotes || []) {
+        if (!rawMis || typeof rawMis !== 'object' || !rawMis.questionId) continue;
+        await this.saveMistakeNote(profileId, { ...(rawMis as MistakeNoteRecord), profileId });
+        mistakesImported++;
+      }
+
+      for (const rawNote of backup.personalNotes || []) {
+        if (!rawNote || typeof rawNote !== 'object' || !rawNote.id) continue;
+        await this.savePersonalNote(profileId, { ...(rawNote as PersonalNoteRecord), profileId });
+        notesImported++;
+      }
+
+      for (const rawTask of backup.studyPlanTasks || []) {
+        if (!rawTask || typeof rawTask !== 'object' || !rawTask.id) continue;
+        await this.saveStudyPlanTask(profileId, { ...(rawTask as StudyPlanTask), profileId });
+        tasksImported++;
+      }
+
+      for (const rawSyl of backup.syllabusProgress || []) {
+        if (!rawSyl || typeof rawSyl !== 'object' || !rawSyl.entryId) continue;
+        await this.saveSyllabusProgress(profileId, { ...(rawSyl as SyllabusProgressRecord), profileId });
+        syllabusImported++;
+      }
+
+      for (const rawPreset of backup.practicePresets || []) {
+        if (!rawPreset || typeof rawPreset !== 'object' || !rawPreset.id) continue;
+        await this.savePracticePreset(profileId, { ...(rawPreset as PracticePresetRecord), profileId });
+        presetsImported++;
+      }
+
+      const cleanPrefs = sanitizePreferences(backup.preferences as Record<string, unknown>);
+      if (backup.studyPlanConfig && typeof backup.studyPlanConfig === 'object') {
+        cleanPrefs.studyPlanConfig = backup.studyPlanConfig as UserPreferences['studyPlanConfig'];
+      }
+      let preferencesRestored = false;
+      if (Object.keys(cleanPrefs).length > 0) {
+        this.savePreferences(profileId, cleanPrefs);
+        preferencesRestored = true;
+      }
+
+      if (backup.progressMeta && typeof backup.progressMeta === 'object') {
+        const pm = backup.progressMeta as Record<string, unknown>;
+        await this.saveProfileMeta(profileId, {
+          lastVisitedSubject: typeof pm.lastVisitedSubject === 'string' ? pm.lastVisitedSubject : undefined,
+          lastVisitedStage: pm.lastVisitedStage === 'cmce' || pm.lastVisitedStage === 'ccee' ? pm.lastVisitedStage : undefined,
+          lastVisitedRoute: typeof pm.lastVisitedRoute === 'string' ? pm.lastVisitedRoute : undefined,
+          lastVisitedTopic: typeof pm.lastVisitedTopic === 'string' ? pm.lastVisitedTopic : undefined,
+          exposedMockSets: Array.isArray(pm.exposedMockSets)
+            ? pm.exposedMockSets.filter((s): s is MockSetId => s === 'set-a' || s === 'set-b')
+            : undefined,
+        });
+      }
+
+      return {
+        attemptsImported,
+        attemptsSkippedConflicts,
+        bookmarksImported,
+        notesImported,
+        revisionImported,
+        mistakesImported,
+        tasksImported,
+        syllabusImported,
+        presetsImported,
+        preferencesRestored,
+        warnings,
+      };
+    } catch (err) {
+      if (rollbackSnapshot) {
+        try {
+          await this.importProfileBackup(profileId, rollbackSnapshot, { mode: 'merge' });
+        } catch (rollbackErr) {
+          console.error('Rollback after failed replace import encountered an error:', rollbackErr);
+        }
+      }
+      throw err;
     }
-
-    for (const rawBm of backup.bookmarks) {
-      if (!rawBm || typeof rawBm !== 'object' || !rawBm.questionId) {
-        warnings.push('Skipped malformed bookmark entry in backup.');
-        continue;
-      }
-      if (rawBm.profileId && rawBm.profileId !== profileId) {
-        warnings.push(`Skipped bookmark "${rawBm.questionId}" owned by another profile.`);
-        continue;
-      }
-      await this.saveBookmark(profileId, {
-        profileId,
-        questionId: String(rawBm.questionId),
-        bookmarkedAt: typeof rawBm.bookmarkedAt === 'string' ? rawBm.bookmarkedAt : new Date().toISOString(),
-        notes: typeof rawBm.notes === 'string' ? rawBm.notes : undefined,
-      });
-      bookmarksImported++;
-    }
-
-    const cleanPrefs = sanitizePreferences(backup.preferences as Record<string, unknown>);
-    let preferencesRestored = false;
-    if (Object.keys(cleanPrefs).length > 0) {
-      this.savePreferences(profileId, cleanPrefs);
-      preferencesRestored = true;
-    }
-
-    if (backup.progressMeta && typeof backup.progressMeta === 'object') {
-      const pm = backup.progressMeta as Record<string, unknown>;
-      await this.saveProfileMeta(profileId, {
-        lastVisitedSubject: typeof pm.lastVisitedSubject === 'string' ? pm.lastVisitedSubject : undefined,
-        lastVisitedStage: pm.lastVisitedStage === 'cmce' || pm.lastVisitedStage === 'ccee' ? pm.lastVisitedStage : undefined,
-        lastVisitedRoute: typeof pm.lastVisitedRoute === 'string' ? pm.lastVisitedRoute : undefined,
-      });
-    }
-
-    return {
-      attemptsImported,
-      attemptsSkippedConflicts,
-      bookmarksImported,
-      preferencesRestored,
-      warnings,
-    };
   }
 
   // ── Shared Bank Reset ────────────────────────────────────────
@@ -1793,6 +2427,21 @@ export class IndexedDBRepository implements IQuestionRepository {
         if (db.objectStoreNames.contains(LEGACY_BOOKMARKS_STORE)) {
           await db.clear(LEGACY_BOOKMARKS_STORE);
         }
+        for (const extraStore of [
+          REVISION_STORE,
+          MISTAKES_STORE,
+          NOTES_STORE,
+          PLAN_TASKS_STORE,
+          SYLLABUS_STORE,
+          PRESETS_STORE,
+          ISSUES_STORE,
+          SYNC_QUEUE_STORE,
+          RESERVED_MOCK_STORE,
+        ]) {
+          if (db.objectStoreNames.contains(extraStore)) {
+            await db.clear(extraStore);
+          }
+        }
         await db.clear('topics');
         await db.clear('metadata');
       }
@@ -1801,6 +2450,15 @@ export class IndexedDBRepository implements IQuestionRepository {
     }
     this.inMemoryAttempts.clear();
     this.inMemoryBookmarks.clear();
+    this.inMemoryRevision.clear();
+    this.inMemoryMistakes.clear();
+    this.inMemoryNotes.clear();
+    this.inMemoryPlanTasks.clear();
+    this.inMemorySyllabus.clear();
+    this.inMemoryPresets.clear();
+    this.inMemoryIssues.clear();
+    this.inMemorySyncQueue.clear();
+    this.inMemoryReservedMocks.clear();
     this.inMemoryTopics.clear();
     this.inMemoryMetadata.clear();
     this.inMemoryPreferences.clear();

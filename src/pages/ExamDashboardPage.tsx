@@ -358,7 +358,12 @@ export const ExamDashboardPage: React.FC = () => {
                       />
                     </div>
                     <div className="flex items-center justify-between text-[11px] text-nexus-text-muted pt-0.5">
-                      <span>Accuracy: <strong className="font-mono text-nexus-text">{accuracyPct}%</strong></span>
+                      <span>
+                        Accuracy:{' '}
+                        <strong className="font-mono text-nexus-text">
+                          {stats && stats.totalAnswerEvents > 0 ? `${accuracyPct}%` : 'Not assessed'}
+                        </strong>
+                      </span>
                       <span>{remaining} left</span>
                     </div>
                     <div className="text-[11px] text-nexus-text-muted">
@@ -471,7 +476,7 @@ export const ExamDashboardPage: React.FC = () => {
                   <div className="flex items-center justify-between text-xs">
                     <span className="capitalize font-medium text-nexus-text">{d}</span>
                     <span className="font-mono text-nexus-text-muted">
-                      {uniqueAtt}/{total} explored · {acc}% accuracy
+                      {uniqueAtt}/{total} explored · {ds && ds.attempted > 0 ? `${acc}% accuracy` : 'Not assessed'}
                     </span>
                   </div>
                   <div className="w-full h-1.5 rounded-full bg-nexus-elevated overflow-hidden">

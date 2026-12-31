@@ -8,6 +8,12 @@ import {
 } from '@/config/profiles.config';
 import { questionRepository } from '@/services/storage/indexeddb.repository';
 
+import {
+  isSupabaseAuthConfigured,
+  signInWithSupabase,
+  signOutFromSupabase,
+} from '@/services/cloud/supabase.client';
+
 /**
  * Stored in sessionStorage (NOT localStorage) so each browser tab keeps its own
  * independent authenticated profile and cannot accidentally write to a profile
@@ -18,6 +24,7 @@ const SESSION_STORAGE_KEY = 'itiss_active_profile_session';
 interface StoredSession {
   profileId: ProfileId;
   loggedInAt: string;
+  authMode?: 'supabase' | 'local_only';
 }
 
 export type BeforeLeaveCallback = () => void | Promise<void>;
@@ -30,6 +37,7 @@ interface LoginResult {
 interface AuthContextType {
   activeProfileId: ProfileId | null;
   activeProfile: CandidateProfile | null;
+  authMode: 'supabase' | 'local_only';
   isAuthenticated: boolean;
   isAuthReady: boolean;
   isSigningIn: boolean;
@@ -62,12 +70,13 @@ function readSession(): StoredSession | null {
   return null;
 }
 
-function writeSession(profileId: ProfileId): void {
+function writeSession(profileId: ProfileId, authMode: 'supabase' | 'local_only'): void {
   if (typeof window === 'undefined') return;
   try {
     const payload: StoredSession = {
       profileId,
       loggedInAt: new Date().toISOString(),
+      authMode,
     };
     window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
   } catch {
@@ -134,6 +143,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
+  const authMode: 'supabase' | 'local_only' = isSupabaseAuthConfigured() ? 'supabase' : 'local_only';
+
   const login = useCallback(async (profileId: ProfileId, password: string): Promise<LoginResult> => {
     if (!isValidProfileId(profileId)) {
       return { success: false, error: 'Please select a valid candidate profile.' };
@@ -142,19 +153,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { success: false, error: 'Please enter the profile password.' };
     }
 
-    const valid = validateProfileCredentials(profileId, password);
-    if (!valid) {
-      const profileName = getProfileById(profileId).displayName;
-      return {
-        success: false,
-        error: `Incorrect password for ${profileName}. Each profile requires its own password.`,
-      };
-    }
-
     setIsSigningIn(true);
     try {
+      if (isSupabaseAuthConfigured()) {
+        const cloudRes = await signInWithSupabase(profileId, password);
+        if (!cloudRes.ok) {
+          return {
+            success: false,
+            error: cloudRes.error || 'Authentication failed. Please check your password.',
+          };
+        }
+      } else {
+        const valid = validateProfileCredentials(profileId, password);
+        if (!valid) {
+          const profileName = getProfileById(profileId).displayName;
+          return {
+            success: false,
+            error: `Incorrect password for ${profileName}. Each profile requires its own password.`,
+          };
+        }
+      }
+
       await questionRepository.init();
-      writeSession(profileId);
+      writeSession(profileId, authMode);
       setPreselectedProfileId(null);
       setActiveProfileId(profileId);
       return { success: true };
@@ -167,23 +188,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       setIsSigningIn(false);
     }
-  }, []);
+  }, [authMode]);
 
   const logout = useCallback(async () => {
     await flushBeforeLeave();
+    if (activeProfileId && isSupabaseAuthConfigured()) {
+      await signOutFromSupabase(activeProfileId);
+    }
     clearSession();
     setPreselectedProfileId(null);
     setActiveProfileId(null);
-  }, [flushBeforeLeave]);
+  }, [flushBeforeLeave, activeProfileId]);
 
   const switchProfile = useCallback(
     async (targetProfileId?: ProfileId) => {
       await flushBeforeLeave();
+      if (activeProfileId && isSupabaseAuthConfigured()) {
+        await signOutFromSupabase(activeProfileId);
+      }
       clearSession();
       setPreselectedProfileId(targetProfileId && isValidProfileId(targetProfileId) ? targetProfileId : null);
       setActiveProfileId(null);
     },
-    [flushBeforeLeave]
+    [flushBeforeLeave, activeProfileId]
   );
 
   const clearPreselectedProfileId = useCallback(() => {
@@ -197,6 +224,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       value={{
         activeProfileId,
         activeProfile,
+        authMode,
         isAuthenticated: activeProfileId !== null,
         isAuthReady,
         isSigningIn,

@@ -7,17 +7,29 @@ import {
   Difficulty,
   ExamStage,
   ProfileId,
+  PracticeModeId,
+  ConfidenceLevel,
+  MockSetId,
 } from '@/types';
 import { questionRepository } from '../storage/indexeddb.repository';
 import { ExamPaperBlueprint } from '@/data/exam-patterns';
-import { getSubjectShortTitle, getSubjectStage } from '@/data/subject-registry';
+import { getSubjectShortTitle, getSubjectStage, matchesSubjectFilter } from '@/data/subject-registry';
+import { createSeededRandom } from '@/utils/crypto';
+import { AdaptiveCandidateProfile, selectAdaptiveQuestions } from '@/services/learning/adaptive.engine';
+import { SpacedRepetitionService } from '@/services/learning/srs.engine';
+import { getTodayKey } from '@/utils/dates';
 
 export interface PracticeConfig {
   stage?: ExamStage | 'all';
   subject: Subject | 'all';
   topics: string[];
   subtopics?: string[];
+  sections?: string[];
   difficulty: Difficulty | 'mixed';
+  questionType?: Question['question_type'] | 'all';
+  confidenceFilter?: ConfidenceLevel | 'all';
+  revisionFilter?: 'all' | 'due' | 'overdue' | 'upcoming';
+  practiceModeId?: PracticeModeId;
   questionCount: number;
   selection:
     | 'all'
@@ -26,13 +38,18 @@ export interface PracticeConfig {
     | 'bookmarked'
     | 'randomized'
     | 'previously_attempted'
-    | 'previously_correct';
+    | 'previously_correct'
+    | 'due_revision';
   mode: 'practice' | 'exam';
   randomizeQuestions: boolean;
   randomizeOptions: boolean;
   timeLimitMinutes?: number;
   /** When true, orders previously incorrect items first, then unseen, then previously correct. */
   prioritizeRevision?: boolean;
+  /** Optional explicit seed for reproducible session generation */
+  seed?: number;
+  /** Optional custom title override */
+  customTitle?: string;
 }
 
 export interface QuizScoreBreakdown {
@@ -50,16 +67,18 @@ export interface QuizScoreBreakdown {
 
 export class QuizService {
   /**
-   * Helper to shuffle an array immutably
+   * Helper to shuffle an array immutably (optionally seeded for deterministic session restore)
    */
-  public static shuffle<T>(array: T[]): T[] {
+  public static shuffle<T>(array: T[], rng: () => number = Math.random): T[] {
     const arr = [...array];
     for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = Math.floor(rng() * (i + 1));
       [arr[i], arr[j]] = [arr[j], arr[i]];
     }
     return arr;
   }
+
+  private static submitLocks = new Map<string, Promise<AttemptRecord>>();
 
   /**
    * Sorts options in canonical sequence:
@@ -78,9 +97,13 @@ export class QuizService {
    * Guarantees canonical A, B, C, D sequence unless randomize is explicitly true.
    * Preserves stable option IDs across all modes so correct keys & explanations stay intact.
    */
-  public static prepareDisplayOptions(options: QuestionOption[], randomize: boolean = false): QuestionOption[] {
+  public static prepareDisplayOptions(
+    options: QuestionOption[],
+    randomize: boolean = false,
+    rng?: () => number
+  ): QuestionOption[] {
     if (randomize) {
-      return this.shuffle(options);
+      return this.shuffle(options, rng);
     }
     return this.sortOptionsCanonically(options);
   }
@@ -141,10 +164,81 @@ export class QuizService {
     ];
   }
 
+  private static async buildAdaptiveProfile(profileId: ProfileId): Promise<AdaptiveCandidateProfile> {
+    const [attempts, bookmarks, revisions] = await Promise.all([
+      questionRepository.getAllAttempts(profileId),
+      questionRepository.getBookmarks(profileId),
+      questionRepository.getRevisionSchedules(profileId),
+    ]);
+
+    const attemptedIds = new Set<string>();
+    const incorrectIds = new Set<string>();
+    const correctIds = new Set<string>();
+    const missCounts = new Map<string, number>();
+    const lowConfidenceIds = new Set<string>();
+    const overconfidentMissIds = new Set<string>();
+    const lastAttemptedAt = new Map<string, number>();
+    const topicStats = new Map<string, { total: number; correct: number }>();
+
+    const chrono = [...attempts].sort(
+      (a, b) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime()
+    );
+    for (const att of chrono) {
+      const ts = new Date(att.submittedAt || att.startedAt).getTime();
+      for (const item of att.items) {
+        if (!item.selectedOptionId) continue;
+        const q = item.originalQuestion;
+        const isCorrect = item.selectedOptionId === q.correct_option_id;
+        attemptedIds.add(item.questionId);
+        lastAttemptedAt.set(item.questionId, ts);
+
+        if (isCorrect) {
+          correctIds.add(item.questionId);
+        } else {
+          incorrectIds.add(item.questionId);
+          missCounts.set(item.questionId, (missCounts.get(item.questionId) || 0) + 1);
+          if (item.confidence === 'confident') overconfidentMissIds.add(item.questionId);
+        }
+        if (item.confidence === 'guessed' || item.confidence === 'unsure') {
+          lowConfidenceIds.add(item.questionId);
+        }
+
+        const tKey = q.topic || 'General';
+        const prev = topicStats.get(tKey) || { total: 0, correct: 0 };
+        prev.total++;
+        if (isCorrect) prev.correct++;
+        topicStats.set(tKey, prev);
+      }
+    }
+
+    const weakTopics = new Set<string>();
+    for (const [topic, st] of topicStats.entries()) {
+      if (st.total >= 2 && st.correct / st.total < 0.7) {
+        weakTopics.add(topic);
+      }
+    }
+
+    return {
+      attemptedIds,
+      incorrectIds,
+      correctIds,
+      missCounts,
+      bookmarkedIds: new Set(bookmarks.map((b) => b.questionId)),
+      lowConfidenceIds,
+      overconfidentMissIds,
+      weakTopics,
+      lastAttemptedAt,
+      revisions: new Map(revisions.map((r) => [r.questionId, r])),
+    };
+  }
+
   /**
-   * Generates a new quiz attempt from practice configuration
+   * Generates a new quiz attempt from practice configuration (supports all 15 adaptive/quick modes)
    */
   public static async createAttempt(profileId: ProfileId, config: PracticeConfig): Promise<AttemptRecord> {
+    const seed = config.seed ?? (Date.now() & 0x7fffffff);
+    const rng = createSeededRandom(seed);
+
     const eligibleQuestions = this.dedupeQuestions(
       await questionRepository.getQuestions({
         profileId,
@@ -152,7 +246,12 @@ export class QuizService {
         subject: config.subject,
         topics: config.topics,
         subtopics: config.subtopics,
+        sections: config.sections,
         difficulty: config.difficulty,
+        questionType: config.questionType,
+        confidence: config.confidenceFilter,
+        revisionStatus: config.revisionFilter,
+        excludeReservedMock: true,
         selection: config.selection,
       })
     );
@@ -162,25 +261,46 @@ export class QuizService {
     }
 
     let selectedQuestions = [...eligibleQuestions];
-    if (config.prioritizeRevision) {
-      selectedQuestions = await this.prioritizeForRevision(profileId, selectedQuestions, config.randomizeQuestions);
-    } else if (config.randomizeQuestions) {
-      selectedQuestions = this.shuffle(selectedQuestions);
+    if (config.practiceModeId && config.practiceModeId !== 'custom') {
+      const history = await this.buildAdaptiveProfile(profileId);
+      const adaptiveRes = selectAdaptiveQuestions({
+        pool: eligibleQuestions,
+        count: config.questionCount,
+        modeId: config.practiceModeId,
+        history,
+        seed,
+        todayKey: getTodayKey(),
+      });
+      selectedQuestions = adaptiveRes.questions;
+      if (selectedQuestions.length === 0) {
+        throw new Error('No questions match this adaptive mode yet. Try practicing unseen questions first.');
+      }
+    } else {
+      if (config.prioritizeRevision) {
+        selectedQuestions = await this.prioritizeForRevision(profileId, selectedQuestions, config.randomizeQuestions);
+      } else if (config.randomizeQuestions) {
+        selectedQuestions = this.shuffle(selectedQuestions, rng);
+      }
+      const count = Math.min(config.questionCount, selectedQuestions.length);
+      selectedQuestions = selectedQuestions.slice(0, count);
     }
 
-    const count = Math.min(config.questionCount, selectedQuestions.length);
-    selectedQuestions = selectedQuestions.slice(0, count);
-
-    const items: QuizQuestionItem[] = selectedQuestions.map((q) => ({
+    const items: QuizQuestionItem[] = selectedQuestions.map((q, idx) => ({
       questionId: q.question_id,
       originalQuestion: q,
-      displayOptions: this.prepareDisplayOptions(q.options, config.randomizeOptions),
+      displayOptions: this.prepareDisplayOptions(q.options, config.randomizeOptions, rng),
       selectedOptionId: null,
       isMarkedForReview: false,
       timeSpentSeconds: 0,
+      visited: idx === 0,
+      eliminatedOptionIds: [],
     }));
 
-    const now = new Date().toISOString();
+    const nowMs = Date.now();
+    const now = new Date(nowMs).toISOString();
+    const deadlineAt = config.timeLimitMinutes
+      ? new Date(nowMs + config.timeLimitMinutes * 60_000).toISOString()
+      : undefined;
     const subjectTitle =
       config.subject === 'all'
         ? config.stage && config.stage !== 'all'
@@ -196,21 +316,118 @@ export class QuizService {
         : 'all';
 
     const attempt: AttemptRecord = {
-      id: `attempt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+      id: `attempt_${nowMs}_${Math.random().toString(36).substring(2, 9)}`,
       profileId,
       mode: config.mode,
-      title: `${subjectTitle} ${modeTitle}`,
+      title: config.customTitle || `${subjectTitle} ${modeTitle}`,
       subjectFilter: config.subject,
       examStage: derivedStage,
       topicFilter: config.topics,
       subtopicFilter: config.subtopics,
       difficultyFilter: config.difficulty,
       timeLimitMinutes: config.timeLimitMinutes,
+      deadlineAt,
+      currentIndex: 0,
+      sessionSeed: seed,
+      practiceModeId: config.practiceModeId,
+      isStrictExam: config.mode === 'exam' && Boolean(config.timeLimitMinutes),
+      pauseAllowed: config.mode !== 'exam',
       startedAt: now,
       totalQuestions: items.length,
       timeSpentSeconds: 0,
       isCompleted: false,
       items,
+    };
+
+    await questionRepository.saveAttempt(profileId, attempt);
+    return attempt;
+  }
+
+  /**
+   * Generates a reserved unseen mock exam strictly from the isolated holdout bank.
+   * Refuses cross-subject substitution and tracks first-exposure vs repeat status.
+   */
+  public static async createReservedMockAttempt(
+    profileId: ProfileId,
+    blueprint: ExamPaperBlueprint,
+    mockSetId: MockSetId,
+    options?: { randomizeOptions?: boolean; seed?: number }
+  ): Promise<AttemptRecord> {
+    const reservedAll = await questionRepository.getReservedMockQuestions(mockSetId);
+    if (reservedAll.length === 0) {
+      throw new Error(
+        `Reserved Mock ${mockSetId.toUpperCase()} question bank is not populated yet. Use bank-based mock papers until verified holdout questions are added.`
+      );
+    }
+
+    const seed = options?.seed ?? (Date.now() & 0x7fffffff);
+    const rng = createSeededRandom(seed);
+    const selectedQuestions: Question[] = [];
+    const usedIds = new Set<string>();
+    const shortfalls: string[] = [];
+    const pools: { subject: Subject; needed: number; pool: Question[] }[] = [];
+
+    for (const alloc of blueprint.allocations) {
+      const pool = this.dedupeQuestions(
+        reservedAll.filter((q) => matchesSubjectFilter(q.subject, alloc.subject))
+      ).filter((q) => !usedIds.has(q.question_id));
+      if (pool.length < alloc.count) {
+        shortfalls.push(`${getSubjectShortTitle(alloc.subject)}: need ${alloc.count}, available ${pool.length}`);
+      } else {
+        pools.push({ subject: alloc.subject, needed: alloc.count, pool });
+      }
+    }
+
+    if (shortfalls.length > 0) {
+      throw new Error(
+        `Reserved ${mockSetId.toUpperCase()} cannot build ${blueprint.code} without cross-subject substitution: ${shortfalls.join('; ')}.`
+      );
+    }
+
+    for (const entry of pools) {
+      for (const q of this.shuffle(entry.pool, rng).slice(0, entry.needed)) {
+        usedIds.add(q.question_id);
+        selectedQuestions.push(q);
+      }
+    }
+
+    const meta = await questionRepository.getProfileMeta(profileId);
+    const alreadyExposed = (meta?.exposedMockSets || []).includes(mockSetId);
+    const nowMs = Date.now();
+    const attempt: AttemptRecord = {
+      id: `mock_${mockSetId}_${nowMs}_${Math.random().toString(36).substring(2, 8)}`,
+      profileId,
+      mode: 'exam',
+      title: `${blueprint.title} (${mockSetId.toUpperCase()})`,
+      subjectFilter: blueprint.allocations.length === 1 ? blueprint.allocations[0].subject : 'all',
+      examStage: blueprint.stage,
+      paperId: blueprint.id,
+      paperCode: blueprint.code,
+      paperAllocations: blueprint.allocations,
+      isCombinedMock: blueprint.isCombined,
+      isReservedMock: true,
+      mockSetId,
+      isFirstExposureMock: !alreadyExposed,
+      isStrictExam: true,
+      pauseAllowed: false,
+      timeLimitMinutes: blueprint.timeLimitMinutes,
+      deadlineAt: new Date(nowMs + blueprint.timeLimitMinutes * 60_000).toISOString(),
+      currentIndex: 0,
+      sessionSeed: seed,
+      startedAt: new Date(nowMs).toISOString(),
+      totalQuestions: selectedQuestions.length,
+      timeSpentSeconds: 0,
+      isCompleted: false,
+      items: selectedQuestions.map((q, idx) => ({
+        questionId: q.question_id,
+        originalQuestion: q,
+        displayOptions: this.prepareDisplayOptions(q.options, options?.randomizeOptions ?? false, rng),
+        selectedOptionId: null,
+        isMarkedForReview: false,
+        timeSpentSeconds: 0,
+        visited: idx === 0,
+        eliminatedOptionIds: [],
+      })),
     };
 
     await questionRepository.saveAttempt(profileId, attempt);
@@ -284,17 +501,20 @@ export class QuizService {
       selectedQuestions.push(...picked);
     }
 
-    const items: QuizQuestionItem[] = selectedQuestions.map((q) => ({
+    const nowMs = Date.now();
+    const items: QuizQuestionItem[] = selectedQuestions.map((q, idx) => ({
       questionId: q.question_id,
       originalQuestion: q,
       displayOptions: this.prepareDisplayOptions(q.options, randomizeOptions),
       selectedOptionId: null,
       isMarkedForReview: false,
       timeSpentSeconds: 0,
+      visited: idx === 0,
+      eliminatedOptionIds: [],
     }));
 
     const attempt: AttemptRecord = {
-      id: `attempt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+      id: `attempt_${nowMs}_${Math.random().toString(36).substring(2, 9)}`,
       profileId,
       mode: 'exam',
       title: blueprint.title,
@@ -306,7 +526,11 @@ export class QuizService {
       isCombinedMock: blueprint.isCombined,
       difficultyFilter: difficulty,
       timeLimitMinutes: blueprint.timeLimitMinutes,
-      startedAt: new Date().toISOString(),
+      deadlineAt: new Date(nowMs + blueprint.timeLimitMinutes * 60_000).toISOString(),
+      currentIndex: 0,
+      isStrictExam: true,
+      pauseAllowed: false,
+      startedAt: new Date(nowMs).toISOString(),
       totalQuestions: items.length,
       timeSpentSeconds: 0,
       isCompleted: false,
@@ -479,32 +703,70 @@ export class QuizService {
   }
 
   /**
-   * Finalizes an attempt submission safely, guarding against duplicate submits
+   * Finalizes an attempt submission safely, guarding against duplicate submits or expiry races.
+   * Automatically updates Spaced Repetition & Error Notebook records.
    */
-  public static async submitAttempt(profileId: ProfileId, attemptId: string): Promise<AttemptRecord> {
-    const attempt = await questionRepository.getAttemptById(profileId, attemptId);
-    if (!attempt) {
-      throw new Error(`Attempt ${attemptId} not found for profile ${profileId}`);
+  public static async submitAttempt(
+    profileId: ProfileId,
+    attemptId: string,
+    options?: { submittedVia?: 'manual' | 'timeout' }
+  ): Promise<AttemptRecord> {
+    const lockKey = `${profileId}::${attemptId}`;
+    const existingLock = this.submitLocks.get(lockKey);
+    if (existingLock) return existingLock;
+
+    const task = (async () => {
+      const attempt = await questionRepository.getAttemptById(profileId, attemptId);
+      if (!attempt) {
+        throw new Error(`Attempt ${attemptId} not found for profile ${profileId}`);
+      }
+
+      if (attempt.isCompleted) {
+        return attempt; // Safe idempotent return
+      }
+
+      const score = this.calculateScore(attempt);
+
+      attempt.isCompleted = true;
+      attempt.submittedAt = new Date().toISOString();
+      attempt.submittedVia = options?.submittedVia || 'manual';
+      attempt.score = {
+        rawScore: score.rawScore,
+        total: score.total,
+        accuracyPct: score.accuracyPct,
+        correctCount: score.correctCount,
+        incorrectCount: score.incorrectCount,
+        unansweredCount: score.unansweredCount,
+      };
+
+      await questionRepository.saveAttempt(profileId, attempt);
+
+      // Mark reserved mock set as exposed for this profile after submission
+      if (attempt.isReservedMock && attempt.mockSetId) {
+        const meta = await questionRepository.getProfileMeta(profileId);
+        const prev = meta?.exposedMockSets || [];
+        if (!prev.includes(attempt.mockSetId)) {
+          await questionRepository.saveProfileMeta(profileId, {
+            exposedMockSets: [...prev, attempt.mockSetId],
+          });
+        }
+      }
+
+      // Update Spaced Repetition & Error Notebook (best-effort; never fail submission)
+      try {
+        await SpacedRepetitionService.recordAttemptResults(profileId, attempt);
+      } catch (err) {
+        console.warn('SRS/Mistake update warning after submit:', err);
+      }
+
+      return attempt;
+    })();
+
+    this.submitLocks.set(lockKey, task);
+    try {
+      return await task;
+    } finally {
+      this.submitLocks.delete(lockKey);
     }
-
-    if (attempt.isCompleted) {
-      return attempt; // Safe idempotent return
-    }
-
-    const score = this.calculateScore(attempt);
-
-    attempt.isCompleted = true;
-    attempt.submittedAt = new Date().toISOString();
-    attempt.score = {
-      rawScore: score.rawScore,
-      total: score.total,
-      accuracyPct: score.accuracyPct,
-      correctCount: score.correctCount,
-      incorrectCount: score.incorrectCount,
-      unansweredCount: score.unansweredCount,
-    };
-
-    await questionRepository.saveAttempt(profileId, attempt);
-    return attempt;
   }
 }

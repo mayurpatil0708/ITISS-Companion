@@ -1,0 +1,333 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "generatedAt": "2026-10-25T12:00:00+00:00",
+  "summary": {
+    "totalRawFiles": 217,
+    "totalRawQuestionOccurrences": 13516,
+    "rawExtractedFiles": 214,
+    "rawExtractedOccurrences": 13070,
+    "seedFiles": 3,
+    "seedOccurrences": 446,
+    "canonicalUniqueQuestionsInConsolidatedV2": 8208,
+    "duplicateOccurrencesMerged": 5308,
+    "exactDuplicateGroups": 1518,
+    "conflictingAnswerGroups": 2,
+    "activeRuntimeQuestionsInFinal": 7783,
+    "reviewOrQuarantinedQuestions": 425,
+    "overallDifficultyDistribution": {
+      "unassigned": 7337,
+      "intermediate": 218,
+      "foundational": 91,
+      "advanced": 137
+    },
+    "overallOptionCountDistribution": {
+      "4": 7254,
+      "2": 87,
+      "3": 326,
+      "5": 67,
+      "84": 1,
+      "8": 20,
+      "6": 17,
+      "7": 11
+    }
+  },
+  "rawExtractedByFolder": {
+    "cosa": {
+      "fileCount": 77,
+      "recordCount": 4416
+    },
+    "fcn": {
+      "fileCount": 61,
+      "recordCount": 3606
+    },
+    "iimd": {
+      "fileCount": 47,
+      "recordCount": 2857
+    },
+    "pc": {
+      "fileCount": 29,
+      "recordCount": 2191
+    }
+  },
+  "seedFilesBreakdown": {
+    "linux": 204,
+    "windows": 218,
+    "cross_platform": 24
+  },
+  "consolidatedV2CanonicalBySubject": {
+    "cosa": 2881,
+    "fundamental-computer-networks": 2221,
+    "programming-concepts": 1755,
+    "it-infrastructure-devops": 1351
+  },
+  "modules": {
+    "fundamental-computer-networks": {
+      "moduleId": "fundamental-computer-networks",
+      "moduleName": "Fundamental of Computer Networks",
+      "moduleCode": "FCN",
+      "activeQuestionCount": 2103,
+      "topicCount": 8,
+      "subtopicCount": 24,
+      "difficultyDistribution": {
+        "unassigned": 2081,
+        "intermediate": 10,
+        "foundational": 5,
+        "advanced": 7
+      },
+      "optionCountDistribution": {
+        "4": 2087,
+        "2": 4,
+        "3": 5,
+        "5": 5,
+        "84": 1,
+        "8": 1
+      },
+      "answerKeyDistribution": {
+        "A": 614,
+        "D": 147,
+        "C": 627,
+        "B": 714,
+        "H": 1
+      },
+      "topics": {
+        "Data Link Layer & Switching": 379,
+        "Transport Layer Protocols": 372,
+        "Physical Layer & Cabling": 280,
+        "IP Addressing & Subnetting": 279,
+        "Network Layer & Routing": 237,
+        "Network Models & Architecture": 225,
+        "Network Security, Diagnostics & WAN": 182,
+        "Application Layer Services & Protocols": 149
+      },
+      "subtopics": {
+        "Transport Layer Protocols -> TCP Three-Way Handshake, Teardown & Reliability": 303,
+        "Physical Layer & Cabling -> Signaling, Bandwidth, 10Base2/10BaseT & Hubs/Repeaters": 259,
+        "Network Layer & Routing -> Routing Protocols (RIP, OSPF, EIGRP, BGP)": 210,
+        "Network Models & Architecture -> OSI 7-Layer Model Functions & Protocols": 173,
+        "Data Link Layer & Switching -> VLANs, 802.1Q Trunking, VTP & Spanning Tree (STP)": 166,
+        "Data Link Layer & Switching -> Switch Operation, Learning & Collision vs Broadcast Domains": 139,
+        "IP Addressing & Subnetting -> IPv6 Architecture, 128-bit Addressing & Transition": 131,
+        "IP Addressing & Subnetting -> Subnet Masks, VLSM & Broadcast Calculations": 110,
+        "Data Link Layer & Switching -> Ethernet IEEE 802.3 Frame & MAC Addressing": 74,
+        "Network Security, Diagnostics & WAN -> NAT/PAT (Static, Dynamic, Overload) & Firewalls": 72,
+        "Application Layer Services & Protocols -> Domain Name System (DNS Hierarchy, Records)": 54,
+        "Network Models & Architecture -> TCP/IP 4-Layer Architecture & PDU Encapsulation": 52,
+        "Transport Layer Protocols -> Flow Control, Sliding Window & UDP Datagrams": 49,
+        "Network Security, Diagnostics & WAN -> WAN Protocols (PPP, HDLC, Frame Relay, Token Ring 802.5)": 48,
+        "Network Security, Diagnostics & WAN -> Wireless LANs (IEEE 802.11 Standards, WPA/WPA2, RADIUS)": 46,
+        "IP Addressing & Subnetting -> IPv4 Classes, Private Addressing & CIDR": 38,
+        "Application Layer Services & Protocols -> Dynamic Host Configuration Protocol (DHCP DORA)": 36,
+        "Application Layer Services & Protocols -> Management & Sync Protocols (SNMP, NTP, Syslog)": 34,
+        "Application Layer Services & Protocols -> Web & Email Protocols (HTTP, HTTPS, SMTP, POP3, IMAP)": 25,
+        "Physical Layer & Cabling -> Guided Media (UTP Cat5/Cat6, Single/Multi-mode Fiber)": 21,
+        "Transport Layer Protocols -> Well-Known Port Numbers & Socket Programming": 20,
+        "Network Security, Diagnostics & WAN -> Diagnostics (ICMP, ping, traceroute, netstat, arp)": 16,
+        "Network Layer & Routing -> IP Header Fields (TTL, DF/MF, Protocol)": 14,
+        "Network Layer & Routing -> Static Routing, Administrative Distance & Forwarding": 13
+      }
+    },
+    "cosa": {
+      "moduleId": "cosa",
+      "moduleName": "Concepts of Operating System and Administration",
+      "moduleCode": "COSA",
+      "activeQuestionCount": 2680,
+      "topicCount": 8,
+      "subtopicCount": 22,
+      "difficultyDistribution": {
+        "unassigned": 2262,
+        "foundational": 85,
+        "intermediate": 206,
+        "advanced": 127
+      },
+      "optionCountDistribution": {
+        "4": 2592,
+        "5": 22,
+        "3": 38,
+        "2": 27,
+        "6": 1
+      },
+      "answerKeyDistribution": {
+        "D": 355,
+        "B": 875,
+        "C": 768,
+        "A": 681,
+        "E": 1
+      },
+      "topics": {
+        "Linux Process & Service Management": 1417,
+        "Linux Basics & Command Line Interface": 399,
+        "Windows Group Policy & Administration": 190,
+        "Operating System Architecture & Concurrency": 177,
+        "Linux Storage & File Systems": 171,
+        "Windows Server & Active Directory": 145,
+        "Linux User Management & Network Services": 127,
+        "Linux Permissions & Security": 54
+      },
+      "subtopics": {
+        "Linux Process & Service Management -> Task Scheduling (cron, crontab, at)": 1273,
+        "Linux Basics & Command Line Interface -> Shell Navigation & Core CLI Commands": 277,
+        "Windows Server & Active Directory -> Active Directory Domain Services, Forests, Trees & Trusts": 145,
+        "Linux Process & Service Management -> Systemd Architecture, systemctl & journalctl": 115,
+        "Linux Basics & Command Line Interface -> Text Processing (grep, sed, awk, cut, sort)": 110,
+        "Linux User Management & Network Services -> Network Services (SSH, DNS/BIND, NFS, Samba, Apache, Squid)": 103,
+        "Linux Storage & File Systems -> File Systems (ext4, XFS), mkfs & /etc/fstab Mounting": 99,
+        "Operating System Architecture & Concurrency -> Kernel Architecture (Monolithic, Microkernel, Hybrid) & System Calls": 95,
+        "Windows Group Policy & Administration -> PowerShell Administration & Windows Management": 93,
+        "Windows Group Policy & Administration -> Group Policy Objects (GPO), gpmc.msc, gpedit.msc & RSOP": 63,
+        "Linux Storage & File Systems -> Disk Partitioning (fdisk, parted, MBR/GPT)": 45,
+        "Operating System Architecture & Concurrency -> CPU Scheduling Algorithms (FCFS, SJF, Round Robin, Priority)": 44,
+        "Linux Permissions & Security -> File Mode Bits, chmod & umask": 39,
+        "Windows Group Policy & Administration -> Windows Storage, NTFS Permissions & EFS": 34,
+        "Linux Process & Service Management -> Process Lifecycle, PIDs, Signals & Job Control": 29,
+        "Linux Storage & File Systems -> Logical Volume Manager (LVM) & Software RAID": 27,
+        "Linux User Management & Network Services -> User & Group Administration, /etc/passwd & /etc/shadow": 24,
+        "Operating System Architecture & Concurrency -> Virtual Memory, Paging, Page Faults & Segmentation": 19,
+        "Operating System Architecture & Concurrency -> Concurrency, Deadlocks, Mutexes & Synchronization": 19,
+        "Linux Basics & Command Line Interface -> I/O Redirection, Pipes & Environment Variables": 12,
+        "Linux Permissions & Security -> ACLs & SELinux Security Contexts": 11,
+        "Linux Permissions & Security -> Ownership, chown, chgrp & Special Permissions (SUID, SGID, Sticky)": 4
+      }
+    },
+    "programming-concepts": {
+      "moduleId": "programming-concepts",
+      "moduleName": "Programming Concepts",
+      "moduleCode": "PC",
+      "activeQuestionCount": 1734,
+      "topicCount": 8,
+      "subtopicCount": 18,
+      "difficultyDistribution": {
+        "unassigned": 1730,
+        "intermediate": 1,
+        "advanced": 3
+      },
+      "optionCountDistribution": {
+        "4": 1609,
+        "2": 42,
+        "5": 37,
+        "3": 45,
+        "8": 1
+      },
+      "answerKeyDistribution": {
+        "A": 569,
+        "C": 415,
+        "D": 245,
+        "B": 504,
+        "E": 1
+      },
+      "topics": {
+        "SQL Queries & DDL/DML": 429,
+        "Python Advanced & Object-Oriented": 386,
+        "C Language Fundamentals": 351,
+        "Python Language Essentials": 227,
+        "Database Management Systems & Relational Model": 156,
+        "C Structures & File Systems": 90,
+        "Database Design, Normalization & Transactions": 84,
+        "C Arrays, Pointers & Memory": 11
+      },
+      "subtopics": {
+        "C Language Fundamentals -> C Syntax, Data Types, Operators, Precedence & I/O": 346,
+        "Python Advanced & Object-Oriented -> Functions, *args, **kwargs, Lambdas & Scope": 314,
+        "SQL Queries & DDL/DML -> Data Manipulation Language & Queries (SELECT, WHERE, GROUP BY, HAVING)": 262,
+        "SQL Queries & DDL/DML -> Joins (Inner, Outer, Cross), Subqueries & Views": 144,
+        "Python Language Essentials -> Sets, Dictionaries & String Manipulation": 123,
+        "Python Language Essentials -> Sequence Types, Lists, Tuples & Slicing": 104,
+        "Database Management Systems & Relational Model -> Database Architecture, Schemas & Entity-Relationship (ER) Modeling": 100,
+        "C Structures & File Systems -> Structures, Unions, Typedef & Bit Fields": 90,
+        "Database Management Systems & Relational Model -> Relational Model, Keys (Primary, Foreign, Candidate) & Relational Algebra": 56,
+        "Database Design, Normalization & Transactions -> Concurrency Control, Locking Protocols & Indexing (B-Trees)": 49,
+        "Python Advanced & Object-Oriented -> Object-Oriented Programming (Classes, Inheritance, Polymorphism)": 42,
+        "Python Advanced & Object-Oriented -> Modules, Packages & Exception Handling": 30,
+        "Database Design, Normalization & Transactions -> Transaction Processing, ACID Properties & Serializability": 27,
+        "SQL Queries & DDL/DML -> Data Definition Language (CREATE, ALTER, DROP)": 23,
+        "Database Design, Normalization & Transactions -> Functional Dependencies & Normal Forms (1NF, 2NF, 3NF, BCNF)": 8,
+        "C Arrays, Pointers & Memory -> Pointers, Pointer Arithmetic & Pass by Reference": 7,
+        "C Language Fundamentals -> Control Flow (if-else, switch, for, while, do-while)": 5,
+        "C Arrays, Pointers & Memory -> Single & Multi-dimensional Arrays, String Handling": 4
+      }
+    },
+    "it-infrastructure-devops": {
+      "moduleId": "it-infrastructure-devops",
+      "moduleName": "IT Infrastructure Management & DevOps",
+      "moduleCode": "IIMD",
+      "activeQuestionCount": 1266,
+      "topicCount": 10,
+      "subtopicCount": 24,
+      "difficultyDistribution": {
+        "unassigned": 1264,
+        "intermediate": 1,
+        "foundational": 1
+      },
+      "optionCountDistribution": {
+        "4": 966,
+        "3": 238,
+        "8": 18,
+        "2": 14,
+        "6": 16,
+        "7": 11,
+        "5": 3
+      },
+      "answerKeyDistribution": {
+        "D": 219,
+        "C": 232,
+        "B": 307,
+        "A": 473,
+        "F": 11,
+        "E": 10,
+        "H": 7,
+        "G": 7
+      },
+      "topics": {
+        "Data Center Infrastructure & Storage": 370,
+        "Cloud Computing Architecture & AWS": 218,
+        "ITIL Core Concepts & Service Strategy": 138,
+        "ITIL Service Design": 131,
+        "ITIL Service Transition": 131,
+        "ITIL Service Operation & Improvement": 111,
+        "DevOps Methodologies & CI/CD": 68,
+        "Containers & Orchestration": 40,
+        "Configuration Management & Infrastructure as Code": 30,
+        "Version Control with Git": 29
+      },
+      "subtopics": {
+        "Data Center Infrastructure & Storage -> Data Center Facilities, Power Systems (UPS, PDU) & HVAC Cooling": 343,
+        "Cloud Computing Architecture & AWS -> Cloud Models (IaaS, PaaS, SaaS, Public, Private, Hybrid)": 142,
+        "ITIL Service Transition -> Release and Deployment Management": 82,
+        "ITIL Core Concepts & Service Strategy -> Service Strategy, Service Portfolio & Financial/Demand Management": 79,
+        "ITIL Service Design -> Service Level Management (SLAs, OLAs, Underpinning Contracts)": 75,
+        "ITIL Core Concepts & Service Strategy -> ITIL Lifecycle Foundations, Service Value & Business Alignment": 59,
+        "ITIL Service Operation & Improvement -> Incident Management (Impact, Urgency, Priority) & Problem Management": 54,
+        "Cloud Computing Architecture & AWS -> Virtualization Technologies (Type 1 & Type 2 Hypervisors)": 40,
+        "DevOps Methodologies & CI/CD -> DevOps Culture, Principles & Continuous Delivery Pipelines": 38,
+        "ITIL Service Design -> Four Ps (People, Processes, Products, Partners) & Service Design Package": 37,
+        "Cloud Computing Architecture & AWS -> AWS Cloud Infrastructure (EC2, S3, VPC, Security Groups)": 36,
+        "ITIL Service Operation & Improvement -> Continual Service Improvement (7-Step Process), Deming Cycle & RACI Matrix": 32,
+        "DevOps Methodologies & CI/CD -> Jenkins Automation Server, Jobs, Plugins & Jenkinsfile Pipelines": 30,
+        "Version Control with Git -> Distributed Version Control, Commits, Staging & Repository Operations": 29,
+        "ITIL Service Transition -> Service Asset and Configuration Management (SACM, CMDB)": 27,
+        "ITIL Service Operation & Improvement -> Event Management, Request Fulfillment & Service Desk Functions": 25,
+        "Containers & Orchestration -> Container Concepts, Docker Architecture & Dockerfiles": 24,
+        "ITIL Service Transition -> Change Management, Types of Changes & ECAB": 22,
+        "Configuration Management & Infrastructure as Code -> Ansible Architecture, Inventory, Modules & YAML Playbooks": 19,
+        "ITIL Service Design -> Availability, Capacity & IT Service Continuity Management": 19,
+        "Data Center Infrastructure & Storage -> RAID Levels (0, 1, 5, 6, 10), Tape Drives & Disaster Recovery": 18,
+        "Containers & Orchestration -> Kubernetes Architecture (Control Plane, Worker Nodes, Pods, Deployments)": 16,
+        "Configuration Management & Infrastructure as Code -> Configuration Management Principles & Infrastructure as Code": 11,
+        "Data Center Infrastructure & Storage -> Storage Architecture (DAS, NAS, SAN, iSCSI)": 9
+      }
+    }
+  },
+  "cLanguageAnomalyAudit": {
+    "totalQuestionsInCCategories": 452,
+    "topics": {
+      "C Language Fundamentals": 351,
+      "C Structures & File Systems": 90,
+      "C Arrays, Pointers & Memory": 11
+    },
+    "actualCSyntaxQuestions": 1,
+    "misclassifiedPythonQuestions": 52,
+    "misclassifiedDBMSQuestions": 135,
+    "misclassifiedOSQuestions": 18,
+    "misclassifiedNetworkingQuestions": 42,
+    "misclassifiedOther": 204
+  }
+}

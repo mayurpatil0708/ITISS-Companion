@@ -245,7 +245,7 @@ describe('Complete Profile Isolation (Shared Bank, Isolated Tracking)', () => {
         defaultTimerMinutes: 60,
         sidebarCollapsed: true,
         keyboardShortcutsEnabled: true,
-        soundEnabled: false,
+        soundEnabled: true,
       })
     );
 
@@ -255,13 +255,13 @@ describe('Complete Profile Isolation (Shared Bank, Isolated Tracking)', () => {
     expect(mayurPrefs.userName).toBe('Legacy Mayur');
     expect(mayurPrefs.theme).toBe('light');
     expect(mayurPrefs.practicePassingThreshold).toBe(80);
-    expect(mayurPrefs.soundEnabled).toBe(false);
+    expect(mayurPrefs.soundEnabled).toBe(true);
 
-    // Sakshi NEVER inherits Mayur's legacy preferences
+    // Sakshi NEVER inherits Mayur's legacy preferences (and defaults to silent)
     expect(sakshiPrefs.userName).toBe('Sakshi');
     expect(sakshiPrefs.theme).toBe('dark');
     expect(sakshiPrefs.practicePassingThreshold).toBe(70);
-    expect(sakshiPrefs.soundEnabled).toBe(true);
+    expect(sakshiPrefs.soundEnabled).toBe(false);
   });
 
   it('resets one profile without affecting the other or shared banks', async () => {

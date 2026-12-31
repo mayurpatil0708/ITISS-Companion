@@ -22,6 +22,7 @@ import { Button } from '@/components/common/Button';
 export const LoginPage: React.FC = () => {
   const {
     login,
+    authMode,
     isAuthenticated,
     isAuthReady,
     isSigningIn,
@@ -328,9 +329,17 @@ export const LoginPage: React.FC = () => {
             <div className="pt-4 border-t border-nexus-border/60 flex items-start gap-2.5 text-[11px] text-nexus-text-muted leading-relaxed">
               <Info className="w-3.5 h-3.5 flex-shrink-0 mt-0.5 text-nexus-text-muted" />
               <p>
-                Personal client-side profile gate for local study separation. Study progress is stored
-                independently in this browser on this device (no cloud sync). Do not rely on client-side
-                passwords for sensitive data security.
+                {authMode === 'supabase' ? (
+                  <>
+                    Authenticated via <strong>Supabase Auth</strong> with Row Level Security for cross-device sync.
+                    Local IndexedDB caches progress for offline studying.
+                  </>
+                ) : (
+                  <>
+                    Local profile gate for personal study separation (passwords hashed client-side, never bundled in plaintext).
+                    Study progress is stored independently per profile in this browser. Configure optional Supabase Auth for stronger server-side security and cloud sync.
+                  </>
+                )}
               </p>
             </div>
           </div>

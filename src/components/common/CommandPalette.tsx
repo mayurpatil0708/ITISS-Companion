@@ -2,9 +2,6 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Search,
-  Terminal,
-  Server,
-  Layers,
   FolderTree,
   RotateCcw,
   BarChart3,
@@ -19,15 +16,22 @@ import {
   ShieldCheck,
   ClipboardCheck,
   Key,
+  CalendarDays,
+  Target,
+  NotebookPen,
+  ListChecks,
+  Settings,
+  AlertOctagon,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTheme } from '@/context/ThemeContext';
-import { Question } from '@/types';
+import { PersonalNoteRecord, Question } from '@/types';
 import { questionRepository } from '@/services/storage/indexeddb.repository';
+import { isReservedMockQuestion } from '@/data/subject-registry';
 
 interface CommandItem {
   id: string;
-  category: 'Actions' | 'Navigation' | 'Questions' | 'Preferences';
+  category: 'Actions' | 'Navigation' | 'Topics' | 'Notes' | 'Questions' | 'Preferences';
   title: string;
   description?: string;
   icon: React.ReactNode;
@@ -36,271 +40,358 @@ interface CommandItem {
 }
 
 export const CommandPalette: React.FC = () => {
-  const { commandPaletteOpen, setCommandPaletteOpen, lastInProgressAttempt } = useApp();
+  const { profileId, commandPaletteOpen, setCommandPaletteOpen, lastInProgressAttempt } = useApp();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [questionResults, setQuestionResults] = useState<Question[]>([]);
+  const [noteResults, setNoteResults] = useState<PersonalNoteRecord[]>([]);
+  const [topicResults, setTopicResults] = useState<{ topic: string; subject: string }[]>([]);
   const [isSearching, setIsSearching] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
 
-  // Focus input when opened
+  const inputRef = useRef<HTMLInputElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
     if (commandPaletteOpen) {
+      previousFocusRef.current = document.activeElement as HTMLElement | null;
       setQuery('');
       setSelectedIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 50);
+      setTimeout(() => inputRef.current?.focus(), 40);
+    } else if (previousFocusRef.current) {
+      previousFocusRef.current.focus?.();
+      previousFocusRef.current = null;
     }
   }, [commandPaletteOpen]);
 
-  // Debounced search for questions
   useEffect(() => {
     if (!query.trim()) {
       setQuestionResults([]);
+      setNoteResults([]);
+      setTopicResults([]);
       setIsSearching(false);
       return;
     }
 
+    const qLower = query.trim().toLowerCase();
     const timer = setTimeout(async () => {
       setIsSearching(true);
       try {
-        const matches = await questionRepository.getQuestions({
-          searchQuery: query,
-          limit: 8,
-        });
-        setQuestionResults(matches);
+        const [matches, notes, topics] = await Promise.all([
+          questionRepository.getQuestions({
+            searchQuery: query,
+            excludeReservedMock: true, // NEVER expose reserved unseen mocks via search
+            limit: 6,
+          }),
+          questionRepository.getPersonalNotes(profileId),
+          questionRepository.getAllTopics(),
+        ]);
+
+        setQuestionResults(matches.filter((q) => !isReservedMockQuestion(q)));
+        setNoteResults(
+          notes
+            .filter(
+              (n) =>
+                n.title.toLowerCase().includes(qLower) ||
+                n.content.toLowerCase().includes(qLower) ||
+                n.tags.some((t) => t.toLowerCase().includes(qLower))
+            )
+            .slice(0, 4)
+        );
+        setTopicResults(
+          topics
+            .filter((t) => t.topic.toLowerCase().includes(qLower))
+            .slice(0, 4)
+            .map((t) => ({ topic: t.topic, subject: t.subject }))
+        );
       } catch (e) {
         console.error('Search error', e);
       } finally {
         setIsSearching(false);
       }
-    }, 150);
+    }, 160);
 
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [query, profileId]);
 
-  // Static action items
+  const close = () => setCommandPaletteOpen(false);
+
   const baseActions: CommandItem[] = [
     ...(lastInProgressAttempt
       ? [
           {
             id: 'resume_attempt',
             category: 'Actions' as const,
-            title: `Resume Attempt: ${lastInProgressAttempt.title}`,
-            description: `${lastInProgressAttempt.items.filter((i) => i.selectedOptionId).length} of ${lastInProgressAttempt.totalQuestions} questions answered`,
-            icon: <PlayCircle className="w-4 h-4 text-nexus-cyan" />,
+            title: `Resume: ${lastInProgressAttempt.title}`,
+            description: `${lastInProgressAttempt.items.filter((i) => i.selectedOptionId).length}/${lastInProgressAttempt.totalQuestions} answered`,
+            icon: <PlayCircle className="w-4 h-4 text-nexus-accent" />,
             onSelect: () => {
               navigate(`/quiz/${lastInProgressAttempt.id}`);
-              setCommandPaletteOpen(false);
+              close();
             },
             shortcut: 'Enter',
           },
         ]
       : []),
     {
-      id: 'start_practice',
-      category: 'Actions',
-      title: 'Practice Configuration',
-      description: 'Configure custom practice session with filters & topics',
+      id: 'nav_dashboard',
+      category: 'Navigation',
+      title: 'Dashboard',
+      description: 'Personalized CCEE-first workspace & priority actions',
       icon: <Sparkles className="w-4 h-4 text-nexus-accent" />,
       onSelect: () => {
-        navigate('/practice');
-        setCommandPaletteOpen(false);
+        navigate('/');
+        close();
       },
     },
     {
-      id: 'practice_linux',
-      category: 'Actions',
-      title: 'Practice: Linux & Operating Systems Bank',
-      description: 'Start targeted practice on Linux process, I/O, storage & networking',
-      icon: <Terminal className="w-4 h-4 text-indigo-400" />,
+      id: 'nav_planner',
+      category: 'Navigation',
+      title: "Today's Study Plan & Calendar",
+      description: 'Feasibility-aware daily schedule and rest-day planning',
+      icon: <CalendarDays className="w-4 h-4 text-nexus-accent" />,
       onSelect: () => {
-        navigate('/practice/linux');
-        setCommandPaletteOpen(false);
+        navigate('/planner');
+        close();
       },
     },
     {
-      id: 'practice_windows',
+      id: 'nav_adaptive',
       category: 'Actions',
-      title: 'Practice: Windows Server Bank',
-      description: 'Practice Active Directory, Group Policy, PowerShell & Hyper-V',
-      icon: <Server className="w-4 h-4 text-cyan-400" />,
+      title: 'Adaptive Practice Setup',
+      description: '15 intelligent practice modes & saved presets',
+      icon: <Sparkles className="w-4 h-4 text-nexus-cyan" />,
       onSelect: () => {
-        navigate('/practice/windows');
-        setCommandPaletteOpen(false);
+        navigate('/ccee/adaptive');
+        close();
       },
     },
     {
-      id: 'practice_cross',
-      category: 'Actions',
-      title: 'Practice: Cross-platform Bank',
-      description: 'AD realm joining, SSSD, Kerberos, NFS/SMB interop',
-      icon: <Layers className="w-4 h-4 text-emerald-400" />,
+      id: 'nav_readiness',
+      category: 'Navigation',
+      title: 'CCEE Exam Readiness',
+      description: 'Paper-wise ITISS05, ITISS06, ITISS07 readiness breakdown',
+      icon: <Target className="w-4 h-4 text-nexus-accent" />,
       onSelect: () => {
-        navigate('/practice/cross-platform');
-        setCommandPaletteOpen(false);
+        navigate('/ccee/readiness');
+        close();
       },
     },
     {
-      id: 'practice_ccee_ndc',
+      id: 'nav_mock_ccee',
       category: 'Actions',
-      title: 'Practice: Network Defense & Countermeasures (CCEE)',
-      description: 'ITISS05 syllabus-based practice bank (300 MCQs)',
-      icon: <ShieldAlert className="w-4 h-4 text-emerald-400" />,
+      title: 'CCEE Mock Examinations',
+      description: 'ITISS05, ITISS06, ITISS07, 120-Q full sim & reserved holdout sets',
+      icon: <FileText className="w-4 h-4 text-emerald-400" />,
       onSelect: () => {
-        navigate('/ccee/ndc/practice');
-        setCommandPaletteOpen(false);
+        navigate('/ccee/exam');
+        close();
       },
     },
     {
-      id: 'practice_ccee_ca',
-      category: 'Actions',
-      title: 'Practice: Compliance Audit (CCEE)',
-      description: 'ITISS05 syllabus-based practice bank (140 MCQs)',
-      icon: <ClipboardCheck className="w-4 h-4 text-amber-400" />,
+      id: 'nav_revision',
+      category: 'Navigation',
+      title: 'Revision Center (SRS)',
+      description: 'Spaced repetition due queue and 14-day workload',
+      icon: <RotateCcw className="w-4 h-4 text-nexus-accent" />,
       onSelect: () => {
-        navigate('/ccee/ca/practice');
-        setCommandPaletteOpen(false);
+        navigate('/revision');
+        close();
+      },
+    },
+    {
+      id: 'nav_errors',
+      category: 'Navigation',
+      title: 'Error Notebook & Bookmarks',
+      description: 'Mistake root-cause classification and saved items',
+      icon: <AlertOctagon className="w-4 h-4 text-nexus-error" />,
+      onSelect: () => {
+        navigate('/error-notebook');
+        close();
+      },
+    },
+    {
+      id: 'nav_notes',
+      category: 'Navigation',
+      title: 'Personal Notes & Quick Revision Library',
+      description: 'Markdown notes and 13 curated CCEE reference sheets',
+      icon: <NotebookPen className="w-4 h-4 text-nexus-accent" />,
+      onSelect: () => {
+        navigate('/notes');
+        close();
+      },
+    },
+    {
+      id: 'nav_syllabus',
+      category: 'Navigation',
+      title: 'Syllabus Tracker',
+      description: 'Session-wise coverage and manual study checklists',
+      icon: <ListChecks className="w-4 h-4 text-nexus-accent" />,
+      onSelect: () => {
+        navigate('/syllabus');
+        close();
       },
     },
     {
       id: 'practice_ccee_sc',
       category: 'Actions',
-      title: 'Practice: Security Concepts (CCEE)',
-      description: 'ITISS06 syllabus-based practice bank (400 MCQs)',
+      title: 'Subject: Security Concepts (CCEE)',
+      description: 'ITISS06 · 400 practice MCQs',
       icon: <ShieldCheck className="w-4 h-4 text-teal-400" />,
       onSelect: () => {
         navigate('/ccee/sc/practice');
-        setCommandPaletteOpen(false);
+        close();
       },
     },
     {
-      id: 'practice_ccee_cf',
+      id: 'practice_ccee_ndc',
       category: 'Actions',
-      title: 'Practice: Cyber Forensics (CCEE)',
-      description: 'ITISS07 syllabus-based practice bank (160 MCQs)',
-      icon: <Search className="w-4 h-4 text-rose-400" />,
+      title: 'Subject: Network Defense & Countermeasures (CCEE)',
+      description: 'ITISS05 · 300 practice MCQs',
+      icon: <ShieldAlert className="w-4 h-4 text-emerald-400" />,
       onSelect: () => {
-        navigate('/ccee/cf/practice');
-        setCommandPaletteOpen(false);
+        navigate('/ccee/ndc/practice');
+        close();
       },
     },
     {
       id: 'practice_ccee_pki',
       category: 'Actions',
-      title: 'Practice: Public Key Infrastructure (CCEE)',
-      description: 'ITISS07 syllabus-based practice bank (200 MCQs)',
+      title: 'Subject: Public Key Infrastructure (CCEE)',
+      description: 'ITISS07 · 200 practice MCQs',
       icon: <Key className="w-4 h-4 text-cyan-400" />,
       onSelect: () => {
         navigate('/ccee/pki/practice');
-        setCommandPaletteOpen(false);
+        close();
       },
     },
     {
-      id: 'mock_exam_ccee',
+      id: 'practice_ccee_cf',
       category: 'Actions',
-      title: 'CCEE Mock Papers (ITISS05 / 06 / 07 / 120-Q)',
-      description: 'Paper-pattern generated technical mock examinations',
-      icon: <FileText className="w-4 h-4 text-emerald-400" />,
+      title: 'Subject: Cyber Forensics (CCEE)',
+      description: 'ITISS07 · 160 practice MCQs',
+      icon: <Search className="w-4 h-4 text-rose-400" />,
       onSelect: () => {
-        navigate('/ccee/exam');
-        setCommandPaletteOpen(false);
+        navigate('/ccee/cf/practice');
+        close();
       },
     },
     {
-      id: 'mock_exam',
+      id: 'practice_ccee_ca',
       category: 'Actions',
-      title: 'Mock Examination',
-      description: 'Full timed examination mode with simulated exam scoring',
-      icon: <FileText className="w-4 h-4 text-amber-400" />,
+      title: 'Subject: Compliance Audit (CCEE)',
+      description: 'ITISS05 · 140 practice MCQs',
+      icon: <ClipboardCheck className="w-4 h-4 text-amber-400" />,
       onSelect: () => {
-        navigate('/exam');
-        setCommandPaletteOpen(false);
+        navigate('/ccee/ca/practice');
+        close();
       },
     },
     {
       id: 'nav_topics',
       category: 'Navigation',
-      title: 'Open Topic Explorer',
-      description: 'Browse complete CDAC syllabus hierarchy and subtopics',
+      title: 'Topic Explorer',
+      description: 'Browse topics and subtopics across CCEE & CMCE',
       icon: <FolderTree className="w-4 h-4 text-nexus-text-secondary" />,
       onSelect: () => {
-        navigate('/topics');
-        setCommandPaletteOpen(false);
-      },
-    },
-    {
-      id: 'nav_review',
-      category: 'Navigation',
-      title: 'Review Mistakes & Bookmarks',
-      description: 'Revisit missed questions and bookmarked technical items',
-      icon: <RotateCcw className="w-4 h-4 text-nexus-text-secondary" />,
-      onSelect: () => {
-        navigate('/review');
-        setCommandPaletteOpen(false);
+        navigate('/ccee/topics');
+        close();
       },
     },
     {
       id: 'nav_analytics',
       category: 'Navigation',
-      title: 'Performance Analytics',
-      description: 'Inspect accuracy, weak-area rankings, and study streak',
+      title: 'Study Analytics & Mock History',
+      description: 'Mastery, heatmap, confidence matrix & retention',
       icon: <BarChart3 className="w-4 h-4 text-nexus-text-secondary" />,
       onSelect: () => {
         navigate('/analytics');
-        setCommandPaletteOpen(false);
+        close();
       },
     },
     {
       id: 'nav_qb',
       category: 'Navigation',
-      title: 'Question Bank Manager',
-      description: 'Import JSON files, validate schemas, view raw records & export',
+      title: 'Question Bank & Quality Diagnostics',
+      description: 'Browse, export, import, validate, and inspect issues',
       icon: <Database className="w-4 h-4 text-nexus-text-secondary" />,
       onSelect: () => {
         navigate('/question-bank');
-        setCommandPaletteOpen(false);
+        close();
+      },
+    },
+    {
+      id: 'nav_settings',
+      category: 'Preferences',
+      title: 'Settings & Backups',
+      description: 'Targets, theme, reminders, backup preview, sync status',
+      icon: <Settings className="w-4 h-4 text-nexus-text-secondary" />,
+      onSelect: () => {
+        navigate('/settings');
+        close();
       },
     },
     {
       id: 'toggle_theme',
       category: 'Preferences',
-      title: `Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Theme`,
+      title: `Switch to ${theme === 'dark' ? 'Light Editorial' : 'Dark Cinema'} Theme`,
       description: `Currently using ${theme} mode`,
-      icon: theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-400" />,
+      icon: theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-nexus-accent" />,
       onSelect: () => {
         toggleTheme();
-        setCommandPaletteOpen(false);
+        close();
       },
     },
   ];
 
-  // Filter actions based on search query
-  const filteredActions = query.trim()
+  const qLower = query.trim().toLowerCase();
+  const filteredActions = qLower
     ? baseActions.filter(
         (a) =>
-          a.title.toLowerCase().includes(query.toLowerCase()) ||
-          (a.description && a.description.toLowerCase().includes(query.toLowerCase()))
+          a.title.toLowerCase().includes(qLower) ||
+          (a.description && a.description.toLowerCase().includes(qLower))
       )
     : baseActions;
 
-  // Question search items
-  const questionActionItems: CommandItem[] = questionResults.map((q) => ({
-    id: q.question_id,
-    category: 'Questions',
-    title: `${q.question_id}: ${q.question_text.slice(0, 75)}...`,
-    description: `${q.subject.toUpperCase()} • ${q.topic} • ${q.difficulty}`,
-    icon: <Bookmark className="w-4 h-4 text-nexus-accent" />,
+  const topicItems: CommandItem[] = topicResults.map((t, i) => ({
+    id: `topic_${i}_${t.topic}`,
+    category: 'Topics',
+    title: t.topic,
+    description: t.subject.toUpperCase(),
+    icon: <FolderTree className="w-4 h-4 text-nexus-accent" />,
     onSelect: () => {
-      // Jump to question bank view with search
-      navigate(`/question-bank?id=${q.question_id}`);
-      setCommandPaletteOpen(false);
+      navigate('/practice', { state: { subject: t.subject, topics: [t.topic] } });
+      close();
     },
   }));
 
-  const allItems = [...filteredActions, ...questionActionItems];
+  const noteItems: CommandItem[] = noteResults.map((n) => ({
+    id: `note_${n.id}`,
+    category: 'Notes',
+    title: n.title,
+    description: n.subject ? `${n.subject.toUpperCase()} note` : 'Personal Markdown note',
+    icon: <NotebookPen className="w-4 h-4 text-nexus-cyan" />,
+    onSelect: () => {
+      navigate('/notes');
+      close();
+    },
+  }));
+
+  const questionItems: CommandItem[] = questionResults.map((q) => ({
+    id: q.question_id,
+    category: 'Questions',
+    title: `${q.question_id}: ${(q.question_text || q.question || '').slice(0, 75)}`,
+    description: `${q.subject.toUpperCase()} • ${q.topic} • ${q.difficulty}`,
+    icon: <Bookmark className="w-4 h-4 text-nexus-accent" />,
+    onSelect: () => {
+      navigate(`/question-bank?id=${q.question_id}`);
+      close();
+    },
+  }));
+
+  const allItems = [...filteredActions, ...topicItems, ...noteItems, ...questionItems];
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
@@ -311,12 +402,10 @@ export const CommandPalette: React.FC = () => {
       setSelectedIndex((prev) => (prev - 1 + (allItems.length || 1)) % (allItems.length || 1));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (allItems[selectedIndex]) {
-        allItems[selectedIndex].onSelect();
-      }
+      if (allItems[selectedIndex]) allItems[selectedIndex].onSelect();
     } else if (e.key === 'Escape') {
       e.preventDefault();
-      setCommandPaletteOpen(false);
+      close();
     }
   };
 
@@ -324,22 +413,25 @@ export const CommandPalette: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 bg-black/60 backdrop-blur-xs animate-fadeIn"
-      onClick={() => setCommandPaletteOpen(false)}
+      className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-20 p-4 bg-black/60 backdrop-blur-xs animate-fadeIn"
+      onClick={close}
     >
       <div
-        className="w-full max-w-2xl bg-nexus-surface/95 backdrop-blur-2xl border border-nexus-border-strong rounded-3xl shadow-modal overflow-hidden flex flex-col max-h-[75vh] glass-sheen"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Global search and command palette"
+        className="w-full max-w-2xl bg-nexus-surface/95 backdrop-blur-2xl border border-nexus-border-strong rounded-3xl shadow-modal overflow-hidden flex flex-col max-h-[78vh] glass-sheen"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
-        {/* Search Input Bar */}
         <div className="flex items-center px-4 py-3.5 border-b border-nexus-border bg-nexus-elevated/40">
           <Search className="w-5 h-5 text-nexus-accent mr-3 flex-shrink-0" />
           <input
             ref={inputRef}
             type="text"
+            aria-label="Search pages, subjects, topics, notes, or practice questions"
             className="w-full bg-transparent border-none text-nexus-text text-sm placeholder:text-nexus-text-muted focus:outline-none"
-            placeholder="Type a command or search questions, topics, commands (e.g. systemd, AD, fsmo)..."
+            placeholder="Search pages, subjects, topics, notes, or practice MCQs..."
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -351,11 +443,10 @@ export const CommandPalette: React.FC = () => {
           </kbd>
         </div>
 
-        {/* Results List */}
-        <div className="overflow-y-auto p-2 divide-y divide-nexus-border/30">
+        <div className="overflow-y-auto p-2 divide-y divide-nexus-border/30" role="listbox">
           {allItems.length === 0 ? (
             <div className="py-12 text-center text-sm text-nexus-text-secondary">
-              {isSearching ? 'Searching question bank...' : `No matching actions or questions for "${query}"`}
+              {isSearching ? 'Searching...' : `No matching results for "${query}"`}
             </div>
           ) : (
             allItems.map((item, index) => {
@@ -363,10 +454,14 @@ export const CommandPalette: React.FC = () => {
               return (
                 <div
                   key={item.id}
+                  role="option"
+                  aria-selected={isSelected}
                   onClick={() => item.onSelect()}
                   onMouseEnter={() => setSelectedIndex(index)}
                   className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl cursor-pointer transition-colors ${
-                    isSelected ? 'bg-nexus-accent/15 text-nexus-text border-l-2 border-nexus-accent' : 'hover:bg-nexus-elevated text-nexus-text-secondary'
+                    isSelected
+                      ? 'bg-nexus-accent/15 text-nexus-text border-l-2 border-nexus-accent'
+                      : 'hover:bg-nexus-elevated text-nexus-text-secondary'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0 pr-2">
@@ -394,14 +489,13 @@ export const CommandPalette: React.FC = () => {
           )}
         </div>
 
-        {/* Footer shortcuts hint */}
         <div className="px-4 py-2.5 border-t border-nexus-border bg-nexus-elevated/30 flex items-center justify-between text-[11px] text-nexus-text-muted font-mono">
           <div className="flex items-center gap-3">
             <span>↑↓ Navigate</span>
-            <span>↵ Select</span>
+            <span>↵ Open</span>
             <span>ESC Close</span>
           </div>
-          <div>ITISS Command Engine</div>
+          <span>Reserved mocks excluded</span>
         </div>
       </div>
     </div>

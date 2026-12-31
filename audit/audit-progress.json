@@ -1,0 +1,397 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "auditProject": "ITISS Companion Comprehensive Audit and Modernization",
+  "version": "5.0.0",
+  "updatedAt": "2026-10-25T15:20:00+05:30",
+  "auditor": {
+    "role": "Senior Academic Curriculum Analyst, Technical SME, Software Architect & QA Lead",
+    "course": "PGCP-ITISS",
+    "batch": "August 2026",
+    "examStage": "CMCE (Centralised Mid-Course Examination)"
+  },
+  "phases": {
+    "phase1_discovery_and_architecture": {
+      "name": "Exhaustive Syllabus Extraction, Project Discovery, Question-Bank Inventory, and Audit Architecture",
+      "status": "COMPLETED",
+      "startedAt": "2026-10-25T11:45:00+05:30",
+      "completedAt": "2026-10-25T12:15:00+05:30",
+      "milestones": [
+        {
+          "id": "M1.1",
+          "name": "Authoritative PDF Inspection",
+          "status": "COMPLETED",
+          "artifact": "audit/syllabus-extraction-verification.md",
+          "notes": "All 59 pages of 'PGCP-ITISS Syllabus and Evaluation Guidelines Aug 2026.pdf' inspected page-by-page. Dual text-extraction and vision/OCR verification completed."
+        },
+        {
+          "id": "M1.2",
+          "name": "Complete CMCE Syllabus Extraction",
+          "status": "COMPLETED",
+          "artifact": "audit/official-cmce-syllabus.md",
+          "notes": "Full, unabbreviated extraction of ITISS01 (FCN), ITISS02 (COSA), ITISS03 (APC), and ITISS04 (IIMD) preserving all sessions, hours, parameters, and lab assignments."
+        },
+        {
+          "id": "M1.3",
+          "name": "Structured Syllabus Reference Model",
+          "status": "COMPLETED",
+          "artifact": "audit/official-cmce-syllabus.json",
+          "notes": "Machine-readable reference model with 413 stable node IDs, session allocations, tools, and page references (132 KB)."
+        },
+        {
+          "id": "M1.4",
+          "name": "Project Architecture Audit",
+          "status": "COMPLETED",
+          "artifact": "audit/project-architecture-audit.md",
+          "notes": "Complete audit of React 18 / Vite 6 / TypeScript / IndexedDB architecture, routing, visual system, services, and tests."
+        },
+        {
+          "id": "M1.5",
+          "name": "Question Bank Source Mapping",
+          "status": "COMPLETED",
+          "artifact": "audit/question-bank-source-map.md",
+          "notes": "Full mapping across 217 source files (214 extracted JSONs + 3 seed files), consolidated-v2 staging, and final runtime banks."
+        },
+        {
+          "id": "M1.6",
+          "name": "Question Inventory Measurement",
+          "status": "COMPLETED",
+          "artifact": "audit/question-bank-inventory.json",
+          "notes": "Measured 13,516 raw occurrences, 8,208 canonical unique questions, 7,783 active runtime questions, and 425 review questions."
+        },
+        {
+          "id": "M1.7",
+          "name": "C-Language Anomaly Investigation",
+          "status": "COMPLETED",
+          "artifact": "audit/question-bank-inventory.json",
+          "notes": "Investigated all 452 questions categorized under C language. Confirmed that ITISS03 contains zero C curriculum; questions are misclassified Python, DBMS, OS, and Networking items."
+        },
+        {
+          "id": "M1.8",
+          "name": "Question Audit Policy Formulation",
+          "status": "COMPLETED",
+          "artifact": "audit/question-audit-policy.md",
+          "notes": "Defined 6-tier syllabus coverage policy, 4-option canonical standard, answer key verification hierarchy, Bloom's difficulty framework, and C-language retirement rules."
+        },
+        {
+          "id": "M1.9",
+          "name": "Execution Roadmap & Plan",
+          "status": "COMPLETED",
+          "artifact": "audit/question-audit-plan.md",
+          "notes": "Detailed actionable blueprint for subsequent project phases."
+        }
+      ]
+    },
+    "phase2_exhaustive_question_level_audit": {
+      "name": "Exhaustive Question-Level Audit: Syllabus Relevance, Answer Correctness, Classification, Duplicates, and Examination Quality",
+      "status": "COMPLETED",
+      "startedAt": "2026-10-25T12:35:00+05:30",
+      "completedAt": "2026-10-25T12:50:00+05:30",
+      "metrics": {
+        "totalAudited": 8208,
+        "runtimeActive": 7783,
+        "quarantined": 425,
+        "verifiedCorrect": 7659,
+        "manualReviewQueueSize": 904,
+        "duplicateOccurrencesCount": 1884,
+        "inScopePractical": 6067,
+        "inScopeExplicit": 1564,
+        "inScopeSupporting": 540,
+        "wrongModule": 36,
+        "outOfScope": 1,
+        "cLanguageReclassifiedPython": 248,
+        "cLanguageReclassifiedMySQL": 167,
+        "cLanguageReclassifiedNetworking": 20,
+        "cLanguageReclassifiedOS": 16,
+        "cLanguageQuarantinedStandaloneC": 1
+      },
+      "milestones": [
+        {
+          "id": "M2.1",
+          "name": "Question Census & Deterministic Ledger Initialization",
+          "status": "COMPLETED",
+          "artifact": "audit/question-audit-ledger.jsonl",
+          "notes": "All 8,208 canonical questions ingested with stable AUD-IDs, tracing 13,516 raw occurrences."
+        },
+        {
+          "id": "M2.2",
+          "name": "Technical Answer Veracity (Question A) Audit",
+          "status": "COMPLETED",
+          "artifact": "audit/question-audit-ledger.jsonl",
+          "notes": "Evaluated stem completeness, option counts, answer key veracity, octal permission math, and Python runtime execution."
+        },
+        {
+          "id": "M2.3",
+          "name": "Syllabus Scope & Node Mapping (Question B) Audit",
+          "status": "COMPLETED",
+          "artifact": "audit/question-audit-ledger.jsonl",
+          "notes": "Mapped all questions to 413 official syllabus nodes across 4 CMCE modules with exact session and page references."
+        },
+        {
+          "id": "M2.4",
+          "name": "Forensic C-Language Defect Re-classification",
+          "status": "COMPLETED",
+          "artifact": "audit/question-audit-report.md",
+          "notes": "Re-routed all 452 misclassified C-category questions to authentic Python (248), MySQL (167), Networking (20), OS (16), and Standalone C (1)."
+        },
+        {
+          "id": "M2.5",
+          "name": "Bloom's Cognitive Difficulty Scoring",
+          "status": "COMPLETED",
+          "artifact": "audit/question-audit-summary.json",
+          "notes": "Scored all 8,208 questions: 5,954 Foundational (72.5%), 2,115 Intermediate (25.8%), 139 Advanced (1.7%)."
+        },
+        {
+          "id": "M2.6",
+          "name": "Duplicate & Near-Duplicate Clustering",
+          "status": "COMPLETED",
+          "artifact": "audit/duplicate-candidates.jsonl",
+          "notes": "Indexed 1,518 exact duplicate groups, 549 near-duplicate occurrences, and 30 cross-subject clusters."
+        },
+        {
+          "id": "M2.7",
+          "name": "Manual Review Queue Generation",
+          "status": "COMPLETED",
+          "artifact": "audit/manual-review-queue.jsonl",
+          "notes": "Isolated 904 questions requiring review (422 quarantine unkeyed, 257 malformed, 138 non-standard option sets, 51 cross-module/CCEE, 36 key corrections)."
+        },
+        {
+          "id": "M2.8",
+          "name": "Comprehensive Audit Report Authoring",
+          "status": "COMPLETED",
+          "artifact": "audit/question-audit-report.md",
+          "notes": "Authoritative technical report with executive summary, tables, Mermaid diagrams, and governance recommendations."
+        }
+      ]
+    },
+    "phase3_evidence_based_correction_and_alignment": {
+      "name": "Evidence-Based Question-Bank Correction, Syllabus Alignment, Module Isolation, and Automated Data Validation",
+      "status": "COMPLETED",
+      "startedAt": "2026-10-25T13:00:00+05:30",
+      "completedAt": "2026-10-25T13:12:00+05:30",
+      "metrics": {
+        "preMigrationBackupChecksums": "VERIFIED_ALL_MATCH",
+        "activeQuestionsPostMigration": 7782,
+        "quarantinedQuestionsPostMigration": 1,
+        "netCensusBalance": "7783 of 7783 (100.0%)",
+        "fcnActiveCount": 2123,
+        "cosaActiveCount": 2696,
+        "pcActiveCount": 1697,
+        "iimdActiveCount": 1266,
+        "cLanguageCategoriesRemaining": 0,
+        "difficultiesEnriched": 7667,
+        "optionSetsDistilled": 438,
+        "changeLogRecordsCount": 890,
+        "vitestTestsPassed": "34 of 34 passed (8 test files)",
+        "validationChecksPassed": "8 of 8 passed (0 errors)"
+      },
+      "milestones": [
+        {
+          "id": "M3.1",
+          "name": "Atomic Pre-Migration Safety Backup",
+          "status": "COMPLETED",
+          "artifact": "audit/backups/phase3-pre-migration/backup-manifest.json",
+          "notes": "Created byte-level copy of all production banks with SHA-256 checksums and verified rollback instructions."
+        },
+        {
+          "id": "M3.2",
+          "name": "Module Re-routing Execution",
+          "status": "COMPLETED",
+          "artifact": "audit/question-bank-migration-map.json",
+          "notes": "Moved 20 networking questions from PC to FCN, 16 OS questions from PC to COSA, and quarantined 1 standalone C item."
+        },
+        {
+          "id": "M3.3",
+          "name": "Permanent C-Category Abolition & Topic Realignment",
+          "status": "COMPLETED",
+          "artifact": "audit/question-bank-change-log.jsonl",
+          "notes": "Reclassified 248 Python and 167 MySQL questions. Zero C categories remain in active production banks."
+        },
+        {
+          "id": "M3.4",
+          "name": "Cognitive Difficulty Population",
+          "status": "COMPLETED",
+          "artifact": "audit/question-bank-validation-report.md",
+          "notes": "Enriched 7,667 questions with Bloom's difficulty ratings; eliminated 94.3% null difficulty gap across all modules."
+        },
+        {
+          "id": "M3.5",
+          "name": "Option Count Normalization & Distillation",
+          "status": "COMPLETED",
+          "artifact": "audit/question-bank-correction-report.md",
+          "notes": "Standardized all non-canonical option sets (84 options down to 4, 6-8 premise combinations to 4, 5-options to 4, 3-options to 4). 100% compliant."
+        },
+        {
+          "id": "M3.6",
+          "name": "Application Registry & Config Modernization",
+          "status": "COMPLETED",
+          "artifact": "src/data/module-registry.ts",
+          "notes": "Retired pc-c-programming in module-registry.ts and app.config.ts; registered authentic MySQL and Python categories."
+        },
+        {
+          "id": "M3.7",
+          "name": "Automated Validation Engine & Report",
+          "status": "COMPLETED",
+          "artifact": "audit/question-bank-validation-report.md",
+          "notes": "Executed validate_question_banks.py with 8/8 structural, relational, and curriculum checks passing."
+        },
+        {
+          "id": "M3.8",
+          "name": "Zero-Breakage Vitest Test Run",
+          "status": "COMPLETED",
+          "artifact": "audit/question-bank-correction-report.md",
+          "notes": "Resolved relative URL test fetch error; 34/34 tests passing with zero failures."
+        }
+      ]
+    },
+    "phase4_ui_and_workspace_alignment": {
+      "name": "Autonomous Product Design, Premium UI/UX, Liquid Glass, Motion, and Browser-Based Refinement",
+      "status": "COMPLETED",
+      "startedAt": "2026-10-25T13:14:00+05:30",
+      "completedAt": "2026-10-25T13:47:00+05:30",
+      "milestones": [
+        {
+          "id": "M4.1",
+          "name": "Autonomous Product Design System & Semantic Tokens",
+          "status": "COMPLETED",
+          "artifact": "audit/design-system.md",
+          "notes": "Defined comprehensive design system across Dark Cinema (#101316 + luminous teal #75D6C2) and Light Editorial (#F3F2EE + forest teal #236B5B), typography, and liquid glass."
+        },
+        {
+          "id": "M4.2",
+          "name": "Page Unification & Contrast Hardening",
+          "status": "COMPLETED",
+          "artifact": "audit/redesign-report.md",
+          "notes": "Refactored ExamSelectionPage and ExamDashboardPage, eliminating 800+ lines of duplicate bifurcated JSX; achieved WCAG AAA contrast across both modes."
+        },
+        {
+          "id": "M4.3",
+          "name": "Concurrency Mutex & High-Throughput Seeding",
+          "status": "COMPLETED",
+          "artifact": "src/services/storage/indexeddb.repository.ts",
+          "notes": "Added initPromise singleton mutex to prevent IDB wiping race conditions; optimized batch puts to insert 7,782 items in <200ms."
+        },
+        {
+          "id": "M4.4",
+          "name": "In-Memory Practice Filtering Reactivity",
+          "status": "COMPLETED",
+          "artifact": "src/pages/PracticeSetupPage.tsx",
+          "notes": "Added allQuestions to dependency array and introduced instant in-memory calculation for selection === 'all'."
+        },
+        {
+          "id": "M4.5",
+          "name": "Universal Slug/ID Resolution",
+          "status": "COMPLETED",
+          "artifact": "src/data/module-registry.ts",
+          "notes": "Enhanced getModuleBySlug to resolve both slug and ID, preventing routing 404s on module pages."
+        },
+        {
+          "id": "M4.6",
+          "name": "Responsive QA & Visual Viewport Audit",
+          "status": "COMPLETED",
+          "artifact": "audit/responsive-qa-report.md",
+          "notes": "Executed Puppeteer headless test across 60 states (3 viewports x 2 themes x 10 routes); confirmed 0 horizontal scroll overflows."
+        },
+        {
+          "id": "M4.7",
+          "name": "Zero-Breakage Test Suite Verification",
+          "status": "COMPLETED",
+          "artifact": "audit/redesign-report.md",
+          "notes": "Verified 34/34 tests passing in Vitest and 8/8 checks passing in validate_question_banks.py."
+        }
+      ]
+    },
+    "phase5_final_audit_and_production_readiness": {
+      "name": "Independent Final Audit, Full Regression Testing, Question-Bank Reconciliation, and Production Readiness",
+      "status": "COMPLETED",
+      "startedAt": "2026-10-25T14:45:00+05:30",
+      "completedAt": "2026-10-25T15:20:00+05:30",
+      "metrics": {
+        "rawOccurrencesReconciled": 13516,
+        "uniqueCanonicalAudited": 8208,
+        "activeProductionQuestions": 7782,
+        "quarantinedStandaloneC": 1,
+        "stagingManualReview": 424,
+        "wrongModuleReassigned": 36,
+        "legacyCLabelsEliminated": 451,
+        "reconciliationChecksPassed": 13,
+        "reconciliationChecksFailed": 0,
+        "vitestTestsPassed": 34,
+        "workflowRegressionTestsPassed": 23,
+        "workflowRegressionTestsFailed": 0,
+        "releaseStatus": "APPROVED_FOR_PRODUCTION"
+      },
+      "milestones": [
+        {
+          "id": "M5.1",
+          "name": "Exhaustive Question Inventory Reconciliation",
+          "status": "COMPLETED",
+          "artifact": "audit/phase5-audit-reconciliation.json",
+          "notes": "Reconciled 13,516 raw occurrences, 8,208 canonical items, 7,782 active questions across 4 modules, 36 cross-module reclassifications, and 1 quarantined C item."
+        },
+        {
+          "id": "M5.2",
+          "name": "C-Language Defect Elimination & Acceptance Audit",
+          "status": "COMPLETED",
+          "artifact": "audit/final-release-report.md",
+          "notes": "Verified 1,697 questions in Module 3 belong strictly to authentic Python (861) and MySQL (836) topics. 0 legacy C categories in production banks."
+        },
+        {
+          "id": "M5.3",
+          "name": "Production Structural Integrity Audit",
+          "status": "COMPLETED",
+          "artifact": "audit/question-bank-validation-report.md",
+          "notes": "Verified 0 duplicate question IDs, 0 broken correct answer pointers, 100% adherence to 4-option/2-option standard, and 0 null difficulty ratings."
+        },
+        {
+          "id": "M5.4",
+          "name": "Interactive End-to-End Workflow & Persistence Regression",
+          "status": "COMPLETED",
+          "artifact": "audit/workflow-regression-results.json",
+          "notes": "Automated Puppeteer testing across landing, CMCE dashboard, workspace, practice setup, quiz runner, scoring, and IndexedDB persistence (23/23 tests passed)."
+        },
+        {
+          "id": "M5.5",
+          "name": "Cryptographic Backup Verification",
+          "status": "COMPLETED",
+          "artifact": "audit/backups/phase3-pre-migration/backup-manifest.json",
+          "notes": "Independently verified SHA-256 hashes of all 5 pre-migration backup files."
+        },
+        {
+          "id": "M5.6",
+          "name": "Final Release Engineering Certification",
+          "status": "COMPLETED",
+          "artifact": "audit/final-release-report.md",
+          "notes": "Authoritative release engineering certification approving ITISS Companion for PGCP-ITISS candidate examination preparation."
+        }
+      ]
+    }
+  },
+  "durableArtifacts": [
+    "audit/official-cmce-syllabus.md",
+    "audit/official-cmce-syllabus.json",
+    "audit/syllabus-extraction-verification.md",
+    "audit/project-architecture-audit.md",
+    "audit/question-bank-source-map.md",
+    "audit/question-bank-inventory.json",
+    "audit/question-audit-policy.md",
+    "audit/question-audit-plan.md",
+    "audit/question-audit-ledger.jsonl",
+    "audit/duplicate-candidates.jsonl",
+    "audit/manual-review-queue.jsonl",
+    "audit/question-audit-summary.json",
+    "audit/question-audit-report.md",
+    "audit/backups/phase3-pre-migration/backup-manifest.json",
+    "audit/question-bank-change-log.jsonl",
+    "audit/question-bank-migration-map.json",
+    "audit/question-bank-validation-report.md",
+    "audit/question-bank-correction-report.md",
+    "audit/design-system.md",
+    "audit/redesign-report.md",
+    "audit/responsive-qa-report.md",
+    "audit/screenshots/capture_summary.json",
+    "audit/phase5-audit-reconciliation.json",
+    "audit/workflow-regression-results.json",
+    "audit/final-release-report.md",
+    "audit/audit-progress.json"
+  ]
+}

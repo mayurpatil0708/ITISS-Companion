@@ -1,0 +1,17 @@
+{
+  "name": "NEXUS CCEE & CMCE Academy (ITISS Companion)",
+  "short_name": "NEXUS ITISS",
+  "description": "Personalized CCEE & CMCE exam preparation workspace with adaptive practice, spaced repetition, and offline study support.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#101316",
+  "theme_color": "#151A1E",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

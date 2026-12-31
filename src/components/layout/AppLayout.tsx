@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
-import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { AlertTriangle, RefreshCw, WifiOff } from 'lucide-react';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 import { CommandPalette } from '@/components/common/CommandPalette';
@@ -10,15 +10,36 @@ import { useApp } from '@/context/AppContext';
 export const AppLayout: React.FC = () => {
   const { preferences, updatePreferences, migrationReport, isRetryingMigration, retryMigration } = useApp();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine !== false
+  );
+
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
 
   const isCollapsed = preferences.sidebarCollapsed;
-
   const handleToggleCollapse = () => {
     updatePreferences({ sidebarCollapsed: !isCollapsed });
   };
 
+  const rootModifierClasses = [
+    preferences.reducedMotion ? 'reduce-motion' : '',
+    preferences.compactLayout ? 'compact-layout' : '',
+    preferences.textScale === 'large' ? 'text-scale-large' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
-    <div className="min-h-screen bg-nexus-bg text-nexus-text flex flex-col selection:bg-nexus-accent/30 selection:text-white">
+    <div className={`min-h-screen bg-nexus-bg text-nexus-text flex flex-col selection:bg-nexus-accent/30 selection:text-white ${rootModifierClasses}`}>
       <a className="skip-content" href="#workspace-content">Skip to content</a>
       <Sidebar
         isCollapsed={isCollapsed}
@@ -37,6 +58,18 @@ export const AppLayout: React.FC = () => {
           onToggleSidebar={() => setIsMobileSidebarOpen(true)}
           isMobileSidebarOpen={isMobileSidebarOpen}
         />
+
+        {!isOnline && (
+          <div
+            role="status"
+            className="mx-4 sm:mx-6 lg:mx-8 mt-3 px-3 py-2 rounded-xl border border-amber-500/35 bg-amber-500/10 flex items-center gap-2 text-xs text-amber-600 dark:text-amber-300"
+          >
+            <WifiOff className="w-4 h-4 shrink-0" />
+            <span>
+              You are offline. Local practice, revision, notes, and IndexedDB progress remain available; cloud sync will resume when reconnected.
+            </span>
+          </div>
+        )}
 
         {migrationReport && migrationReport.status !== 'complete' && (
           <div
@@ -68,7 +101,11 @@ export const AppLayout: React.FC = () => {
           </div>
         )}
 
-        <main id="workspace-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto animate-fadeIn focus-visible:outline-none">
+        <main
+          id="workspace-content"
+          tabIndex={-1}
+          className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto animate-fadeIn focus-visible:outline-none safe-bottom"
+        >
           <Outlet />
         </main>
       </div>

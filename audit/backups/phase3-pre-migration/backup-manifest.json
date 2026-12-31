@@ -1,0 +1,46 @@
+{
+  "createdAt": "2026-10-25T13:00:00+05:30",
+  "backupReason": "Phase 3 pre-migration atomic backup of production final question banks",
+  "files": {
+    "cosa_final_question_bank.json": {
+      "originalPath": "public/question-banks/final/cosa_final_question_bank.json",
+      "backupPath": "audit/backups/phase3-pre-migration/cosa_final_question_bank.json",
+      "bytes": 16183504,
+      "sha256": "a3680392dd2e80028069c744d698bc12ca6c6c7930c3c6925f731197347afd3f",
+      "questionCount": 2680,
+      "sampleQuestionId": "cosa-000df3f2b5ab3724"
+    },
+    "fundamental_computer_networks_final_question_bank.json": {
+      "originalPath": "public/question-banks/final/fundamental_computer_networks_final_question_bank.json",
+      "backupPath": "audit/backups/phase3-pre-migration/fundamental_computer_networks_final_question_bank.json",
+      "bytes": 12841891,
+      "sha256": "86336e01f5c29c4d31ea942bc1d93603ca7bcd3afc73bc882658a16b3e698aea",
+      "questionCount": 2103,
+      "sampleQuestionId": "fcn-0020b7ae3142f24c"
+    },
+    "it_infrastructure_devops_final_question_bank.json": {
+      "originalPath": "public/question-banks/final/it_infrastructure_devops_final_question_bank.json",
+      "backupPath": "audit/backups/phase3-pre-migration/it_infrastructure_devops_final_question_bank.json",
+      "bytes": 8903229,
+      "sha256": "b66270e9c19f8901d137f7bc5b51c4709b9ac3ce27998b23b4a0509dfa4a97df",
+      "questionCount": 1266,
+      "sampleQuestionId": "iimd-00873d3ce14a5c8d"
+    },
+    "manifest.json": {
+      "originalPath": "public/question-banks/final/manifest.json",
+      "backupPath": "audit/backups/phase3-pre-migration/manifest.json",
+      "bytes": 1329,
+      "sha256": "3e9907087948077da1962f6a6677ba83a55efa75c3a0f10f7eddb26297a311a6",
+      "questionCount": 0,
+      "sampleQuestionId": null
+    },
+    "programming_concepts_final_question_bank.json": {
+      "originalPath": "public/question-banks/final/programming_concepts_final_question_bank.json",
+      "backupPath": "audit/backups/phase3-pre-migration/programming_concepts_final_question_bank.json",
+      "bytes": 9440168,
+      "sha256": "42c57ee78ab44fd3f601af041313dd7d15fd4037621c03f2c926242b3c0ac8a9",
+      "questionCount": 1734,
+      "sampleQuestionId": "pc-0040273fc60b2f7f"
+    }
+  }
+}

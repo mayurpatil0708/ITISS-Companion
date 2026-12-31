@@ -1,0 +1,121 @@
+{
+  "passed": 23,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "Landing Page Title",
+      "status": "PASSED",
+      "details": "Title: ITISS Companion | PGCP-ITISS Preparation Hub"
+    },
+    {
+      "name": "CMCE Total Question Count 7,782",
+      "status": "PASSED",
+      "details": "Displays 7,782 active questions"
+    },
+    {
+      "name": "FCN Count 2,123",
+      "status": "PASSED",
+      "details": "FCN module displays 2,123 questions"
+    },
+    {
+      "name": "COSA Count 2,696",
+      "status": "PASSED",
+      "details": "COSA module displays 2,696 questions"
+    },
+    {
+      "name": "PC Count 1,697",
+      "status": "PASSED",
+      "details": "Programming Concepts displays 1,697 questions"
+    },
+    {
+      "name": "DevOps Count 1,266",
+      "status": "PASSED",
+      "details": "IT Infrastructure & DevOps displays 1,266 questions"
+    },
+    {
+      "name": "PC Workspace Loaded",
+      "status": "PASSED",
+      "details": "PC Workspace active"
+    },
+    {
+      "name": "Zero Legacy C In Workspace",
+      "status": "PASSED",
+      "details": "No legacy C categories in PC workspace"
+    },
+    {
+      "name": "Select Programming (PC) Filter",
+      "status": "PASSED",
+      "details": "Clicked Programming (PC) subject button"
+    },
+    {
+      "name": "Authentic PC Topics Displayed",
+      "status": "PASSED",
+      "details": "Topics include Python / SQL"
+    },
+    {
+      "name": "Click Launch Practice Session",
+      "status": "PASSED",
+      "details": "Clicked launch practice button"
+    },
+    {
+      "name": "Navigated to Active Quiz Page",
+      "status": "PASSED",
+      "details": "Current URL: http://localhost:5173/quiz/attempt_1792921578217_mg2ooab"
+    },
+    {
+      "name": "Question Stem Present",
+      "status": "PASSED",
+      "details": "Question text rendered"
+    },
+    {
+      "name": "Four MCQ Options Rendered",
+      "status": "PASSED",
+      "details": "Rendered 4 options"
+    },
+    {
+      "name": "Immediate Practice Explanation Feedback",
+      "status": "PASSED",
+      "details": "Explanation box displayed upon answer selection"
+    },
+    {
+      "name": "Flag for Review Interaction",
+      "status": "PASSED",
+      "details": "Question flagged for review"
+    },
+    {
+      "name": "Bookmark Toggle Shortcut (K)",
+      "status": "PASSED",
+      "details": "Bookmark shortcut executed"
+    },
+    {
+      "name": "Click Submit Exam Button",
+      "status": "PASSED",
+      "details": "Submit button clicked"
+    },
+    {
+      "name": "Confirm Submission in Modal",
+      "status": "PASSED",
+      "details": "Confirmed submission modal"
+    },
+    {
+      "name": "Navigated to Results Page",
+      "status": "PASSED",
+      "details": "Current URL: http://localhost:5173/results/attempt_1792921578217_mg2ooab"
+    },
+    {
+      "name": "Results Scorecard Accuracy Breakdown",
+      "status": "PASSED",
+      "details": "Scorecard metrics rendered"
+    },
+    {
+      "name": "IndexedDB Attempt Persisted as Completed",
+      "status": "PASSED",
+      "details": "Total attempts in DB: 1"
+    },
+    {
+      "name": "IndexedDB Bookmark Persisted",
+      "status": "PASSED",
+      "details": "Total bookmarks in DB: 1"
+    }
+  ]
+}
