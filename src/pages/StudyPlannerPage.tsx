@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Calendar,
@@ -14,6 +14,7 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
+import { StudyLoading, StudyLoadError } from '@/components/common/StudyLoading';
 import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
@@ -49,6 +50,11 @@ export const StudyPlannerPage: React.FC = () => {
     preferredDailyQuestionTarget:
       preferences.studyPlanConfig?.preferredDailyQuestionTarget ?? preferences.dailyQuestionTarget ?? 30,
   }));
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reload, setReload] = useState(0);
+  const launchLock = useRef(false);
+  const [launching, setLaunching] = useState(false);
   const [tasks, setTasks] = useState<StudyPlanTask[]>([]);
   const [analytics, setAnalytics] = useState<OverallAnalytics | null>(null);
   const [showConfig, setShowConfig] = useState(false);
@@ -60,6 +66,7 @@ export const StudyPlannerPage: React.FC = () => {
 
   useEffect(() => {
     let active = true;
+    setLoading(true); setLoadError(false);
     Promise.all([
       questionRepository.getStudyPlanTasks(profileId),
       AnalyticsService.getAnalytics(profileId, { stage: 'ccee' }),
@@ -69,11 +76,11 @@ export const StudyPlannerPage: React.FC = () => {
         setTasks(savedTasks);
         setAnalytics(stats);
       })
-      .catch(console.error);
+      .catch(() => { if(active) setLoadError(true); }).finally(() => { if(active) setLoading(false); });
     return () => {
       active = false;
     };
-  }, [profileId]);
+  }, [profileId, reload]);
 
   const subjectInputs = useMemo<SubjectPlanInput[]>(() => {
     const weights: Record<string, number> = {
@@ -201,6 +208,8 @@ export const StudyPlannerPage: React.FC = () => {
       navigate('/ccee/exam');
       return;
     }
+    if (launchLock.current) return;
+    launchLock.current = true; setLaunching(true);
     const modeMap = {
       new: 'unseen',
       weak_topic: 'weakness_killer',
@@ -224,7 +233,7 @@ export const StudyPlannerPage: React.FC = () => {
       navigate(`/quiz/${att.id}`);
     } catch (err) {
       addNotification({ type: 'warning', title: 'Cannot launch task', message: err instanceof Error ? err.message : 'No matching questions.' });
-    }
+    } finally { launchLock.current = false; setLaunching(false); }
   };
 
   const todayList = tasks.filter((t) => t.date === todayKey).sort((a, b) => a.order - b.order);
@@ -232,6 +241,8 @@ export const StudyPlannerPage: React.FC = () => {
   const monthDays = Array.from({ length: 28 }, (_, i) => addDaysToDateKey(todayKey, i));
   const overdueCount = tasks.filter((t) => t.status === 'pending' && t.date < todayKey).length;
 
+  if (loadError) return <StudyLoadError retry={() => setReload(k => k + 1)} />;
+  if (loading) return <StudyLoading label="Loading study plan…" />;
   return (
     <div className="space-y-6 animate-fadeIn max-w-6xl mx-auto pb-16">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -256,6 +267,9 @@ export const StudyPlannerPage: React.FC = () => {
         </div>
       </div>
 
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {[{name:'Today', count:todayList.filter(t=>t.status==='pending').length, action:()=>setView('today')}, {name:'Upcoming',count:tasks.filter(t=>t.date>todayKey && t.status==='pending').length,action:()=>setView('week')}, {name:'Completed',count:tasks.filter(t=>t.status==='completed').length,action:()=>setView('month')}].map(item=><button key={item.name} onClick={item.action} className="rounded-xl border border-nexus-border bg-nexus-surface p-3 text-left hover:border-nexus-accent"><span className="text-sm text-nexus-text-secondary">{item.name}</span><strong className="block text-xl text-nexus-text">{item.count}</strong></button>)}
+      </div>
       {/* Feasibility Summary */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Card padding="sm">
@@ -512,7 +526,7 @@ export const StudyPlannerPage: React.FC = () => {
                     <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                       {task.status !== 'completed' && (
                         <>
-                          <Button size="sm" variant="primary" icon={<Play className="w-3 h-3" />} onClick={() => void launchTaskSession(task)}>
+                          <Button size="sm" variant="primary" icon={<Play className="w-3 h-3" />} isLoading={launching} onClick={() => void launchTaskSession(task)}>
                             Start
                           </Button>
                           <button type="button" onClick={() => void moveTask(task.id, -1)} disabled={idx === 0} className="p-1.5 rounded border border-nexus-border text-nexus-text-muted hover:text-nexus-text disabled:opacity-30" aria-label="Move up">

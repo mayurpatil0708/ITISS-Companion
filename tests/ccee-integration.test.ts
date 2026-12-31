@@ -265,6 +265,13 @@ describe('CCEE Quiz Engine, Combined Papers, Shuffling, Filtering, Analytics & M
     });
   });
 
+  it('retakes only explicitly filtered questions without bypassing stage filters', async () => {
+    const qs = await questionRepository.getQuestions({ stage: 'ccee', subject: 'ndc', limit: 3 });
+    const wanted = qs.slice(0, 2).map(q => q.question_id);
+    const attempt = await QuizService.createAttempt('mayur', { stage: 'ccee', subject: 'ndc', topics: [], difficulty: 'mixed', questionCount: 20, questionIds: wanted, selection: 'all', mode: 'practice', randomizeQuestions: false, randomizeOptions: false });
+    expect(attempt.items.map(item => item.questionId).sort()).toEqual([...wanted].sort());
+  });
+
   it('launches individual practice quizzes for all 5 CCEE subjects and respects topic/difficulty filters', async () => {
     for (const subj of CCEE_SUBJECT_IDS) {
       const attempt = await QuizService.createAttempt('mayur', {

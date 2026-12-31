@@ -58,7 +58,7 @@ export const AppLayout: React.FC = () => {
 
       {/* Main content wrapper shifted by desktop sidebar width */}
       <div
-        className={`flex-1 flex flex-col transition-all duration-200 ${
+        className={`workspace-shell flex-1 flex flex-col transition-all duration-200 ${
           isCollapsed ? 'lg:pl-16' : 'lg:pl-64'
         }`}
       >

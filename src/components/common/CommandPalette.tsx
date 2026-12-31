@@ -1,3 +1,4 @@
+import { QUICK_REVISION_SECTIONS } from '@/data/revision-library';
 import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -385,7 +386,7 @@ export const CommandPalette: React.FC = () => {
     description: n.subject ? `${n.subject.toUpperCase()} note` : 'Personal Markdown note',
     icon: <NotebookPen className="w-4 h-4 text-nexus-cyan" />,
     onSelect: () => {
-      navigate('/notes');
+      navigate('/notes?id=' + encodeURIComponent(n.id));
       close();
     },
   }));
@@ -402,7 +403,13 @@ export const CommandPalette: React.FC = () => {
     },
   }));
 
-  const allItems = [...filteredActions, ...topicItems, ...noteItems, ...questionItems];
+  const libraryItems: CommandItem[] = qLower ? QUICK_REVISION_SECTIONS.filter(sec => (sec.title + ' ' + sec.summary + ' ' + sec.items.map(i => i.label + ' ' + i.detail).join(' ')).toLowerCase().includes(qLower)).slice(0, 5).map(sec => ({
+    id: 'reference_' + sec.id, category: 'Notes', title: sec.title, description: 'Quick revision sheet', icon: <FileText className="w-4 h-4 text-nexus-accent" />,
+    onSelect: () => { navigate('/notes?reference=' + encodeURIComponent(sec.id)); close(); },
+  })) : [];
+  const rawItems = [...filteredActions, ...topicItems, ...noteItems, ...libraryItems, ...questionItems];
+  const categories: CommandItem['category'][] = ['Actions', 'Navigation', 'Topics', 'Notes', 'Questions', 'Preferences'];
+  const allItems = categories.flatMap(category => rawItems.filter(item => item.category === category));
 
   useEffect(() => {
     if (selectedIndex >= allItems.length) setSelectedIndex(0);
@@ -429,14 +436,14 @@ export const CommandPalette: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-20 p-4 bg-black/60 backdrop-blur-xs animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-20 p-4 bg-black/60 animate-fadeIn"
       onClick={close}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Global search and command palette"
-        className="w-full max-w-2xl bg-nexus-surface/95 backdrop-blur-2xl border border-nexus-border-strong rounded-3xl shadow-modal overflow-hidden flex flex-col max-h-[78vh] glass-sheen"
+        className="w-full max-w-2xl bg-nexus-surface border border-nexus-border-strong rounded-3xl shadow-modal overflow-hidden flex flex-col max-h-[78vh] glass-sheen"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
@@ -473,8 +480,9 @@ export const CommandPalette: React.FC = () => {
             allItems.map((item, index) => {
               const isSelected = index === selectedIndex;
               return (
+                <React.Fragment key={item.id}>
+                {(index === 0 || item.category !== allItems[index - 1].category) && <div role="presentation" className="px-3 pt-3 pb-1 text-xs font-semibold text-nexus-text-muted">{item.category}</div>}
                 <div
-                  key={item.id}
                   role="option"
                   id={`command-result-${index}`}
                   aria-selected={isSelected}
@@ -506,6 +514,7 @@ export const CommandPalette: React.FC = () => {
                     )}
                   </div>
                 </div>
+                </React.Fragment>
               );
             })
           )}

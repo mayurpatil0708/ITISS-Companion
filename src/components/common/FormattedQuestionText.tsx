@@ -17,15 +17,20 @@ export const FormattedQuestionText: React.FC<FormattedQuestionTextProps> = ({
 }) => {
   if (!text) return null;
 
+  const inline = (value: string) => value.split(/(`[^`\n]+`)/g).map((part, i) => part.startsWith('`') && part.endsWith('`') && part.length > 2 ? <code key={i} className="rounded bg-nexus-elevated px-1 font-mono text-[.9em]">{part.slice(1,-1)}</code> : part);
   if (!text.includes('\n')) {
-    return <span className={`whitespace-pre-wrap break-words ${className}`}>{text}</span>;
+    if (COMMAND_LINE_PATTERN.test(text.trim())) return <code className={`block font-mono whitespace-pre-wrap break-words ${className}`}>{text}</code>;
+    return <span className={`whitespace-pre-wrap break-words ${className}`}>{inline(text)}</span>;
   }
 
   const lines = text.split('\n');
   const blocks: { kind: 'text' | 'code'; lines: string[] }[] = [];
 
+  let fenced = false;
   for (const line of lines) {
+    if (line.trim().startsWith("```")) { fenced = !fenced; continue; }
     const isCodeLike =
+      fenced ||
       COMMAND_LINE_PATTERN.test(line.trim()) ||
       /^\s{2,}\S/.test(line) ||
       /^(0x[0-9a-f]{2,}\b|\|[-\s+|]+\||HTTP\/1\.[01]\s+\d{3})/i.test(line.trim());
@@ -51,7 +56,7 @@ export const FormattedQuestionText: React.FC<FormattedQuestionTextProps> = ({
           </pre>
         ) : (
           <p key={idx} className="whitespace-pre-wrap">
-            {block.lines.join('\n')}
+            {inline(block.lines.join('\n'))}
           </p>
         )
       )}

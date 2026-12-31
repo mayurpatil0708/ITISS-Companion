@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CheckCircle2, Info, Play, AlertTriangle } from 'lucide-react';
+import { StudyLoading, StudyLoadError } from '@/components/common/StudyLoading';
 import { Card } from '@/components/common/Card';
 import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
@@ -23,9 +24,12 @@ export const SyllabusTrackerPage: React.FC = () => {
   const [dueRevisionIds, setDueRevisionIds] = useState<Set<string>>(new Set());
   const [selectedSubject, setSelectedSubject] = useState<Subject | 'all'>('ndc');
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
+    setIsLoading(true); setLoadError(false);
     Promise.all([
       questionRepository.getAllQuestions(),
       questionRepository.getAllAttempts(profileId),
@@ -40,14 +44,14 @@ export const SyllabusTrackerPage: React.FC = () => {
         const today = getTodayKey();
         setDueRevisionIds(new Set(revs.filter((r) => r.nextReviewDate <= today).map((r) => r.questionId)));
       })
-      .catch(console.error)
+      .catch(() => { if (active) setLoadError(true); })
       .finally(() => {
         if (active) setIsLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [profileId]);
+  }, [profileId, reloadKey]);
 
   const entries = useMemo(() => {
     const cceeQs = questions.filter((q) => CCEE_SUBJECT_IDS.includes(q.subject as any));
@@ -57,6 +61,7 @@ export const SyllabusTrackerPage: React.FC = () => {
   const eventsByQ = useMemo(() => {
     const map = new Map<string, MasteryAttemptEvent[]>();
     for (const att of attempts) {
+      if (att.mode === "exam" && !att.isCompleted) continue;
       for (const item of att.items) {
         if (!item.selectedOptionId) continue;
         const arr = map.get(item.questionId) || [];
@@ -134,13 +139,15 @@ export const SyllabusTrackerPage: React.FC = () => {
             </button>
           ))}
         </div>
-        <span className="text-xs font-mono text-nexus-text-muted">
-          Manual studied: {studiedCount} / {visibleEntries.length} sessions
-        </span>
+        <div className="flex flex-col gap-1 min-w-44"><span className="text-sm text-nexus-text-secondary">Studied {studiedCount} / {visibleEntries.length} sessions</span>
+          <div role="progressbar" aria-label="Manual syllabus progress" aria-valuemin={0} aria-valuemax={visibleEntries.length || 1} aria-valuenow={studiedCount} className="h-2 bg-nexus-elevated rounded-full overflow-hidden"><div className="h-full bg-nexus-accent" style={{width: (visibleEntries.length ? studiedCount / visibleEntries.length * 100 : 0) + "%"}} /></div>
+        </div>
       </div>
 
       {isLoading ? (
-        <p className="text-xs text-nexus-text-muted py-12 text-center">Loading syllabus sessions…</p>
+        <StudyLoading label="Loading syllabus sessions…" />
+      ) : loadError ? (
+        <StudyLoadError retry={() => setReloadKey(k => k + 1)} />
       ) : (
         <div className="space-y-3">
           {visibleEntries.map((entry) => {
@@ -180,9 +187,7 @@ export const SyllabusTrackerPage: React.FC = () => {
                         )}
                       </div>
                       <h3 className="text-sm font-semibold text-nexus-text mt-1">{entry.topic}</h3>
-                      <p className="text-[11px] text-nexus-text-muted mt-0.5 line-clamp-2">
-                        {entry.subtopics.join(' · ')}
-                      </p>
+                      <details className="text-sm text-nexus-text-secondary mt-1"><summary className="cursor-pointer">{entry.subtopics.length} syllabus subtopics</summary><ul className="list-disc pl-5 space-y-1">{entry.subtopics.map((subtopic, i) => <li key={i}>{subtopic}</li>)}</ul></details>
                     </div>
                   </div>
 

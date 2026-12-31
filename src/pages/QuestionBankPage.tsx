@@ -226,6 +226,7 @@ export const QuestionBankPage: React.FC = () => {
       setReservedMockCount(reservedA.length + reservedB.length);
       setIssues(issueList);
       if (highlightedId) {
+        setSearchQuery(highlightedId); setPage(1); setActiveTab("browse");
         const found = safePracticeQuestions.find((q) => q.question_id === highlightedId);
         if (found) setInspectQuestion(found);
       }

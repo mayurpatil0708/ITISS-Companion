@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useRef, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Calendar, Clock, Play, RotateCcw, Sparkles, CheckCircle2 } from 'lucide-react';
+import { StudyLoading, StudyLoadError } from '@/components/common/StudyLoading';
 import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
@@ -29,17 +30,23 @@ export const RevisionCenterPage: React.FC = () => {
   const navigate = useNavigate();
   const { profileId, profile } = useApp();
 
+  const launchLock = useRef(false);
+  const [launching, setLaunching] = useState(false);
+  const [launchError, setLaunchError] = useState("");
   const [records, setRecords] = useState<RevisionScheduleRecord[]>([]);
   const [questionMap, setQuestionMap] = useState<Map<string, Question>>(new Map());
   const [bucketFilter, setBucketFilter] = useState<'all' | RevisionBucket>('all');
   const [subjectFilter, setSubjectFilter] = useState<Subject | 'all'>('all');
   const [topicFilter, setTopicFilter] = useState<string>('all');
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const todayKey = getTodayKey();
 
   useEffect(() => {
     let active = true;
+    setIsLoading(true); setLoadError(false);
     Promise.all([
       questionRepository.getRevisionSchedules(profileId),
       questionRepository.getAllQuestions(),
@@ -49,14 +56,14 @@ export const RevisionCenterPage: React.FC = () => {
         setRecords(revs);
         setQuestionMap(new Map(qs.map((q) => [q.question_id, q])));
       })
-      .catch(console.error)
+      .catch(() => { if (active) setLoadError(true); })
       .finally(() => {
         if (active) setIsLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [profileId]);
+  }, [profileId, reloadKey]);
 
   const enriched = useMemo(
     () =>
@@ -106,14 +113,17 @@ export const RevisionCenterPage: React.FC = () => {
     });
   }, [records, todayKey]);
 
+  const filteredDue = enriched.filter(e => e.record.nextReviewDate <= todayKey && (subjectFilter === 'all' || e.record.subject === subjectFilter) && (topicFilter === 'all' || e.record.topic === topicFilter));
   const handleStartDueRevision = async () => {
+    if (launchLock.current || !filteredDue.length) return;
+    launchLock.current = true; setLaunching(true); setLaunchError('');
     try {
       const att = await QuizService.createAttempt(profileId, {
         stage: 'all',
         subject: subjectFilter,
         topics: topicFilter !== 'all' ? [topicFilter] : [],
         difficulty: 'mixed',
-        questionCount: Math.min(25, Math.max(1, dueCount)),
+        questionCount: Math.min(25, filteredDue.length),
         selection: 'due_revision',
         practiceModeId: 'due_revision',
         mode: 'practice',
@@ -123,10 +133,12 @@ export const RevisionCenterPage: React.FC = () => {
       });
       navigate(`/quiz/${att.id}`);
     } catch (err) {
-      console.error(err);
-    }
+      setLaunchError(err instanceof Error ? err.message : "Could not start revision. Try again.");
+    } finally { launchLock.current = false; setLaunching(false); }
   };
 
+  if (loadError) return <StudyLoadError retry={() => setReloadKey(k => k + 1)} />;
+  if (isLoading) return <StudyLoading label="Loading revision schedule…" />;
   return (
     <div className="space-y-6 animate-fadeIn max-w-6xl mx-auto pb-16">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -136,13 +148,14 @@ export const RevisionCenterPage: React.FC = () => {
             Spaced repetition schedule adapting intervals to accuracy and confidence (Incorrect +1d, Guessed +1d, Unsure +3d, Confident +7d → 14d+).
           </p>
         </div>
-        {dueCount > 0 && (
-          <Button variant="primary" size="md" icon={<Play className="w-4 h-4 fill-current" />} onClick={() => void handleStartDueRevision()}>
-            Start Due Revision ({Math.min(25, dueCount)})
+        {filteredDue.length > 0 && (
+          <Button isLoading={launching} variant="primary" size="md" icon={<Play className="w-4 h-4 fill-current" />} onClick={() => void handleStartDueRevision()}>
+            Start Due Revision ({Math.min(25, filteredDue.length)})
           </Button>
         )}
       </div>
 
+      {launchError && <p role="alert" className="text-sm text-nexus-error">{launchError}</p>}
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Card padding="sm">

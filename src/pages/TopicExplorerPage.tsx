@@ -17,6 +17,7 @@ import {
   Play,
   AlertTriangle,
 } from 'lucide-react';
+import { StudyLoading, StudyLoadError } from '@/components/common/StudyLoading';
 import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
@@ -26,6 +27,7 @@ import {
   CCEE_SUBJECT_IDS,
   CMCE_PRIMARY_SUBJECT_IDS,
   getQuestionStage,
+  isReservedMockQuestion,
   getSubjectShortTitle,
   getSubjectStage,
   matchesSubjectFilter,
@@ -99,7 +101,7 @@ const renderSubjectIcon = (subject: Subject) => {
 export const TopicExplorerPage: React.FC = () => {
   const navigate = useNavigate();
   const { stage: routeStage, moduleSlug } = useParams<{ stage?: string; moduleSlug?: string }>();
-  const { profileId } = useApp();
+  const { profileId, isCmceLoaded, isLoadingCmce, loadCmceBanks } = useApp();
 
   const initialStage: ExamStage | 'all' =
     routeStage === 'ccee' || routeStage === 'cmce' ? routeStage : 'all';
@@ -114,8 +116,11 @@ export const TopicExplorerPage: React.FC = () => {
   const [stageFilter, setStageFilter] = useState<ExamStage | 'all'>(initialStage);
   const [subjectFilter, setSubjectFilter] = useState<Subject | 'all'>(initialSubject);
   const [searchQuery, setSearchQuery] = useState('');
+  const [progressFilter, setProgressFilter] = useState<"all" | "untouched" | "weak" | "covered">("all");
   const [difficultyFilter, setDifficultyFilter] = useState<Difficulty | 'all'>('all');
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     setStageFilter(initialStage);
@@ -124,6 +129,7 @@ export const TopicExplorerPage: React.FC = () => {
 
   useEffect(() => {
     let isMounted = true;
+    setIsLoading(true); setLoadError(false);
     (async () => {
       try {
         const currentProfileId = profileId;
@@ -135,6 +141,7 @@ export const TopicExplorerPage: React.FC = () => {
 
         const qStats = new Map<string, { attempted: number; correct: number }>();
         for (const att of allAttempts) {
+          if (att.mode === "exam" && !att.isCompleted) continue;
           for (const item of att.items) {
             if (!item.selectedOptionId) continue;
             const prev = qStats.get(item.questionId) || { attempted: 0, correct: 0 };
@@ -148,7 +155,7 @@ export const TopicExplorerPage: React.FC = () => {
 
         if (isMounted) {
           setTopics(allTopics);
-          setQuestions(allQuestions);
+          setQuestions(allQuestions.filter(q => !isReservedMockQuestion(q)));
           setAttemptsStats(qStats);
           if (allTopics.length > 0) {
             const scoped = initialStage === 'all'
@@ -159,6 +166,7 @@ export const TopicExplorerPage: React.FC = () => {
         }
       } catch (err) {
         console.error('Failed to load topic hierarchy', err);
+        if (isMounted) setLoadError(true);
       } finally {
         if (isMounted) setIsLoading(false);
       }
@@ -166,7 +174,7 @@ export const TopicExplorerPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [initialStage, profileId]);
+  }, [initialStage, profileId, reloadKey, isCmceLoaded]);
 
   // Organize questions into full Stage -> Subject -> Topic -> Subtopic -> Questions hierarchy
   const hierarchyNodes = useMemo(() => {
@@ -177,14 +185,14 @@ export const TopicExplorerPage: React.FC = () => {
       if (!questionByTopicId.has(q.topic_id)) questionByTopicId.set(q.topic_id, []);
       questionByTopicId.get(q.topic_id)!.push(q);
 
-      if (!questionByTopicName.has(q.topic)) questionByTopicName.set(q.topic, []);
-      questionByTopicName.get(q.topic)!.push(q);
+      if (!questionByTopicName.has(q.subject + ":" + q.topic)) questionByTopicName.set(q.subject + ":" + q.topic, []);
+      questionByTopicName.get(q.subject + ":" + q.topic)!.push(q);
     }
 
     const nodes: TopicNodeData[] = topics.map((t) => {
       const topicQuestions =
         questionByTopicId.get(t.topic_id) ||
-        questionByTopicName.get(t.topic) ||
+        questionByTopicName.get(t.subject + ":" + t.topic) ||
         [];
       const topicSections = new Set<string>(t.sections || []);
       const topicTags = new Set<string>(t.tags || []);
@@ -307,6 +315,9 @@ export const TopicExplorerPage: React.FC = () => {
       if (stageFilter !== 'all' && node.stage !== stageFilter) return false;
       if (subjectFilter !== 'all' && !matchesSubjectFilter(node.subject, subjectFilter)) return false;
       if (difficultyFilter !== 'all' && node.difficultyCounts[difficultyFilter] === 0) return false;
+      if (progressFilter === 'untouched' && node.uniqueAttempted !== 0) return false;
+      if (progressFilter === 'weak' && !node.isWeakTopic) return false;
+      if (progressFilter === 'covered' && (node.completionPct !== 100 || !node.questions.length)) return false;
 
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -330,7 +341,7 @@ export const TopicExplorerPage: React.FC = () => {
 
       return true;
     });
-  }, [hierarchyNodes, stageFilter, subjectFilter, difficultyFilter, searchQuery]);
+  }, [hierarchyNodes, stageFilter, subjectFilter, difficultyFilter, searchQuery, progressFilter]);
 
   const toggleExpand = (topicId: string) => {
     setExpandedTopics((prev) => {
@@ -346,7 +357,7 @@ export const TopicExplorerPage: React.FC = () => {
 
   const startTopicPractice = (topicName: string, subject: Subject, stage: ExamStage | null) => {
     const target = stage ? `/${stage}/practice` : '/practice';
-    navigate(target, { state: { stage: stage || undefined, subject, topics: [topicName] } });
+    navigate(target, { state: { stage: stage || undefined, subject, topics: [topicName], difficulty: difficultyFilter === "all" ? "mixed" : difficultyFilter } });
   };
 
   const cmceTopicCount = hierarchyNodes.filter((n) => n.stage === 'cmce').length;
@@ -388,6 +399,7 @@ export const TopicExplorerPage: React.FC = () => {
         </div>
       </div>
 
+      {stageFilter === 'cmce' && !isCmceLoaded && <Card padding="sm" className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-nexus-text-secondary">Load CMCE questions to see complete topic coverage.</p><Button isLoading={isLoadingCmce} onClick={() => void loadCmceBanks()}>Load CMCE bank</Button></Card>}
       {/* Filter Toolbar */}
       <Card padding="md" className="space-y-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -441,13 +453,21 @@ export const TopicExplorerPage: React.FC = () => {
         </div>
       </Card>
 
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="text-sm text-nexus-text-secondary">{filteredNodes.length} topics</span>
+        <label className="flex items-center gap-2 text-sm">Progress <select className="rounded-lg border border-nexus-border bg-nexus-surface px-3 text-sm" value={progressFilter} onChange={e => setProgressFilter(e.target.value as typeof progressFilter)}>
+          <option value="all">All topics</option><option value="untouched">Not started</option><option value="weak">Needs review</option><option value="covered">Fully covered</option>
+        </select></label>
+      </div>
       {/* Hierarchical Topic Tree */}
       <div className="space-y-4">
         {isLoading ? (
-          <p className="text-xs text-nexus-text-muted text-center py-12">Loading topic hierarchy…</p>
+          <StudyLoading label="Loading topics…" />
+        ) : loadError ? (
+          <StudyLoadError retry={() => setReloadKey(k => k + 1)} />
         ) : filteredNodes.length === 0 ? (
           <div className="py-16 text-center text-xs text-nexus-text-muted bg-nexus-elevated/20 rounded border border-dashed border-nexus-border">
-            No topics match the selected search criteria.
+            No topics match the selected search criteria. <Button variant="outline" size="sm" onClick={() => { setSearchQuery(''); setDifficultyFilter('all'); setProgressFilter('all'); setSubjectFilter('all'); }}>Clear filters</Button>
           </div>
         ) : (
           filteredNodes.map((node) => {
@@ -464,10 +484,9 @@ export const TopicExplorerPage: React.FC = () => {
                 }`}
               >
                 <div
-                  onClick={() => toggleExpand(node.topic_id)}
                   className="p-4 bg-nexus-surface hover:bg-nexus-elevated/40 cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors"
                 >
-                  <div className="flex items-start sm:items-center gap-3 min-w-0">
+                  <button type="button" aria-expanded={isExpanded} onClick={() => toggleExpand(node.topic_id)} className="flex items-start sm:items-center gap-3 min-w-0 flex-1 text-left">
                     <span className="p-1 rounded text-nexus-text-muted shrink-0">
                       {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
                     </span>
@@ -495,8 +514,12 @@ export const TopicExplorerPage: React.FC = () => {
                         {getSubjectShortTitle(node.subject)} • {node.subtopics.length} Subtopics
                         {node.attemptedCount > 0 ? ` • ${node.completionPct}% explored (${node.accuracyPct}% acc)` : ''}
                       </span>
+                      {hasQuestions && <div className="mt-2 flex items-center gap-2">
+                        <div role="progressbar" aria-label={node.topic + " question coverage"} aria-valuenow={node.completionPct} aria-valuemin={0} aria-valuemax={100} className="h-1.5 w-28 bg-nexus-elevated rounded-full overflow-hidden"><div className="h-full bg-nexus-accent" style={{width: node.completionPct + "%"}} /></div>
+                        <span className="text-xs text-nexus-text-secondary">{node.uniqueAttempted === 0 ? "Not started" : node.completionPct === 100 ? "Covered" : node.completionPct + "% covered"}</span>
+                      </div>}
                     </div>
-                  </div>
+                  </button>
 
                   <div className="flex items-center gap-3 flex-shrink-0 pl-8 sm:pl-0" onClick={(e) => e.stopPropagation()}>
                     <div className="hidden md:flex items-center gap-1.5 text-[10px] font-mono text-nexus-text-muted">

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   CheckCircle2,
@@ -38,6 +38,9 @@ export const ResultsPage: React.FC = () => {
   const [comparablePrev, setComparablePrev] = useState<AttemptRecord | null>(null);
   const [breakdown, setBreakdown] = useState<QuizScoreBreakdown | null>(null);
   const [accessState, setAccessState] = useState<'loading' | 'ok' | 'forbidden' | 'not_found'>('loading');
+  const retryLock = useRef(false);
+  const [retrying, setRetrying] = useState(false);
+  const [retryError, setRetryError] = useState('');
   const [filter, setFilter] = useState<'all' | 'incorrect' | 'unanswered' | 'correct' | 'bookmarked'>('all');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [mistakeCategories, setMistakeCategories] = useState<Record<string, MistakeCategory>>({});
@@ -76,6 +79,10 @@ export const ResultsPage: React.FC = () => {
           return;
         }
 
+        if (!att.isCompleted) {
+          navigate(`/quiz/${att.id}`, { replace: true });
+          return;
+        }
         const prevComparable = allAttempts.find(
           (a) =>
             a.id !== att.id &&
@@ -92,6 +99,7 @@ export const ResultsPage: React.FC = () => {
         setComparablePrev(prevComparable || null);
         setMistakeCategories(catMap);
         setBreakdown(stats);
+        setFilter(stats.incorrectCount > 0 ? "incorrect" : stats.unansweredCount > 0 ? "unanswered" : "all");
         setAccessState('ok');
       } catch (err) {
         console.error('Failed to load attempt results', err);
@@ -159,6 +167,8 @@ export const ResultsPage: React.FC = () => {
 
   // Retry incorrect questions scoped strictly to THIS attempt
   const handleRetryIncorrect = async () => {
+    if (retryLock.current) return;
+    retryLock.current = true; setRetrying(true); setRetryError('');
     try {
       const newAttempt = await QuizService.createRetryIncorrectAttempt(profileId, attempt, {
         randomizeQuestions: true,
@@ -167,8 +177,8 @@ export const ResultsPage: React.FC = () => {
       navigate(`/quiz/${newAttempt.id}`);
     } catch (e) {
       console.error(e);
-      alert(e instanceof Error ? e.message : 'Failed to launch retry session');
-    }
+      setRetryError(e instanceof Error ? e.message : 'Failed to launch retry session');
+    } finally { retryLock.current = false; setRetrying(false); }
   };
 
   // Filter questions list
@@ -267,6 +277,7 @@ export const ResultsPage: React.FC = () => {
               variant="outline"
               size="md"
               icon={<RotateCcw className="w-4 h-4" />}
+              isLoading={retrying}
               onClick={handleRetryIncorrect}
             >
               Retry Incorrect ({breakdown.incorrectCount})
@@ -334,140 +345,7 @@ export const ResultsPage: React.FC = () => {
         </Card>
       </div>
 
-      {/* 3. Performance Breakdown (By Subject for combined mocks, plus Topic & Difficulty) */}
-      {breakdown.subjectBreakdown && Object.keys(breakdown.subjectBreakdown).length > 1 && (
-        <Card padding="md">
-          <h3 className="text-xs font-semibold text-nexus-text uppercase tracking-wider mb-3">
-            Subject-Wise Allocation Breakdown
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {Object.entries(breakdown.subjectBreakdown).map(([subj, stats]) => (
-              <div key={subj} className="p-3 rounded-lg bg-nexus-elevated/40 border border-nexus-border space-y-1.5">
-                <div className="flex items-center justify-between text-xs gap-2">
-                  <span className="font-semibold text-nexus-text truncate">{getSubjectShortTitle(subj)}</span>
-                  <span className="font-mono text-nexus-cyan shrink-0">
-                    {stats.correct}/{stats.total} ({stats.accuracyPct}%)
-                  </span>
-                </div>
-                <div className="w-full h-1.5 rounded-full bg-nexus-surface overflow-hidden">
-                  <div
-                    className={`h-full ${stats.accuracyPct >= preferences.practicePassingThreshold ? 'bg-nexus-success' : 'bg-nexus-warning'}`}
-                    style={{ width: `${stats.accuracyPct}%` }}
-                  />
-                </div>
-                <div className="text-[10px] font-mono text-nexus-text-muted">
-                  {stats.correct} correct · {stats.incorrect} incorrect · {stats.unanswered} skipped
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* By Topic */}
-        <Card padding="md">
-          <h3 className="text-xs font-semibold text-nexus-text uppercase tracking-wider mb-3">
-            Performance by Topic
-          </h3>
-          <div className="space-y-3 max-h-56 overflow-y-auto pr-1">
-            {Object.entries(breakdown.topicBreakdown).map(([topic, stats]) => (
-              <div key={topic} className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-nexus-text font-medium truncate pr-2">{topic}</span>
-                  <span className="font-mono text-nexus-text-muted">
-                    {stats.correct}/{stats.total} ({stats.accuracyPct}%)
-                  </span>
-                </div>
-                <div className="w-full h-1.5 rounded-full bg-nexus-elevated overflow-hidden">
-                  <div
-                    className={`h-full ${
-                      stats.accuracyPct >= 70 ? 'bg-nexus-success' : 'bg-nexus-warning'
-                    }`}
-                    style={{ width: `${stats.accuracyPct}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
-
-        {/* By Difficulty */}
-        <Card padding="md">
-          <h3 className="text-xs font-semibold text-nexus-text uppercase tracking-wider mb-3">
-            Performance by Difficulty
-          </h3>
-          <div className="space-y-4">
-            {(['foundational', 'intermediate', 'advanced'] as Difficulty[]).map((d) => {
-              const stats = breakdown.difficultyBreakdown[d];
-              if (!stats || stats.total === 0) return null;
-              return (
-                <div key={d} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-nexus-text font-medium capitalize">{d}</span>
-                    <span className="font-mono text-nexus-text-muted">
-                      {stats.correct}/{stats.total} ({stats.accuracyPct}%)
-                    </span>
-                  </div>
-                  <div className="w-full h-1.5 rounded-full bg-nexus-elevated overflow-hidden">
-                    <div
-                      className={`h-full ${
-                        stats.accuracyPct >= 70 ? 'bg-nexus-success' : 'bg-nexus-accent'
-                      }`}
-                      style={{ width: `${stats.accuracyPct}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </Card>
-      </div>
-
-      {/* Confidence Analysis & Recommended Revision Plan */}
-      {(hasConfidenceData || breakdown.incorrectCount > 0) && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {hasConfidenceData && (
-            <Card padding="md" className="space-y-3">
-              <h3 className="text-xs font-semibold text-nexus-text uppercase tracking-wider">Confidence Calibration</h3>
-              <div className="grid grid-cols-3 gap-2 text-center text-xs font-mono">
-                <div className="p-2.5 rounded-lg bg-nexus-success/10 border border-nexus-success/30">
-                  <div className="text-[10px] text-nexus-text-muted">Confident ✓</div>
-                  <div className="font-bold text-nexus-success">{confidenceSummary.confident_ok}</div>
-                </div>
-                <div className="p-2.5 rounded-lg bg-nexus-error/10 border border-nexus-error/30">
-                  <div className="text-[10px] text-nexus-text-muted">Overconfident ✗</div>
-                  <div className="font-bold text-nexus-error">{confidenceSummary.confident_err}</div>
-                </div>
-                <div className="p-2.5 rounded-lg bg-nexus-warning/10 border border-nexus-warning/30">
-                  <div className="text-[10px] text-nexus-text-muted">Guessed ✓/✗</div>
-                  <div className="font-bold text-nexus-warning">{confidenceSummary.guessed_ok}/{confidenceSummary.guessed_err}</div>
-                </div>
-              </div>
-              <p className="text-[11px] text-nexus-text-muted">
-                Unsure: {confidenceSummary.unsure_ok} right / {confidenceSummary.unsure_err} missed. Guessed items schedule faster SRS review (+1 day).
-              </p>
-            </Card>
-          )}
-          {breakdown.incorrectCount > 0 && (
-            <Card padding="md" className="space-y-2.5">
-              <h3 className="text-xs font-semibold text-nexus-text uppercase tracking-wider">Recommended Revision Plan</h3>
-              <p className="text-xs text-nexus-text-secondary leading-relaxed">
-                All {breakdown.incorrectCount} missed question(s) have been automatically added to your Error Notebook and scheduled for tomorrow in your Revision Center.
-              </p>
-              <div className="flex flex-wrap gap-2 pt-1">
-                <Button variant="outline" size="sm" onClick={() => navigate('/revision')}>
-                  Open Revision Center
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => navigate('/error-notebook')}>
-                  Open Error Notebook
-                </Button>
-              </div>
-            </Card>
-          )}
-        </div>
-      )}
-
+      {retryError && <p role="alert" className="text-sm text-nexus-error">{retryError}</p>}
       {/* 4. Detailed Answer Review List */}
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-nexus-border">
@@ -666,6 +544,142 @@ export const ResultsPage: React.FC = () => {
           </div>
         )}
       </div>
+      <details className="nexus-disclosure" open><summary>Detailed performance analysis</summary><div className="space-y-4">
+      {/* 3. Performance Breakdown (By Subject for combined mocks, plus Topic & Difficulty) */}
+      {breakdown.subjectBreakdown && Object.keys(breakdown.subjectBreakdown).length > 1 && (
+        <Card padding="md">
+          <h3 className="text-xs font-semibold text-nexus-text uppercase tracking-wider mb-3">
+            Subject-Wise Allocation Breakdown
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {Object.entries(breakdown.subjectBreakdown).map(([subj, stats]) => (
+              <div key={subj} className="p-3 rounded-lg bg-nexus-elevated/40 border border-nexus-border space-y-1.5">
+                <div className="flex items-center justify-between text-xs gap-2">
+                  <span className="font-semibold text-nexus-text truncate">{getSubjectShortTitle(subj)}</span>
+                  <span className="font-mono text-nexus-cyan shrink-0">
+                    {stats.correct}/{stats.total} ({stats.accuracyPct}%)
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-nexus-surface overflow-hidden">
+                  <div
+                    className={`h-full ${stats.accuracyPct >= preferences.practicePassingThreshold ? 'bg-nexus-success' : 'bg-nexus-warning'}`}
+                    style={{ width: `${stats.accuracyPct}%` }}
+                  />
+                </div>
+                <div className="text-[10px] font-mono text-nexus-text-muted">
+                  {stats.correct} correct · {stats.incorrect} incorrect · {stats.unanswered} skipped
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* By Topic */}
+        <Card padding="md">
+          <h3 className="text-xs font-semibold text-nexus-text uppercase tracking-wider mb-3">
+            Performance by Topic
+          </h3>
+          <div className="space-y-3 max-h-56 overflow-y-auto pr-1">
+            {Object.entries(breakdown.topicBreakdown).map(([topic, stats]) => (
+              <div key={topic} className="space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-nexus-text font-medium truncate pr-2">{topic}</span>
+                  <span className="font-mono text-nexus-text-muted">
+                    {stats.correct}/{stats.total} ({stats.accuracyPct}%)
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-nexus-elevated overflow-hidden">
+                  <div
+                    className={`h-full ${
+                      stats.accuracyPct >= 70 ? 'bg-nexus-success' : 'bg-nexus-warning'
+                    }`}
+                    style={{ width: `${stats.accuracyPct}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        {/* By Difficulty */}
+        <Card padding="md">
+          <h3 className="text-xs font-semibold text-nexus-text uppercase tracking-wider mb-3">
+            Performance by Difficulty
+          </h3>
+          <div className="space-y-4">
+            {(['foundational', 'intermediate', 'advanced'] as Difficulty[]).map((d) => {
+              const stats = breakdown.difficultyBreakdown[d];
+              if (!stats || stats.total === 0) return null;
+              return (
+                <div key={d} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-nexus-text font-medium capitalize">{d}</span>
+                    <span className="font-mono text-nexus-text-muted">
+                      {stats.correct}/{stats.total} ({stats.accuracyPct}%)
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 rounded-full bg-nexus-elevated overflow-hidden">
+                    <div
+                      className={`h-full ${
+                        stats.accuracyPct >= 70 ? 'bg-nexus-success' : 'bg-nexus-accent'
+                      }`}
+                      style={{ width: `${stats.accuracyPct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      </div>
+
+      {/* Confidence Analysis & Recommended Revision Plan */}
+      {(hasConfidenceData || breakdown.incorrectCount > 0) && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {hasConfidenceData && (
+            <Card padding="md" className="space-y-3">
+              <h3 className="text-xs font-semibold text-nexus-text uppercase tracking-wider">Confidence Calibration</h3>
+              <div className="grid grid-cols-3 gap-2 text-center text-xs font-mono">
+                <div className="p-2.5 rounded-lg bg-nexus-success/10 border border-nexus-success/30">
+                  <div className="text-[10px] text-nexus-text-muted">Confident ✓</div>
+                  <div className="font-bold text-nexus-success">{confidenceSummary.confident_ok}</div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-nexus-error/10 border border-nexus-error/30">
+                  <div className="text-[10px] text-nexus-text-muted">Overconfident ✗</div>
+                  <div className="font-bold text-nexus-error">{confidenceSummary.confident_err}</div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-nexus-warning/10 border border-nexus-warning/30">
+                  <div className="text-[10px] text-nexus-text-muted">Guessed ✓/✗</div>
+                  <div className="font-bold text-nexus-warning">{confidenceSummary.guessed_ok}/{confidenceSummary.guessed_err}</div>
+                </div>
+              </div>
+              <p className="text-[11px] text-nexus-text-muted">
+                Unsure: {confidenceSummary.unsure_ok} right / {confidenceSummary.unsure_err} missed. Guessed items schedule faster SRS review (+1 day).
+              </p>
+            </Card>
+          )}
+          {breakdown.incorrectCount > 0 && (
+            <Card padding="md" className="space-y-2.5">
+              <h3 className="text-xs font-semibold text-nexus-text uppercase tracking-wider">Recommended Revision Plan</h3>
+              <p className="text-xs text-nexus-text-secondary leading-relaxed">
+                All {breakdown.incorrectCount} missed question(s) have been automatically added to your Error Notebook and scheduled for tomorrow in your Revision Center.
+              </p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Button variant="outline" size="sm" onClick={() => navigate('/revision')}>
+                  Open Revision Center
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => navigate('/error-notebook')}>
+                  Open Error Notebook
+                </Button>
+              </div>
+            </Card>
+          )}
+        </div>
+      )}
+
+      </div></details>
     </div>
   );
 };

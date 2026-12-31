@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldCheck, Info, ArrowRight, Play, AlertCircle } from 'lucide-react';
+import { StudyLoading, StudyLoadError } from '@/components/common/StudyLoading';
 import { Card } from '@/components/common/Card';
 import { Badge } from '@/components/common/Badge';
 import { Button } from '@/components/common/Button';
@@ -13,25 +14,27 @@ export const ExamReadinessPage: React.FC = () => {
   const { profileId, profile } = useApp();
   const [analytics, setAnalytics] = useState<OverallAnalytics | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
+    setIsLoading(true); setLoadError(false);
     AnalyticsService.getAnalytics(profileId, { stage: 'ccee' })
       .then((res) => {
         if (active) setAnalytics(res);
       })
-      .catch(console.error)
+      .catch(() => { if (active) setLoadError(true); })
       .finally(() => {
         if (active) setIsLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [profileId]);
+  }, [profileId, reloadKey]);
 
-  if (isLoading || !analytics) {
-    return <p className="text-xs text-nexus-text-muted py-16 text-center">Calculating paper-wise readiness…</p>;
-  }
+  if (loadError) return <StudyLoadError retry={() => setReloadKey(k => k + 1)} />;
+  if (isLoading || !analytics) return <StudyLoading label="Calculating readiness…" />;
 
   const readiness = analytics.cceePaperReadiness;
   if (!readiness) return null;
@@ -177,7 +180,7 @@ export const ExamReadinessPage: React.FC = () => {
                 <ShieldCheck className="w-3.5 h-3.5 text-nexus-accent" /> Next Recommended
               </div>
               <p className="text-[11px] text-nexus-text-muted">{p.recommendedActions[0]}</p>
-              <Button size="sm" variant="secondary" className="w-full justify-center" onClick={() => navigate('/ccee/exam')}>
+              <Button size="sm" variant="secondary" className="w-full justify-center" onClick={() => navigate('/ccee/exam?paper=' + encodeURIComponent(p.paperId))}>
                 Launch {p.code} <ArrowRight className="w-3 h-3" />
               </Button>
             </div>

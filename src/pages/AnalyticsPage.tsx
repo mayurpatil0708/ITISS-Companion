@@ -16,6 +16,7 @@ import {
   Legend,
 } from 'recharts';
 import { Flame, ShieldCheck, Clock, Award, CheckCircle2, Calendar } from 'lucide-react';
+import { StudyLoading, StudyLoadError } from '@/components/common/StudyLoading';
 import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
@@ -45,6 +46,8 @@ export const AnalyticsPage: React.FC = () => {
   const [customTo, setCustomTo] = useState<string>(getTodayKey());
   const [analytics, setAnalytics] = useState<OverallAnalytics | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const isCalendarFocus = location.pathname.endsWith('/calendar');
   const isMockFocus = location.pathname.endsWith('/mock-history');
@@ -65,19 +68,19 @@ export const AnalyticsPage: React.FC = () => {
 
   useEffect(() => {
     let isMounted = true;
-    setIsLoading(true);
+    setIsLoading(true); setLoadError(false);
     AnalyticsService.getAnalytics(profileId, { stage: stageTab, ...dateBounds })
       .then((stats) => {
         if (isMounted) setAnalytics(stats);
       })
-      .catch(console.error)
+      .catch(() => { if (isMounted) setLoadError(true); })
       .finally(() => {
         if (isMounted) setIsLoading(false);
       });
     return () => {
       isMounted = false;
     };
-  }, [profileId, stageTab, dateBounds]);
+  }, [profileId, stageTab, dateBounds, reloadKey]);
 
   // Theme-aware chart styling
   const gridStroke = theme === 'dark' ? '#2B3640' : '#D9DCD7';
@@ -90,14 +93,8 @@ export const AnalyticsPage: React.FC = () => {
     color: theme === 'dark' ? '#F1F5F7' : '#202723',
   };
 
-  if (isLoading || !analytics) {
-    return (
-      <div className="py-20 text-center space-y-3" role="status">
-        <div className="w-10 h-10 border-2 border-nexus-accent border-t-transparent rounded-full animate-spin mx-auto" />
-        <p className="text-xs font-mono text-nexus-text-secondary">Computing analytics…</p>
-      </div>
-    );
-  }
+  if (loadError) return <StudyLoadError retry={() => setReloadKey(k => k + 1)} />;
+  if (isLoading || !analytics) return <StudyLoading label="Computing analytics…" />;
 
   const hasAttempts = analytics.totalAnsweredEvents > 0;
   const subjectRows = Object.values(analytics.subjectBreakdown).filter((s) => s.totalQuestions > 0);
@@ -159,6 +156,10 @@ export const AnalyticsPage: React.FC = () => {
         </div>
       </div>
 
+      <Card padding="md" className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-1"><h2 className="text-base font-semibold text-nexus-text">What to study next</h2><p className="text-sm text-nexus-text-secondary">{!hasAttempts ? 'Start a practice session to establish your baseline.' : analytics.uniqueIncorrectLatest > 0 ? `Review ${analytics.uniqueIncorrectLatest} latest missed questions before adding more new material.` : analytics.remainingQuestions > 0 ? `Explore ${analytics.remainingQuestions} remaining unattempted questions.` : 'Maintain your knowledge with delayed revision and a mock exam.'}</p></div>
+        <Button variant="outline" onClick={() => navigate(hasAttempts && analytics.uniqueIncorrectLatest > 0 ? (stageTab === 'all' ? '/review' : '/' + stageTab + '/review') : stageTab === 'all' ? '/practice' : '/' + stageTab + '/practice')}>{hasAttempts && analytics.uniqueIncorrectLatest > 0 ? 'Review mistakes' : 'Practice'}</Button>
+      </Card>
       {/* Date Filter Bar */}
       <div className="flex flex-wrap items-center gap-2 text-xs">
         {([

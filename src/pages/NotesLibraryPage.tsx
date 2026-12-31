@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, Bookmark, Download, Plus, Search, Trash2, Edit3, Check } from 'lucide-react';
 import { Card } from '@/components/common/Card';
@@ -13,8 +14,11 @@ import { formatShortDate } from '@/utils/dates';
 
 export const NotesLibraryPage: React.FC = () => {
   const { profileId, profile, addNotification } = useApp();
+  const [params] = useSearchParams();
+  const noteId = params.get("id");
+  const referenceId = params.get("reference");
 
-  const [tab, setTab] = useState<'notes' | 'library'>('notes');
+  const [tab, setTab] = useState<'notes' | 'library'>(referenceId ? "library" : "notes");
   const [notes, setNotes] = useState<PersonalNoteRecord[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [subjectFilter, setSubjectFilter] = useState<Subject | 'all'>('all');
@@ -41,6 +45,15 @@ export const NotesLibraryPage: React.FC = () => {
       active = false;
     };
   }, [profileId]);
+
+  useEffect(() => {
+    if (referenceId) { setTab('library'); setSearchQuery(''); setSubjectFilter('all'); }
+    else if (noteId) { setTab('notes'); setSearchQuery(''); setSubjectFilter('all'); setBookmarkedOnly(false); }
+    const id = referenceId ? 'reference-' + referenceId : noteId ? 'note-' + noteId : null;
+    if (!id) return;
+    const timer = setTimeout(() => document.getElementById(id)?.scrollIntoView?.({ block: 'start' }), 80);
+    return () => clearTimeout(timer);
+  }, [referenceId, noteId, notes.length]);
 
   const startNew = () => {
     setEditingId('__new__');
@@ -224,7 +237,7 @@ export const NotesLibraryPage: React.FC = () => {
       {tab === 'notes' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {editingId && (
-            <Card padding="md" className="lg:col-span-6 space-y-3 border-t-2 border-t-nexus-accent h-fit">
+            <Card padding="md" className="lg:col-span-12 max-w-4xl w-full mx-auto space-y-3 border-t-2 border-t-nexus-accent h-fit">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-bold text-nexus-text">
                   {editingId === '__new__' ? 'Create Note' : 'Edit Note'}
@@ -304,7 +317,7 @@ export const NotesLibraryPage: React.FC = () => {
               </Card>
             ) : (
               filteredNotes.map((n) => (
-                <Card key={n.id} padding="md" className="space-y-2.5 flex flex-col justify-between">
+                <Card key={n.id} id={"note-" + n.id} padding="md" className="scroll-mt-20 space-y-2.5 flex flex-col justify-between">
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -344,7 +357,7 @@ export const NotesLibraryPage: React.FC = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredLibrary.map((sec) => (
-            <Card key={sec.id} padding="md" className="space-y-3 border-t-2 border-t-nexus-accent">
+            <Card key={sec.id} id={"reference-" + sec.id} padding="md" className="scroll-mt-20 space-y-3 border-t-2 border-t-nexus-accent">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-bold text-nexus-text">{sec.title}</h2>

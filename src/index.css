@@ -363,3 +363,36 @@ main a:focus-visible, button:focus-visible, input:focus-visible, select:focus-vi
   .mobile-study-nav a.active { color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 10%, var(--color-surface)); }
   .nexus-app:has(.mobile-study-nav) main { padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* Focused reading and short interaction feedback; no continuous decoration. */
+.workspace-title { font-size: clamp(1.75rem, 2.4vw, 2rem); line-height: 1.2; letter-spacing: -.035em; }
+.workspace-description { font-size: .94rem; line-height: 1.6; }
+.nexus-app .nexus-nav-item { font-size: .875rem; }
+.nexus-app button, .nexus-app a { -webkit-tap-highlight-color: transparent; }
+.nexus-app main input:not([type=checkbox]):not([type=radio]):not([type=file]), .nexus-app main select { min-height: 2.5rem; }
+.nexus-app .quiz-workspace button[role=radio] { min-height: 3.75rem; }
+.nexus-app .quiz-workspace .quiz-question { font-size: clamp(1.125rem, 1.55vw, 1.375rem); line-height: 1.6; max-width: 80ch; }
+.nexus-answer-feedback { overflow-anchor: none; line-height: 1.65; }
+.quiz-action-bar { scroll-margin-bottom: 1rem; }
+.quiz-toolbar { scroll-margin-top: 0; }
+.nexus-app:has(.quiz-focus-active) > aside, .nexus-app:has(.quiz-focus-active) .nexus-header { display: none; }
+.nexus-app:has(.quiz-focus-active) .workspace-shell { padding-left: 0; }
+.quiz-focus-active .quiz-toolbar { top: 0; }
+.quiz-focus-active .quiz-question-anchor { scroll-margin-top: 9rem; }
+.question-enter { animation: question-enter 120ms ease-out; }
+.quiz-check { animation: quiz-check 180ms ease-out; }
+@keyframes question-enter { from { opacity: .6; } to { opacity: 1; } }
+@keyframes quiz-check { from { opacity: .25; transform: scale(.8); } to { opacity: 1; transform: scale(1); } }
+.nexus-app .animate-fadeIn { animation-duration: 150ms; }
+.nexus-button { transition: background-color 120ms, border-color 150ms, color 120ms, transform 80ms; }
+.nexus-app [role=progressbar] > div { transition: width 250ms ease; }
+.nexus-app .workspace-dialog { animation: question-enter 200ms ease-out; }
+.nexus-app details > summary { min-height: 36px; display: list-item; }
+@media (max-width: 767px) {
+  .nexus-app .nexus-button, .nexus-app main select, .nexus-app main input:not([type=checkbox]):not([type=radio]):not([type=file]) { min-height: 44px; }
+  .nexus-app .quiz-workspace button:not([role=radio]) { min-height: 36px; }
+  .quiz-focus-active .quiz-question-anchor { scroll-margin-top: 12rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .question-enter, .quiz-check, .nexus-app .animate-fadeIn, .nexus-app .workspace-dialog { animation: none !important; }
+}

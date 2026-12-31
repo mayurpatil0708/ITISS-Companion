@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { MobileStudyNavigation } from '../src/components/layout/WorkspaceNavigation';
 import { ActiveQuizPage } from '../src/pages/ActiveQuizPage';
@@ -51,8 +51,31 @@ describe('Study interaction', () => {
     await screen.findByText('Question text 2');
     expect(questionRepository.saveAttempt).toHaveBeenCalled();
   });
+  it('supports review and explanation shortcuts and retries a failed progress write', async () => {
+    await openQuiz('practice');
+    vi.mocked(questionRepository.saveAttempt).mockRejectedValueOnce(new Error('storage failure'));
+    fireEvent.click(screen.getByRole('radio', { name: /First/ }));
+    await screen.findByText(/saving failed/);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
+    await waitFor(() => expect(screen.queryByText(/saving failed/)).not.toBeInTheDocument());
+    fireEvent.keyDown(window, { key: 'e' });
+    expect(screen.getByText('Why each option is right or wrong').closest('details')).toHaveAttribute('open');
+    fireEvent.keyDown(window, { key: 'r' });
+    expect(screen.getByRole('button', { name: 'Unmark for review' })).toBeInTheDocument();
+  });
+  it('optionally advances only after a newly correct practice answer', async () => {
+    await openQuiz('practice');
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(screen.getByRole('checkbox', { name: /Auto-next/ }));
+      await act(async () => { fireEvent.click(screen.getByRole('radio', { name: /First/ })); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(screen.getByText('Question text 2')).toBeInTheDocument();
+    } finally { vi.useRealTimers(); }
+  });
   it('never reveals correctness in exam mode before submission', async () => {
     await openQuiz('exam');
+    expect(screen.queryByRole('checkbox', { name: /Auto-next/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: /Second/ }));
     await waitFor(() => expect(screen.getByRole('button', { name: /Question 1, Answered/ })).toBeInTheDocument());
     expect(screen.queryByText('Not quite. Here is why.')).not.toBeInTheDocument();

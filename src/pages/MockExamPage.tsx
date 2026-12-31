@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useRef, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useLocation, Link } from 'react-router-dom';
 import {
   GraduationCap,
@@ -62,12 +62,15 @@ export const MockExamPage: React.FC = () => {
 
   const [activeStage, setActiveStage] = useState<ExamStage>(initialStage);
   const [selectedId, setSelectedId] = useState<string>(() => {
+    const requested = new URLSearchParams(location.search).get('paper');
+    if (initialStage === 'ccee' && requested && ['itiss05','itiss06','itiss07'].includes(requested)) return requested;
     const matched = getExamBlueprintForModuleSlug(initialStage, moduleSlug);
     if (matched) return matched.id;
     return initialStage === 'ccee' ? 'itiss05' : 'cmce-standard';
   });
   const [randomizeOptions, setRandomizeOptions] = useState(false);
   const [customMinutes, setCustomMinutes] = useState<number | ''>('');
+  const launchLock = useRef(false);
   const [isLaunching, setIsLaunching] = useState(false);
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [allQuestions, setAllQuestions] = useState<Question[]>([]);
@@ -78,8 +81,9 @@ export const MockExamPage: React.FC = () => {
   useEffect(() => {
     setActiveStage(initialStage);
     const matched = getExamBlueprintForModuleSlug(initialStage, moduleSlug);
-    setSelectedId(matched?.id || (initialStage === 'ccee' ? 'itiss05' : 'cmce-standard'));
-  }, [initialStage, moduleSlug]);
+    const requested = new URLSearchParams(location.search).get('paper');
+    setSelectedId(initialStage === 'ccee' && requested && ['itiss05','itiss06','itiss07'].includes(requested) ? requested : matched?.id || (initialStage === 'ccee' ? 'itiss05' : 'cmce-standard'));
+  }, [initialStage, moduleSlug, location.search]);
 
   useEffect(() => {
     let mounted = true;
@@ -130,7 +134,8 @@ export const MockExamPage: React.FC = () => {
       : selectedBlueprint?.timeLimitMinutes ?? 45;
 
   const startMockExam = async () => {
-    if (!selectedBlueprint) return;
+    if (!selectedBlueprint || launchLock.current) return;
+    launchLock.current = true;
     setLaunchError(null);
     setIsLaunching(true);
     try {
@@ -145,10 +150,12 @@ export const MockExamPage: React.FC = () => {
     } catch (e: unknown) {
       setLaunchError(e instanceof Error ? e.message : 'Failed to initialize mock exam');
       setIsLaunching(false);
-    }
+    } finally { launchLock.current = false; }
   };
 
   const startReservedMock = async (mockSetId: MockSetId, bp: ExamPaperBlueprint) => {
+    if (launchLock.current) return;
+    launchLock.current = true;
     setLaunchError(null);
     setIsLaunching(true);
     try {
@@ -159,7 +166,7 @@ export const MockExamPage: React.FC = () => {
     } catch (e: unknown) {
       setLaunchError(e instanceof Error ? e.message : 'Failed to launch reserved mock exam');
       setIsLaunching(false);
-    }
+    } finally { launchLock.current = false; }
   };
 
   const renderBlueprintCard = (bp: ExamPaperBlueprint) => {

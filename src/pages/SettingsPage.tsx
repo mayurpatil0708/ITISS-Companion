@@ -980,6 +980,7 @@ export const SettingsPage: React.FC = () => {
         )}
       </Card>
 
+      <details className="nexus-disclosure"><summary>Advanced maintenance and reset controls</summary><div className="space-y-4 mt-3">
       {/* Personal Study Data Reset (Isolated) */}
       <Card padding="md" className="border-t-2 border-t-amber-500 space-y-4">
         <div>
@@ -1046,6 +1047,7 @@ export const SettingsPage: React.FC = () => {
         </Button>
       </Card>
 
+      </div></details>
       {/* Backup Import Preview Modal */}
       {importPreview && (
         <Modal

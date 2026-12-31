@@ -20,6 +20,7 @@ import { SpacedRepetitionService } from '@/services/learning/srs.engine';
 import { getTodayKey } from '@/utils/dates';
 
 export interface PracticeConfig {
+  questionIds?: string[]; // explicit notebook selection, still subject to bank and stage filters
   stage?: ExamStage | 'all';
   subject: Subject | 'all';
   topics: string[];
@@ -239,7 +240,7 @@ export class QuizService {
     const seed = config.seed ?? (Date.now() & 0x7fffffff);
     const rng = createSeededRandom(seed);
 
-    const eligibleQuestions = this.dedupeQuestions(
+    let eligibleQuestions = this.dedupeQuestions(
       await questionRepository.getQuestions({
         profileId,
         stage: config.stage,
@@ -256,6 +257,10 @@ export class QuizService {
       })
     );
 
+    if (config.questionIds) {
+      const allowed = new Set(config.questionIds);
+      eligibleQuestions = eligibleQuestions.filter(q => allowed.has(q.question_id));
+    }
     if (eligibleQuestions.length === 0) {
       throw new Error('No questions match the selected criteria. Try adjusting your subject, topics, or difficulty.');
     }

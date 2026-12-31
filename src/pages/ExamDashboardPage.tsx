@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -59,6 +59,7 @@ export const ExamDashboardPage: React.FC = () => {
   const [stageAnalytics, setStageAnalytics] = useState<OverallAnalytics | null>(null);
   const [recentAttempts, setRecentAttempts] = useState<AttemptRecord[]>([]);
   const [isLoadingCounts, setIsLoadingCounts] = useState<boolean>(true);
+  const launchLock = useRef(false);
   const [launchingPaperId, setLaunchingPaperId] = useState<string | null>(null);
   const [paperError, setPaperError] = useState<string | null>(null);
 
@@ -150,6 +151,8 @@ export const ExamDashboardPage: React.FC = () => {
   }, [isValidStage, currentStage, profileId, isCmceLoaded, loadCmceBanks]);
 
   const handleLaunchBlueprint = async (bp: ExamPaperBlueprint) => {
+    if (launchLock.current) return;
+    launchLock.current = true;
     setPaperError(null);
     setLaunchingPaperId(bp.id);
     try {
@@ -160,6 +163,7 @@ export const ExamDashboardPage: React.FC = () => {
     } catch (err) {
       setPaperError(err instanceof Error ? err.message : 'Unable to start mock paper.');
     } finally {
+      launchLock.current = false;
       setLaunchingPaperId(null);
     }
   };

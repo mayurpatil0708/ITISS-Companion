@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import {
   RotateCcw,
@@ -9,6 +9,7 @@ import {
   AlertTriangle,
   Sparkles,
 } from 'lucide-react';
+import { StudyLoading, StudyLoadError } from '@/components/common/StudyLoading';
 import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
@@ -52,12 +53,17 @@ export const ReviewPage: React.FC = () => {
   const [incorrectIds, setIncorrectIds] = useState<Set<string>>(new Set());
   const [totalAttemptedCount, setTotalAttemptedCount] = useState<number>(0);
   const [categoryFilter, setCategoryFilter] = useState<'all' | MistakeCategory>('all');
+  const [topicFilter, setTopicFilter] = useState("all");
+  const launchLock = useRef(false);
+  const [launching, setLaunching] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [stageFilter, setStageFilter] = useState<ExamStage | 'all'>(initialStage);
   const [subjectFilter, setSubjectFilter] = useState<Subject | 'all'>(initialSubject);
   const [noteEdits, setNoteEdits] = useState<Record<string, string>>({});
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     setStageFilter(initialStage);
@@ -68,6 +74,7 @@ export const ReviewPage: React.FC = () => {
 
   useEffect(() => {
     let isMounted = true;
+    setIsLoading(true); setLoadError(false);
     Promise.all([
       questionRepository.getAllQuestions(),
       questionRepository.getAllAttempts(profileId),
@@ -81,6 +88,7 @@ export const ReviewPage: React.FC = () => {
         for (const m of mistakes) mistakeMap.set(m.questionId, m);
 
         for (const att of attempts) {
+          if (att.mode === "exam" && !att.isCompleted) continue;
           for (const item of att.items) {
             if (!item.selectedOptionId) continue;
             attempted.add(item.questionId);
@@ -113,14 +121,14 @@ export const ReviewPage: React.FC = () => {
         setTotalAttemptedCount(attempted.size);
         setMistakeRecords(mistakeMap);
       })
-      .catch(console.error)
+      .catch(() => { if (isMounted) setLoadError(true); })
       .finally(() => {
         if (isMounted) setIsLoading(false);
       });
     return () => {
       isMounted = false;
     };
-  }, [profileId]);
+  }, [profileId, reloadKey]);
 
   const questionMap = useMemo(() => new Map(allQuestions.map((q) => [q.question_id, q])), [allQuestions]);
 
@@ -166,6 +174,7 @@ export const ReviewPage: React.FC = () => {
     if (activeTab !== 'bookmarked' && categoryFilter !== 'all') {
       list = list.filter((q) => (mistakeRecords.get(q.question_id)?.category || 'concept_not_understood') === categoryFilter);
     }
+    if (topicFilter !== 'all') list = list.filter(q => q.topic === topicFilter);
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase();
       list = list.filter(
@@ -183,8 +192,10 @@ export const ReviewPage: React.FC = () => {
       }
       return 0;
     });
-  }, [activeTab, unresolvedIds, resolvedIds, bookmarks, questionMap, stageFilter, subjectFilter, categoryFilter, searchQuery, mistakeRecords]);
+  }, [activeTab, unresolvedIds, resolvedIds, bookmarks, questionMap, stageFilter, subjectFilter, categoryFilter, searchQuery, mistakeRecords, topicFilter]);
 
+  const topicOptions = useMemo(() => [...new Set(allQuestions.filter(q => (stageFilter === 'all' || getQuestionStage(q) === stageFilter) && (subjectFilter === 'all' || matchesSubjectFilter(q.subject, subjectFilter))).map(q => q.topic))].sort(), [allQuestions, subjectFilter, stageFilter]);
+  useEffect(() => { setTopicFilter('all'); setPage(1); }, [stageFilter, subjectFilter, activeTab]);
   const totalPages = Math.max(1, Math.ceil(targetQuestions.length / PAGE_SIZE));
   const pagedQuestions = targetQuestions.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
@@ -213,7 +224,8 @@ export const ReviewPage: React.FC = () => {
   };
 
   const startTargetedPractice = async () => {
-    if (targetQuestions.length === 0) return;
+    if (targetQuestions.length === 0 || launchLock.current) return;
+    launchLock.current = true; setLaunching(true);
     try {
       const attempt = await QuizService.createAttempt(profileId, {
         stage: stageFilter,
@@ -221,7 +233,8 @@ export const ReviewPage: React.FC = () => {
         topics: [],
         difficulty: 'mixed',
         questionCount: targetQuestions.length,
-        selection: activeTab === 'bookmarked' ? 'bookmarked' : 'incorrect',
+        selection: 'all',
+        questionIds: targetQuestions.map(q => q.question_id),
         mode: 'practice',
         randomizeQuestions: true,
         randomizeOptions: false,
@@ -229,7 +242,7 @@ export const ReviewPage: React.FC = () => {
       navigate(`/quiz/${attempt.id}`);
     } catch (err) {
       addNotification({ type: 'error', title: 'Unable to start retest', message: err instanceof Error ? err.message : 'Try adjusting filters.' });
-    }
+    } finally { launchLock.current = false; setLaunching(false); }
   };
 
   return (
@@ -243,7 +256,7 @@ export const ReviewPage: React.FC = () => {
         </div>
 
         {targetQuestions.length > 0 && (
-          <Button variant="primary" size="md" icon={<Play className="w-4 h-4 fill-current" />} onClick={() => void startTargetedPractice()}>
+          <Button variant="primary" size="md" icon={<Play className="w-4 h-4 fill-current" />} isLoading={launching} onClick={() => void startTargetedPractice()}>
             Retest Filtered ({targetQuestions.length})
           </Button>
         )}
@@ -257,10 +270,10 @@ export const ReviewPage: React.FC = () => {
           </div>
           <div className="flex flex-wrap gap-1.5">
             {topMissedTopics.map(([topic, count]) => (
-              <span key={topic} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-nexus-error/10 border border-nexus-error/25 text-xs text-nexus-text">
+              <button type="button" key={topic} onClick={() => { setTopicFilter(topic); setPage(1); }} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-nexus-error/10 border border-nexus-error/25 text-xs text-nexus-text">
                 <span>{topic}</span>
                 <strong className="font-mono text-nexus-error">{count}×</strong>
-              </span>
+              </button>
             ))}
           </div>
         </Card>
@@ -347,6 +360,7 @@ export const ReviewPage: React.FC = () => {
               <option key={id} value={id}>{getSubjectShortTitle(id)}</option>
             ))}
           </select>
+          <select aria-label="Filter by topic" value={topicFilter} onChange={e => { setTopicFilter(e.target.value); setPage(1); }} className="bg-nexus-elevated border border-nexus-border rounded-lg px-3 text-sm"><option value="all">All topics</option>{topicOptions.map(topic => <option key={topic} value={topic}>{topic}</option>)}</select>
           {activeTab !== 'bookmarked' && (
             <select
               aria-label="Filter by mistake category"
@@ -369,7 +383,9 @@ export const ReviewPage: React.FC = () => {
       {/* List */}
       <div className="space-y-4">
         {isLoading ? (
-          <p className="text-xs text-nexus-text-muted text-center py-10">Loading notebook…</p>
+          <StudyLoading label="Loading notebook…" />
+        ) : loadError ? (
+          <StudyLoadError retry={() => setReloadKey(k => k + 1)} />
         ) : pagedQuestions.length === 0 ? (
           <div className="py-16 text-center text-xs text-nexus-text-muted bg-nexus-elevated/20 rounded-xl border border-dashed border-nexus-border space-y-2">
             {activeTab === 'bookmarked' ? (
