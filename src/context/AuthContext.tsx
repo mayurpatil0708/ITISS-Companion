@@ -119,28 +119,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
-  // Restore session on initial mount / page refresh
+  // Restore session instantly on initial mount; AppProvider hydrates IndexedDB & banks in background
   useEffect(() => {
-    let mounted = true;
-    (async () => {
-      const existing = readSession();
-      if (existing) {
-        try {
-          await questionRepository.init();
-        } catch (err) {
-          console.error('Repository initialization error during session restore:', err);
-        }
-        if (mounted) {
-          setActiveProfileId(existing.profileId);
-        }
-      }
-      if (mounted) {
-        setIsAuthReady(true);
-      }
-    })();
-    return () => {
-      mounted = false;
-    };
+    const existing = readSession();
+    if (existing) {
+      setActiveProfileId(existing.profileId);
+    }
+    setIsAuthReady(true);
   }, []);
 
   const authMode: 'supabase' | 'local_only' = isSupabaseAuthConfigured() ? 'supabase' : 'local_only';
@@ -174,10 +159,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
 
-      await questionRepository.init();
       writeSession(profileId, authMode);
       setPreselectedProfileId(null);
       setActiveProfileId(profileId);
+      // Warm up IndexedDB & question bank migration in background without blocking login UX
+      void questionRepository.init();
       return { success: true };
     } catch (err) {
       console.error('Failed to initialize profile workspace:', err);

@@ -337,8 +337,10 @@ export class IndexedDBRepository implements IQuestionRepository {
       return null;
     }
     if (!this.dbPromise) {
-      this.dbPromise = openDB(DB_NAME, DB_VERSION, {
-        async upgrade(db, oldVersion, _newVersion, tx) {
+      const self = this;
+      const openPromise = openDB(DB_NAME, DB_VERSION, {
+        upgrade(db, oldVersion, _newVersion, tx) {
+          // IMPORTANT: Create ALL object stores and indexes SYNCHRONOUSLY before any await!
           // 1. Shared questions store
           if (!db.objectStoreNames.contains('questions')) {
             const qStore = db.createObjectStore('questions', { keyPath: 'question_id' });
@@ -400,55 +402,7 @@ export class IndexedDBRepository implements IQuestionRepository {
             ? db.createObjectStore('metadata', { keyPath: 'key' })
             : tx.objectStore('metadata');
 
-          // Atomic, idempotent v2 -> v3 migration: assign unowned records to Mayur (original owner)
-          if (oldVersion < 3) {
-            let migratedAttemptsCount = 0;
-            let migratedBookmarksCount = 0;
-
-            const existingAttempts = await attemptsStore.getAll();
-            for (const att of existingAttempts) {
-              if (!isValidProfileId(att?.profileId)) {
-                await attemptsStore.put({
-                  ...att,
-                  profileId: DEFAULT_LEGACY_OWNER_PROFILE_ID,
-                });
-                migratedAttemptsCount++;
-              }
-            }
-
-            if (db.objectStoreNames.contains(LEGACY_BOOKMARKS_STORE)) {
-              const legacyBookmarks = await tx.objectStore(LEGACY_BOOKMARKS_STORE).getAll();
-              for (const bm of legacyBookmarks) {
-                if (!bm?.questionId) continue;
-                const compositeKey = makeBookmarkCompositeKey(DEFAULT_LEGACY_OWNER_PROFILE_ID, bm.questionId);
-                const alreadyMigrated = await profileBookmarksStore.get(compositeKey);
-                if (!alreadyMigrated) {
-                  await profileBookmarksStore.put({
-                    compositeKey,
-                    profileId: DEFAULT_LEGACY_OWNER_PROFILE_ID,
-                    questionId: bm.questionId,
-                    bookmarkedAt: bm.bookmarkedAt || new Date().toISOString(),
-                    notes: bm.notes,
-                  });
-                  migratedBookmarksCount++;
-                }
-              }
-            }
-
-            const existingMig = await metaStore.get(PROFILE_MIGRATION_V3_KEY);
-            if (!existingMig) {
-              await metaStore.put({
-                key: PROFILE_MIGRATION_V3_KEY,
-                completedAt: new Date().toISOString(),
-                assignedOwner: DEFAULT_LEGACY_OWNER_PROFILE_ID,
-                migratedAttemptsCount,
-                migratedBookmarksCount,
-                previousDbVersion: oldVersion,
-              });
-            }
-          }
-
-          // Additive v4 stores — strictly preserves all v2/v3 data untouched
+          // 6. Additive v4 stores — created synchronously alongside v1-v3 schema
           if (!db.objectStoreNames.contains(REVISION_STORE)) {
             const store = db.createObjectStore(REVISION_STORE, { keyPath: 'compositeKey' });
             store.createIndex('profileId', 'profileId', { unique: false });
@@ -498,10 +452,83 @@ export class IndexedDBRepository implements IQuestionRepository {
             store.createIndex('mockSetId', 'mock_set_id', { unique: false });
             store.createIndex('subject', 'subject', { unique: false });
           }
+
+          // Atomic, idempotent v2 -> v3 data migration (runs AFTER all stores exist)
+          if (oldVersion > 0 && oldVersion < 3) {
+            void (async () => {
+              let migratedAttemptsCount = 0;
+              let migratedBookmarksCount = 0;
+
+              const existingAttempts = await attemptsStore.getAll();
+              for (const att of existingAttempts) {
+                if (!isValidProfileId(att?.profileId)) {
+                  await attemptsStore.put({
+                    ...att,
+                    profileId: DEFAULT_LEGACY_OWNER_PROFILE_ID,
+                  });
+                  migratedAttemptsCount++;
+                }
+              }
+
+              if (db.objectStoreNames.contains(LEGACY_BOOKMARKS_STORE)) {
+                const legacyBookmarks = await tx.objectStore(LEGACY_BOOKMARKS_STORE).getAll();
+                for (const bm of legacyBookmarks) {
+                  if (!bm?.questionId) continue;
+                  const compositeKey = makeBookmarkCompositeKey(DEFAULT_LEGACY_OWNER_PROFILE_ID, bm.questionId);
+                  const alreadyMigrated = await profileBookmarksStore.get(compositeKey);
+                  if (!alreadyMigrated) {
+                    await profileBookmarksStore.put({
+                      compositeKey,
+                      profileId: DEFAULT_LEGACY_OWNER_PROFILE_ID,
+                      questionId: bm.questionId,
+                      bookmarkedAt: bm.bookmarkedAt || new Date().toISOString(),
+                      notes: bm.notes,
+                    });
+                    migratedBookmarksCount++;
+                  }
+                }
+              }
+
+              const existingMig = await metaStore.get(PROFILE_MIGRATION_V3_KEY);
+              if (!existingMig) {
+                await metaStore.put({
+                  key: PROFILE_MIGRATION_V3_KEY,
+                  completedAt: new Date().toISOString(),
+                  assignedOwner: DEFAULT_LEGACY_OWNER_PROFILE_ID,
+                  migratedAttemptsCount,
+                  migratedBookmarksCount,
+                  previousDbVersion: oldVersion,
+                });
+              }
+            })();
+          }
         },
+        blocked() {
+          console.warn(
+            `[IndexedDB] Upgrade of "${DB_NAME}" to v${DB_VERSION} is blocked by another open tab. Please close older tabs of this site.`
+          );
+        },
+        blocking(_currentVersion, _blockedVersion, event) {
+          // Gracefully release our connection so a newly deployed tab can upgrade immediately
+          const target = event.target as IDBDatabase | null;
+          target?.close();
+          self.clearDbRef();
+        },
+        terminated() {
+          self.clearDbRef();
+        },
+      });
+
+      this.dbPromise = openPromise.catch((err) => {
+        this.dbPromise = null;
+        throw err;
       });
     }
     return this.dbPromise;
+  }
+
+  private clearDbRef(): void {
+    this.dbPromise = null;
   }
 
   private async getMetadata<T = any>(key: string): Promise<T | null> {
@@ -603,7 +630,13 @@ export class IndexedDBRepository implements IQuestionRepository {
     let res: Response;
 
     try {
-      res = await fetcher(url);
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 30000) : null;
+      try {
+        res = await fetcher(url, controller ? { signal: controller.signal } : undefined);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       return { ok: false, questions: [], error: `Network error fetching ${url}: ${msg}` };
