@@ -19,10 +19,12 @@ import {
 import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
+import { FormattedQuestionText } from '@/components/common/FormattedQuestionText';
 import { useApp } from '@/context/AppContext';
 import { questionRepository } from '@/services/storage/indexeddb.repository';
 import { QuizService, QuizScoreBreakdown } from '@/services/quiz/quiz.service';
-import { AttemptRecord, QuizQuestionItem, QuestionOption, Difficulty } from '@/types';
+import { getOriginLabel, getQuestionOrigin, getSubjectShortTitle } from '@/data/subject-registry';
+import { AttemptRecord, QuestionOption, Difficulty } from '@/types';
 
 export const ResultsPage: React.FC = () => {
   const { attemptId } = useParams<{ attemptId: string }>();
@@ -82,37 +84,17 @@ export const ResultsPage: React.FC = () => {
   const answeredAccuracyPct = answeredOnlyCount > 0 ? Math.round((breakdown.correctCount / answeredOnlyCount) * 100) : 0;
   const passedBenchmark = breakdown.accuracyPct >= preferences.practicePassingThreshold;
 
-  // Retry incorrect questions flow
+  // Retry incorrect questions scoped strictly to THIS attempt
   const handleRetryIncorrect = async () => {
-    const incorrectIds = attempt.items
-      .filter((item) => item.selectedOptionId && item.selectedOptionId !== item.originalQuestion.correct_option_id)
-      .map((item) => item.questionId);
-
-    if (incorrectIds.length === 0) {
-      alert('You answered all attempted questions correctly!');
-      return;
-    }
-
     try {
-      const allQ = await questionRepository.getAllQuestions();
-      const qMap = new Map(allQ.map((q) => [q.question_id, q]));
-      const incorrectQuestions = incorrectIds.map((id) => qMap.get(id)).filter(Boolean);
-
-      const newAttempt = await QuizService.createAttempt({
-        subject: attempt.subjectFilter,
-        topics: [],
-        difficulty: 'mixed',
-        questionCount: incorrectQuestions.length,
-        selection: 'incorrect',
-        mode: 'practice',
+      const newAttempt = await QuizService.createRetryIncorrectAttempt(attempt, {
         randomizeQuestions: true,
         randomizeOptions: false,
       });
-
       navigate(`/quiz/${newAttempt.id}`);
     } catch (e) {
       console.error(e);
-      alert('Failed to launch retry session');
+      alert(e instanceof Error ? e.message : 'Failed to launch retry session');
     }
   };
 
@@ -228,7 +210,36 @@ export const ResultsPage: React.FC = () => {
         </Card>
       </div>
 
-      {/* 3. Performance Breakdown (By Topic & By Difficulty) */}
+      {/* 3. Performance Breakdown (By Subject for combined mocks, plus Topic & Difficulty) */}
+      {breakdown.subjectBreakdown && Object.keys(breakdown.subjectBreakdown).length > 1 && (
+        <Card padding="md">
+          <h3 className="text-xs font-semibold text-nexus-text uppercase tracking-wider mb-3">
+            Subject-Wise Allocation Breakdown
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {Object.entries(breakdown.subjectBreakdown).map(([subj, stats]) => (
+              <div key={subj} className="p-3 rounded-lg bg-nexus-elevated/40 border border-nexus-border space-y-1.5">
+                <div className="flex items-center justify-between text-xs gap-2">
+                  <span className="font-semibold text-nexus-text truncate">{getSubjectShortTitle(subj)}</span>
+                  <span className="font-mono text-nexus-cyan shrink-0">
+                    {stats.correct}/{stats.total} ({stats.accuracyPct}%)
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-nexus-surface overflow-hidden">
+                  <div
+                    className={`h-full ${stats.accuracyPct >= preferences.practicePassingThreshold ? 'bg-nexus-success' : 'bg-nexus-warning'}`}
+                    style={{ width: `${stats.accuracyPct}%` }}
+                  />
+                </div>
+                <div className="text-[10px] font-mono text-nexus-text-muted">
+                  {stats.correct} correct · {stats.incorrect} incorrect · {stats.unanswered} skipped
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* By Topic */}
         <Card padding="md">
@@ -389,7 +400,7 @@ export const ResultsPage: React.FC = () => {
 
                   {/* Question Text */}
                   <div className="text-sm font-semibold text-nexus-text leading-relaxed mb-4">
-                    {q.question_text}
+                    <FormattedQuestionText text={q.question_text} />
                   </div>
 
                   {/* 4 Options breakdown */}
@@ -442,23 +453,23 @@ export const ResultsPage: React.FC = () => {
                   <div className="p-3 rounded bg-nexus-elevated/40 border border-nexus-border text-xs space-y-2">
                     <div>
                       <span className="font-semibold text-nexus-cyan block mb-1">Concept Explanation</span>
-                      <p className="text-nexus-text leading-relaxed">{q.explanation}</p>
+                      <FormattedQuestionText text={q.explanation} className="text-nexus-text leading-relaxed" />
                     </div>
 
                     {q.option_explanations && (
                       <div className="pt-2 border-t border-nexus-border/60 space-y-1 text-nexus-text-secondary">
                         {Object.entries(q.option_explanations).map(([id, exp]) => (
                           <div key={id} className="flex items-start gap-1.5 text-[11px]">
-                            <span className="font-mono font-bold text-nexus-text-muted">[{id}]</span>
-                            <span>{exp}</span>
+                            <span className="font-mono font-bold text-nexus-text-muted shrink-0">[{id}]</span>
+                            <span className="whitespace-pre-wrap break-words">{exp}</span>
                           </div>
                         ))}
                       </div>
                     )}
 
                     {q.source?.document_id && (
-                      <div className="pt-2 border-t border-nexus-border/60 flex items-center justify-between text-[11px] font-mono text-nexus-text-muted">
-                        <span>Source: {q.source.document_id}</span>
+                      <div className="pt-2 border-t border-nexus-border/60 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-nexus-text-muted">
+                        <span>{getOriginLabel(getQuestionOrigin(q))}: {q.source.document_id}</span>
                         <span>{q.source.section || 'Syllabus reference'}</span>
                       </div>
                     )}

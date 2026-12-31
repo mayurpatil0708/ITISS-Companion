@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { questionRepository } from '@/services/storage/indexeddb.repository';
-import { AttemptRecord, BookmarkRecord, UserPreferences } from '@/types';
+import { AttemptRecord, BookmarkRecord, MigrationReport, UserPreferences } from '@/types';
+import { getQuestionStage } from '@/data/subject-registry';
 
 export interface ToastNotification {
   id: string;
@@ -13,6 +14,11 @@ export interface ToastNotification {
 interface AppContextType {
   isInitialized: boolean;
   totalQuestionsCount: number;
+  cmceQuestionsCount: number;
+  cceeQuestionsCount: number;
+  migrationReport: MigrationReport | null;
+  isRetryingMigration: boolean;
+  retryMigration: () => Promise<MigrationReport>;
   bookmarks: Set<string>;
   bookmarkRecords: BookmarkRecord[];
   toggleBookmark: (questionId: string) => Promise<boolean>;
@@ -33,6 +39,10 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isInitialized, setIsInitialized] = useState(false);
   const [totalQuestionsCount, setTotalQuestionsCount] = useState(0);
+  const [cmceQuestionsCount, setCmceQuestionsCount] = useState(0);
+  const [cceeQuestionsCount, setCceeQuestionsCount] = useState(0);
+  const [migrationReport, setMigrationReport] = useState<MigrationReport | null>(null);
+  const [isRetryingMigration, setIsRetryingMigration] = useState(false);
   const [bookmarks, setBookmarks] = useState<Set<string>>(new Set());
   const [bookmarkRecords, setBookmarkRecords] = useState<BookmarkRecord[]>([]);
   const [preferences, setPreferences] = useState<UserPreferences>(() => questionRepository.getPreferences());
@@ -59,6 +69,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const allQ = await questionRepository.getAllQuestions();
       setTotalQuestionsCount(allQ.length);
+      let cmce = 0;
+      let ccee = 0;
+      for (const q of allQ) {
+        const st = getQuestionStage(q);
+        if (st === 'cmce') cmce++;
+        else if (st === 'ccee') ccee++;
+      }
+      setCmceQuestionsCount(cmce);
+      setCceeQuestionsCount(ccee);
+      setMigrationReport(questionRepository.getLastMigrationReport());
 
       const bms = await questionRepository.getBookmarks();
       setBookmarkRecords(bms);
@@ -74,19 +94,54 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, []);
 
+  const retryMigration = useCallback(async (): Promise<MigrationReport> => {
+    setIsRetryingMigration(true);
+    try {
+      const report = await questionRepository.retryFailedMigrations();
+      await refreshAppData();
+      addNotification({
+        type: report.status === 'complete' ? 'success' : report.status === 'partial' ? 'warning' : 'error',
+        title:
+          report.status === 'complete'
+            ? 'Question Banks Synced'
+            : report.status === 'partial'
+            ? 'Partial Question Bank Load'
+            : 'Question Bank Load Failed',
+        message:
+          report.status === 'complete'
+            ? `All built-in CMCE and CCEE banks are loaded (${report.totalInserted} inserted).`
+            : `${report.failedBanks.length} bank(s) failed to load: ${report.failedBanks.join(', ')}.`,
+      });
+      return report;
+    } finally {
+      setIsRetryingMigration(false);
+    }
+  }, [refreshAppData, addNotification]);
+
   useEffect(() => {
     let isMounted = true;
     (async () => {
       await questionRepository.init();
       if (isMounted) {
         await refreshAppData();
+        const rep = questionRepository.getLastMigrationReport();
+        if (rep && rep.status !== 'complete') {
+          addNotification({
+            type: rep.status === 'partial' ? 'warning' : 'error',
+            title:
+              rep.status === 'partial'
+                ? 'Some Question Banks Could Not Load'
+                : 'Question Bank Loading Failed',
+            message: `${rep.failedBanks.join(', ')} failed. Use Retry to complete loading.`,
+          });
+        }
         setIsInitialized(true);
       }
     })();
     return () => {
       isMounted = false;
     };
-  }, [refreshAppData]);
+  }, [refreshAppData, addNotification]);
 
   // Global hotkey: Ctrl+K / Cmd+K
   useEffect(() => {
@@ -136,6 +191,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       value={{
         isInitialized,
         totalQuestionsCount,
+        cmceQuestionsCount,
+        cceeQuestionsCount,
+        migrationReport,
+        isRetryingMigration,
+        retryMigration,
         bookmarks,
         bookmarkRecords,
         toggleBookmark,

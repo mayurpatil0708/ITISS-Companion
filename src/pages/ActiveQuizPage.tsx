@@ -24,9 +24,11 @@ import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
 import { Modal } from '@/components/common/Modal';
+import { FormattedQuestionText } from '@/components/common/FormattedQuestionText';
 import { useApp } from '@/context/AppContext';
 import { questionRepository } from '@/services/storage/indexeddb.repository';
 import { QuizService } from '@/services/quiz/quiz.service';
+import { getOriginLabel, getQuestionOrigin, getSubjectDisplayName } from '@/data/subject-registry';
 import { AttemptRecord, QuizQuestionItem, QuestionOption } from '@/types';
 
 export const ActiveQuizPage: React.FC = () => {
@@ -113,14 +115,23 @@ export const ActiveQuizPage: React.FC = () => {
   const currentItem = items[currentIndex];
   const q = currentItem?.originalQuestion;
 
-  // Canonical A-D option ordering
+  // Preserve QuizService prepared display order (canonical A–D when unshuffled, shuffled when enabled)
   const orderedDisplayOptions = React.useMemo(() => {
     if (!currentItem) return [];
-    const rawOpts = currentItem.displayOptions && currentItem.displayOptions.length > 0
-      ? currentItem.displayOptions
-      : (currentItem.originalQuestion?.options || []);
-    return QuizService.sortOptionsCanonically(rawOpts);
+    if (currentItem.displayOptions && currentItem.displayOptions.length > 0) {
+      return currentItem.displayOptions;
+    }
+    return QuizService.sortOptionsCanonically(currentItem.originalQuestion?.options || []);
   }, [currentItem]);
+
+  // Map original option ID -> current display letter so shuffled option explanations match visually
+  const optionDisplayLetterMap = React.useMemo(() => {
+    const map: Record<string, string> = {};
+    orderedDisplayOptions.forEach((opt, idx) => {
+      map[opt.id] = String.fromCharCode(65 + idx);
+    });
+    return map;
+  }, [orderedDisplayOptions]);
 
   // Handle keyboard shortcuts (1-4, A-D, ArrowLeft/ArrowRight, M for mark, B for bookmark)
   useEffect(() => {
@@ -298,10 +309,14 @@ export const ActiveQuizPage: React.FC = () => {
 
         {/* Right: Timer & Submit Action */}
         <div className="flex items-center gap-3">
-          {/* Timer Display */}
+          {/* Timer Display (countdown when timeLimitMinutes is configured, else elapsed) */}
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-nexus-elevated border border-nexus-border text-xs font-mono text-nexus-text">
             <Clock className="w-3.5 h-3.5 text-nexus-accent" />
-            <span>{formatTimer(elapsedSeconds)}</span>
+            <span>
+              {attempt.timeLimitMinutes
+                ? formatTimer(Math.max(0, attempt.timeLimitMinutes * 60 - elapsedSeconds))
+                : formatTimer(elapsedSeconds)}
+            </span>
             <button
               onClick={() => setIsTimerPaused(!isTimerPaused)}
               className="ml-1 text-nexus-text-muted hover:text-nexus-text"
@@ -441,7 +456,7 @@ export const ActiveQuizPage: React.FC = () => {
 
             {/* Question Text */}
             <div className="quiz-question">
-              {q?.question_text}
+              <FormattedQuestionText text={q?.question_text || ''} />
             </div>
 
             {/* Four Answer Options (A, B, C, D) */}
@@ -490,7 +505,7 @@ export const ActiveQuizPage: React.FC = () => {
                     </span>
 
                     {/* Option Text */}
-                    <span className="flex-1 text-sm text-nexus-text leading-normal pt-0.5">
+                    <span className="flex-1 text-sm text-nexus-text leading-normal pt-0.5 whitespace-pre-wrap break-words">
                       {opt.text}
                     </span>
 
@@ -515,19 +530,24 @@ export const ActiveQuizPage: React.FC = () => {
                     Detailed Explanation
                   </span>
                 </div>
-                <p className="text-xs text-nexus-text leading-relaxed">
-                  {q?.explanation}
-                </p>
+                <FormattedQuestionText text={q?.explanation || ''} className="text-xs text-nexus-text leading-relaxed" />
 
-                {/* Distractor explanations if available */}
+                {/* Distractor explanations in current display order, preserving original option ID reference */}
                 {q?.option_explanations && (
                   <div className="mt-3 pt-3 border-t border-nexus-border space-y-1.5 text-xs text-nexus-text-secondary">
-                    {Object.entries(q.option_explanations).map(([optId, exp]) => (
-                      <div key={optId} className="flex items-start gap-2">
-                        <span className="font-mono font-bold text-nexus-text-muted">[{optId}]</span>
-                        <span>{exp}</span>
-                      </div>
-                    ))}
+                    {orderedDisplayOptions.map((opt) => {
+                      const exp = q.option_explanations?.[opt.id];
+                      if (!exp) return null;
+                      const displayLetter = optionDisplayLetterMap[opt.id] || opt.id;
+                      return (
+                        <div key={opt.id} className="flex items-start gap-2">
+                          <span className="font-mono font-bold text-nexus-text-muted shrink-0">
+                            [{displayLetter}{displayLetter !== opt.id ? ` / key ${opt.id}` : ''}]
+                          </span>
+                          <span className="whitespace-pre-wrap break-words">{exp}</span>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -584,8 +604,8 @@ export const ActiveQuizPage: React.FC = () => {
             <div className="space-y-2 text-xs text-nexus-text-secondary">
               <div>
                 <span className="text-[11px] text-nexus-text-muted block">Curriculum Subject</span>
-                <span className="text-nexus-text font-medium capitalize">
-                  {q?.subject.replace('_', ' ')}
+                <span className="text-nexus-text font-medium">
+                  {getSubjectDisplayName(q?.subject)}
                 </span>
               </div>
               <div>
@@ -596,12 +616,42 @@ export const ActiveQuizPage: React.FC = () => {
                 <span className="text-[11px] text-nexus-text-muted block">Subtopic</span>
                 <span className="text-nexus-text font-medium">{q?.subtopic}</span>
               </div>
+              {q?.estimated_time_seconds && (
+                <div>
+                  <span className="text-[11px] text-nexus-text-muted block">Est. Solving Time</span>
+                  <span className="font-mono text-nexus-text">{q.estimated_time_seconds}s</span>
+                </div>
+              )}
+              {q?.tags && q.tags.length > 0 && (
+                <div>
+                  <span className="text-[11px] text-nexus-text-muted block mb-1">Tags</span>
+                  <div className="flex flex-wrap gap-1">
+                    {q.tags.slice(0, 6).map((tag) => (
+                      <span key={tag} className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-nexus-elevated border border-nexus-border">
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
               {q?.source?.document_id && (
-                <div className="pt-2 border-t border-nexus-border">
-                  <span className="text-[11px] text-nexus-text-muted block">Verified CDAC Source</span>
-                  <span className="font-mono text-[11px] text-nexus-accent">
-                    {q.source.document_id} {q.source.pdf_page_start ? `(Pages ${q.source.pdf_page_start}-${q.source.pdf_page_end})` : ''}
+                <div className="pt-2 border-t border-nexus-border space-y-0.5">
+                  <span className="text-[11px] text-nexus-text-muted block">
+                    {getOriginLabel(getQuestionOrigin(q))}
                   </span>
+                  <span className="font-mono text-[11px] text-nexus-accent block break-words">
+                    {q.source.document_id}
+                  </span>
+                  {q.source.section && (
+                    <span className="text-[11px] text-nexus-text-secondary block">
+                      {q.source.section}
+                    </span>
+                  )}
+                  {q.source.pdf_page_start ? (
+                    <span className="font-mono text-[10px] text-nexus-text-muted block">
+                      Pages {q.source.pdf_page_start}{q.source.pdf_page_end && q.source.pdf_page_end !== q.source.pdf_page_start ? `-${q.source.pdf_page_end}` : ''}
+                    </span>
+                  ) : null}
                 </div>
               )}
             </div>
@@ -612,22 +662,22 @@ export const ActiveQuizPage: React.FC = () => {
             <h4 className="text-xs font-semibold text-nexus-text uppercase tracking-wider mb-2">
               Keyboard Shortcuts
             </h4>
-            <div className="space-y-1.5 text-xs text-nexus-text-secondary font-mono">
-              <div className="flex justify-between">
-                <span>1, 2, 3, 4</span>
-                <span className="text-nexus-text">Select A, B, C, D</span>
+            <div className="space-y-1.5 text-[11px] text-nexus-text-secondary font-mono">
+              <div className="flex justify-between gap-2">
+                <span className="shrink-0">1–4 / A–D</span>
+                <span className="text-nexus-text text-right">Select option</span>
               </div>
-              <div className="flex justify-between">
-                <span>← / →</span>
-                <span className="text-nexus-text">Prev / Next</span>
+              <div className="flex justify-between gap-2">
+                <span className="shrink-0">← / →</span>
+                <span className="text-nexus-text text-right">Prev / Next</span>
               </div>
-              <div className="flex justify-between">
-                <span>M</span>
-                <span className="text-nexus-text">Flag for Review</span>
+              <div className="flex justify-between gap-2">
+                <span className="shrink-0">M</span>
+                <span className="text-nexus-text text-right">Flag review</span>
               </div>
-              <div className="flex justify-between">
-                <span>K</span>
-                <span className="text-nexus-text">Toggle Bookmark</span>
+              <div className="flex justify-between gap-2">
+                <span className="shrink-0">K</span>
+                <span className="text-nexus-text text-right">Bookmark</span>
               </div>
             </div>
           </Card>

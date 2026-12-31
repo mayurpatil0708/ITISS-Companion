@@ -42,12 +42,18 @@ export const App: React.FC = () => {
                 <Route path=":stage/:moduleSlug/topics" element={<TopicExplorerPage />} />
                 <Route path=":stage/:moduleSlug/exam" element={<MockExamPage />} />
                 <Route path=":stage/:moduleSlug/review" element={<ReviewPage />} />
+                <Route path=":stage/:moduleSlug/analytics" element={<AnalyticsPage />} />
 
                 {/* 5. Stage-Level Tools */}
                 <Route path=":stage/practice" element={<PracticeSetupPage />} />
                 <Route path=":stage/practice/linux" element={<PracticeSetupPage />} />
                 <Route path=":stage/practice/windows" element={<PracticeSetupPage />} />
                 <Route path=":stage/practice/cross-platform" element={<PracticeSetupPage />} />
+                <Route path=":stage/practice/ndc" element={<PracticeSetupPage />} />
+                <Route path=":stage/practice/compliance-audit" element={<PracticeSetupPage />} />
+                <Route path=":stage/practice/security-concepts" element={<PracticeSetupPage />} />
+                <Route path=":stage/practice/cyber-forensics" element={<PracticeSetupPage />} />
+                <Route path=":stage/practice/pki" element={<PracticeSetupPage />} />
                 <Route path=":stage/topics" element={<TopicExplorerPage />} />
                 <Route path=":stage/exam" element={<MockExamPage />} />
                 <Route path=":stage/quiz/:quizId" element={<ActiveQuizPage />} />
@@ -61,6 +67,11 @@ export const App: React.FC = () => {
                 <Route path="practice/linux" element={<PracticeSetupPage />} />
                 <Route path="practice/windows" element={<PracticeSetupPage />} />
                 <Route path="practice/cross-platform" element={<PracticeSetupPage />} />
+                <Route path="practice/ndc" element={<PracticeSetupPage />} />
+                <Route path="practice/compliance-audit" element={<PracticeSetupPage />} />
+                <Route path="practice/security-concepts" element={<PracticeSetupPage />} />
+                <Route path="practice/cyber-forensics" element={<PracticeSetupPage />} />
+                <Route path="practice/pki" element={<PracticeSetupPage />} />
                 <Route path="topics" element={<TopicExplorerPage />} />
                 <Route path="exam" element={<MockExamPage />} />
                 <Route path="quiz/:quizId" element={<ActiveQuizPage />} />

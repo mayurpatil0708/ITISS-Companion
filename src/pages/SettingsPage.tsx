@@ -22,9 +22,22 @@ import { useApp } from '@/context/AppContext';
 import { useTheme } from '@/context/ThemeContext';
 import { questionRepository } from '@/services/storage/indexeddb.repository';
 import { APP_CONFIG } from '@/config/app.config';
+import { MASTERY_BENCHMARKS } from '@/data/exam-patterns';
+import { EXPECTED_CCEE_TOTAL, EXPECTED_CMCE_TOTAL } from '@/data/subject-registry';
 
 export const SettingsPage: React.FC = () => {
-  const { preferences, updatePreferences, addNotification, totalQuestionsCount } = useApp();
+  const {
+    preferences,
+    updatePreferences,
+    addNotification,
+    totalQuestionsCount,
+    cmceQuestionsCount,
+    cceeQuestionsCount,
+    migrationReport,
+    isRetryingMigration,
+    retryMigration,
+    refreshAppData,
+  } = useApp();
   const { theme, setTheme } = useTheme();
 
   const [userName, setUserName] = useState(preferences.userName);
@@ -71,11 +84,12 @@ export const SettingsPage: React.FC = () => {
   const handleResetAllData = async () => {
     try {
       await questionRepository.resetAllData();
+      await refreshAppData();
       setIsResetAllModalOpen(false);
       addNotification({
         type: 'success',
         title: 'System Factory Reset',
-        message: 'IndexedDB re-initialized with all 7,783 verified CDAC questions across all 4 CMCE modules.',
+        message: `IndexedDB re-initialized with built-in CMCE (${EXPECTED_CMCE_TOTAL.toLocaleString()}) and CCEE (${EXPECTED_CCEE_TOTAL.toLocaleString()}) banks.`,
       });
     } catch (e) {
       console.error(e);
@@ -145,8 +159,23 @@ export const SettingsPage: React.FC = () => {
                 className="w-full accent-nexus-cyan"
               />
               <span className="text-[11px] text-nexus-text-muted mt-1 block">
-                Practice benchmark setting used for diagnostic scorecard evaluation.
+                Practice benchmark setting used for pass/fail scorecard evaluation (separate from mastery tiers below).
               </span>
+            </div>
+
+            <div className="p-3 rounded-lg bg-nexus-elevated/40 border border-nexus-border space-y-2">
+              <div className="text-xs font-semibold text-nexus-text">Preparation Mastery Benchmarks</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+                {MASTERY_BENCHMARKS.map((band) => (
+                  <div key={band.id} className="flex items-center justify-between gap-2 px-2 py-1 rounded bg-nexus-surface border border-nexus-border/60">
+                    <span className="font-mono text-nexus-text-muted">{band.minPct}–{band.maxPct}%</span>
+                    <span className="font-medium text-nexus-text">{band.label}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[10px] text-nexus-text-muted">
+                Mastery classification also checks unique coverage and sample size; one small quiz will not mark a subject as mastered.
+              </p>
             </div>
 
             <div>
@@ -263,7 +292,21 @@ export const SettingsPage: React.FC = () => {
         <div className="p-3 rounded bg-nexus-elevated/40 border border-nexus-border font-mono text-xs text-nexus-text-muted mb-4 space-y-1">
           <div>Platform: <strong>{APP_CONFIG.name}</strong></div>
           <div>Storage Engine: <strong>HTML5 IndexedDB (Local-First)</strong></div>
-          <div>Active Questions Stored: <strong>{totalQuestionsCount} records</strong></div>
+          <div>Active Questions Stored: <strong>{totalQuestionsCount.toLocaleString()} records</strong></div>
+          <div>CMCE Bank: <strong>{cmceQuestionsCount.toLocaleString()}</strong> • CCEE Bank: <strong>{cceeQuestionsCount.toLocaleString()}</strong></div>
+          <div>
+            Migration Status:{' '}
+            <strong className={migrationReport?.status === 'complete' ? 'text-nexus-success' : 'text-nexus-warning'}>
+              {migrationReport ? migrationReport.status.toUpperCase() : 'UNKNOWN'}
+            </strong>
+          </div>
+          {migrationReport && migrationReport.failedBanks.length > 0 && (
+            <div className="pt-2">
+              <Button variant="outline" size="sm" isLoading={isRetryingMigration} onClick={() => void retryMigration()}>
+                Retry Failed Banks ({migrationReport.failedBanks.length})
+              </Button>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -319,7 +362,7 @@ export const SettingsPage: React.FC = () => {
         >
           <div className="space-y-4">
             <p className="text-xs text-nexus-text-secondary leading-relaxed">
-              This will reset the local database and re-seed the default 446 CDAC questions. All custom question edits, bookmarks, and attempts will be permanently erased.
+              This will wipe all stored questions (including user-imported questions), bookmarks, and attempt history, then re-seed the built-in CMCE ({EXPECTED_CMCE_TOTAL.toLocaleString()}) and CCEE ({EXPECTED_CCEE_TOTAL.toLocaleString()}) banks. To preserve user-imported questions or study progress, use <strong>Restore Banks</strong> inside the Question Bank Manager.
             </p>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" size="sm" onClick={() => setIsResetAllModalOpen(false)}>

@@ -141,10 +141,14 @@ export const DashboardPage: React.FC = () => {
           </div>
           <div className="mt-4">
             <div className="text-2xl font-bold font-mono text-nexus-text">
-              {analytics?.totalQuestions ?? 7783}
+              {(analytics?.totalQuestions ?? 0).toLocaleString()}
             </div>
             <div className="text-xs text-nexus-text-muted mt-1">
-              FCN (2,103) • PC (1,734) • COSA (2,680) • IIMD (1,266)
+              FCN ({(analytics?.subjectBreakdown['fundamental-computer-networks']?.totalQuestions ?? 0).toLocaleString()}) •
+              PC ({(analytics?.subjectBreakdown['programming-concepts']?.totalQuestions ?? 0).toLocaleString()}) •
+              COSA ({(analytics?.subjectBreakdown['cosa']?.totalQuestions ?? 0).toLocaleString()}) •
+              IIMD ({(analytics?.subjectBreakdown['it-infrastructure-devops']?.totalQuestions ?? 0).toLocaleString()}) •
+              CCEE ({(['ndc', 'compliance-audit', 'security-concepts', 'cyber-forensics', 'pki'].reduce((sum, id) => sum + (analytics?.subjectBreakdown[id]?.totalQuestions ?? 0), 0)).toLocaleString()})
             </div>
           </div>
         </Card>
@@ -252,7 +256,7 @@ export const DashboardPage: React.FC = () => {
                 <div className="w-10 h-10 rounded bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400">
                   <Network className="w-5 h-5" />
                 </div>
-                <Badge variant="primary">2,103 Questions</Badge>
+                <Badge variant="primary">{(analytics?.subjectBreakdown['fundamental-computer-networks']?.totalQuestions ?? 0).toLocaleString()} Questions</Badge>
               </div>
               <h3 className="text-base font-semibold text-nexus-text mt-4 group-hover:text-nexus-accent transition-colors">
                 Computer Networks
@@ -264,7 +268,7 @@ export const DashboardPage: React.FC = () => {
 
             <div className="mt-6 pt-4 border-t border-nexus-border/60">
               <div className="flex items-center justify-between text-xs text-nexus-text-secondary mb-2">
-                <span>Coverage: {analytics?.subjectBreakdown['fundamental-computer-networks']?.attemptedQuestions ?? 0} / 2,103</span>
+                <span>Coverage: {analytics?.subjectBreakdown['fundamental-computer-networks']?.attemptedQuestions ?? 0} / {(analytics?.subjectBreakdown['fundamental-computer-networks']?.totalQuestions ?? 0).toLocaleString()}</span>
                 <span className="font-mono text-nexus-text">
                   {analytics?.subjectBreakdown['fundamental-computer-networks']?.coveragePct ?? 0}%
                 </span>
@@ -299,7 +303,7 @@ export const DashboardPage: React.FC = () => {
                 <div className="w-10 h-10 rounded bg-violet-500/10 border border-violet-500/30 flex items-center justify-center text-violet-400">
                   <Code2 className="w-5 h-5" />
                 </div>
-                <Badge variant="cyan">1,734 Questions</Badge>
+                <Badge variant="cyan">{(analytics?.subjectBreakdown['programming-concepts']?.totalQuestions ?? 0).toLocaleString()} Questions</Badge>
               </div>
               <h3 className="text-base font-semibold text-nexus-text mt-4 group-hover:text-nexus-cyan transition-colors">
                 Programming Concepts
@@ -311,7 +315,7 @@ export const DashboardPage: React.FC = () => {
 
             <div className="mt-6 pt-4 border-t border-nexus-border/60">
               <div className="flex items-center justify-between text-xs text-nexus-text-secondary mb-2">
-                <span>Coverage: {analytics?.subjectBreakdown['programming-concepts']?.attemptedQuestions ?? 0} / 1,734</span>
+                <span>Coverage: {analytics?.subjectBreakdown['programming-concepts']?.attemptedQuestions ?? 0} / {(analytics?.subjectBreakdown['programming-concepts']?.totalQuestions ?? 0).toLocaleString()}</span>
                 <span className="font-mono text-nexus-text">
                   {analytics?.subjectBreakdown['programming-concepts']?.coveragePct ?? 0}%
                 </span>
@@ -346,7 +350,7 @@ export const DashboardPage: React.FC = () => {
                 <div className="w-10 h-10 rounded bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
                   <Monitor className="w-5 h-5" />
                 </div>
-                <Badge variant="primary">2,680 Questions</Badge>
+                <Badge variant="primary">{(analytics?.subjectBreakdown['cosa']?.totalQuestions ?? 0).toLocaleString()} Questions</Badge>
               </div>
               <h3 className="text-base font-semibold text-nexus-text mt-4 group-hover:text-nexus-accent transition-colors">
                 Operating Systems (COSA)
@@ -358,7 +362,7 @@ export const DashboardPage: React.FC = () => {
 
             <div className="mt-6 pt-4 border-t border-nexus-border/60">
               <div className="flex items-center justify-between text-xs text-nexus-text-secondary mb-2">
-                <span>Coverage: {analytics?.subjectBreakdown['cosa']?.attemptedQuestions ?? 0} / 2,680</span>
+                <span>Coverage: {analytics?.subjectBreakdown['cosa']?.attemptedQuestions ?? 0} / {(analytics?.subjectBreakdown['cosa']?.totalQuestions ?? 0).toLocaleString()}</span>
                 <span className="font-mono text-nexus-text">
                   {analytics?.subjectBreakdown['cosa']?.coveragePct ?? 0}%
                 </span>
@@ -393,7 +397,7 @@ export const DashboardPage: React.FC = () => {
                 <div className="w-10 h-10 rounded bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400">
                   <Cloud className="w-5 h-5" />
                 </div>
-                <Badge variant="warning">1,266 Questions</Badge>
+                <Badge variant="warning">{(analytics?.subjectBreakdown['it-infrastructure-devops']?.totalQuestions ?? 0).toLocaleString()} Questions</Badge>
               </div>
               <h3 className="text-base font-semibold text-nexus-text mt-4 group-hover:text-sky-400 transition-colors">
                 Infra & DevOps (IIMD)
@@ -405,7 +409,7 @@ export const DashboardPage: React.FC = () => {
 
             <div className="mt-6 pt-4 border-t border-nexus-border/60">
               <div className="flex items-center justify-between text-xs text-nexus-text-secondary mb-2">
-                <span>Coverage: {analytics?.subjectBreakdown['it-infrastructure-devops']?.attemptedQuestions ?? 0} / 1,266</span>
+                <span>Coverage: {analytics?.subjectBreakdown['it-infrastructure-devops']?.attemptedQuestions ?? 0} / {(analytics?.subjectBreakdown['it-infrastructure-devops']?.totalQuestions ?? 0).toLocaleString()}</span>
                 <span className="font-mono text-nexus-text">
                   {analytics?.subjectBreakdown['it-infrastructure-devops']?.coveragePct ?? 0}%
                 </span>
@@ -429,6 +433,35 @@ export const DashboardPage: React.FC = () => {
           </Card>
         </div>
       </div>
+
+      {/* CCEE Summary Banner */}
+      <Card
+        variant="interactive"
+        padding="md"
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-l-4 border-l-emerald-500"
+        onClick={() => navigate('/ccee')}
+      >
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <Badge variant="success" size="sm">CCEE Integrated</Badge>
+            <span className="text-xs font-mono text-nexus-text-muted">
+              {(['ndc', 'compliance-audit', 'security-concepts', 'cyber-forensics', 'pki'].reduce(
+                (sum, id) => sum + (analytics?.subjectBreakdown[id]?.totalQuestions ?? 0),
+                0
+              )).toLocaleString()} syllabus-based practice MCQs
+            </span>
+          </div>
+          <h3 className="text-sm font-bold text-nexus-text">
+            PGCP-ITISS August 2026 CCEE — 5 Technical Subjects & 3 Papers (ITISS05, ITISS06, ITISS07)
+          </h3>
+          <p className="text-xs text-nexus-text-secondary">
+            NDC, Compliance Audit, Security Concepts, Cyber Forensics, and PKI with strict paper-pattern mocks.
+          </p>
+        </div>
+        <Button variant="secondary" size="sm" onClick={() => navigate('/ccee')}>
+          Open CCEE Hub →
+        </Button>
+      </Card>
 
       {/* 4. Split Grid: Weak Areas & Recent Attempts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

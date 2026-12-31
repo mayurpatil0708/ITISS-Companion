@@ -15,6 +15,10 @@ import {
   FileText,
   Bookmark,
   Sparkles,
+  ShieldAlert,
+  ShieldCheck,
+  ClipboardCheck,
+  Key,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTheme } from '@/context/ThemeContext';
@@ -136,6 +140,72 @@ export const CommandPalette: React.FC = () => {
       icon: <Layers className="w-4 h-4 text-emerald-400" />,
       onSelect: () => {
         navigate('/practice/cross-platform');
+        setCommandPaletteOpen(false);
+      },
+    },
+    {
+      id: 'practice_ccee_ndc',
+      category: 'Actions',
+      title: 'Practice: Network Defense & Countermeasures (CCEE)',
+      description: 'ITISS05 syllabus-based practice bank (300 MCQs)',
+      icon: <ShieldAlert className="w-4 h-4 text-emerald-400" />,
+      onSelect: () => {
+        navigate('/ccee/ndc/practice');
+        setCommandPaletteOpen(false);
+      },
+    },
+    {
+      id: 'practice_ccee_ca',
+      category: 'Actions',
+      title: 'Practice: Compliance Audit (CCEE)',
+      description: 'ITISS05 syllabus-based practice bank (140 MCQs)',
+      icon: <ClipboardCheck className="w-4 h-4 text-amber-400" />,
+      onSelect: () => {
+        navigate('/ccee/ca/practice');
+        setCommandPaletteOpen(false);
+      },
+    },
+    {
+      id: 'practice_ccee_sc',
+      category: 'Actions',
+      title: 'Practice: Security Concepts (CCEE)',
+      description: 'ITISS06 syllabus-based practice bank (400 MCQs)',
+      icon: <ShieldCheck className="w-4 h-4 text-teal-400" />,
+      onSelect: () => {
+        navigate('/ccee/sc/practice');
+        setCommandPaletteOpen(false);
+      },
+    },
+    {
+      id: 'practice_ccee_cf',
+      category: 'Actions',
+      title: 'Practice: Cyber Forensics (CCEE)',
+      description: 'ITISS07 syllabus-based practice bank (160 MCQs)',
+      icon: <Search className="w-4 h-4 text-rose-400" />,
+      onSelect: () => {
+        navigate('/ccee/cf/practice');
+        setCommandPaletteOpen(false);
+      },
+    },
+    {
+      id: 'practice_ccee_pki',
+      category: 'Actions',
+      title: 'Practice: Public Key Infrastructure (CCEE)',
+      description: 'ITISS07 syllabus-based practice bank (200 MCQs)',
+      icon: <Key className="w-4 h-4 text-cyan-400" />,
+      onSelect: () => {
+        navigate('/ccee/pki/practice');
+        setCommandPaletteOpen(false);
+      },
+    },
+    {
+      id: 'mock_exam_ccee',
+      category: 'Actions',
+      title: 'CCEE Mock Papers (ITISS05 / 06 / 07 / 120-Q)',
+      description: 'Paper-pattern generated technical mock examinations',
+      icon: <FileText className="w-4 h-4 text-emerald-400" />,
+      onSelect: () => {
+        navigate('/ccee/exam');
         setCommandPaletteOpen(false);
       },
     },

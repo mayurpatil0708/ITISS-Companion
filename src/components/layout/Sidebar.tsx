@@ -302,7 +302,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <div className="min-w-0">
                 <div className="text-xs font-semibold text-nexus-text">{currentStage.toUpperCase()}</div>
                 <div className="text-[10px] text-nexus-text-muted truncate">
-                  {currentStage === 'cmce' ? '4 modules available' : '5 modules coming soon'}
+                  {currentStage === 'cmce'
+                    ? `${getModulesByStage('cmce').filter((m) => m.contentStatus !== 'coming_soon').length} modules available`
+                    : `${getModulesByStage('ccee').filter((m) => m.contentStatus !== 'coming_soon').length} modules available`}
                 </div>
               </div>
             </div>
@@ -350,8 +352,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
           {totalQuestionsCount > 0 && (
             <div className="text-[10px] font-mono text-nexus-text-secondary mt-2 flex items-center justify-between">
-              <span>Verified Bank:</span>
-              <span className="text-nexus-cyan font-bold">{totalQuestionsCount}</span>
+              <span>Question Bank:</span>
+              <span className="text-nexus-cyan font-bold">{totalQuestionsCount.toLocaleString()}</span>
             </div>
           )}
         </div>

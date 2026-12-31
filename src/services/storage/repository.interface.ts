@@ -1,13 +1,40 @@
-import { Question, Subject, Difficulty, AttemptRecord, BookmarkRecord, TopicItem, UserPreferences } from '@/types';
+import {
+  Question,
+  Subject,
+  Difficulty,
+  ExamStage,
+  QuestionOrigin,
+  QuestionType,
+  AttemptRecord,
+  BookmarkRecord,
+  TopicItem,
+  UserPreferences,
+  MigrationReport,
+} from '@/types';
 
 export interface QuestionFilter {
+  stage?: ExamStage | 'all';
   subject?: Subject | 'all';
   topics?: string[];
   subtopics?: string[];
   difficulty?: Difficulty | 'mixed';
-  selection?: 'all' | 'unseen' | 'incorrect' | 'bookmarked' | 'randomized' | 'previously_attempted';
+  questionType?: QuestionType | 'all';
+  origin?: QuestionOrigin | 'all';
+  selection?:
+    | 'all'
+    | 'unseen'
+    | 'incorrect'
+    | 'bookmarked'
+    | 'randomized'
+    | 'previously_attempted'
+    | 'previously_correct';
   searchQuery?: string;
   limit?: number;
+}
+
+export interface ResetOptions {
+  preserveUserImported?: boolean;
+  preserveProgress?: boolean;
 }
 
 export interface IQuestionRepository {
@@ -40,8 +67,11 @@ export interface IQuestionRepository {
   getPreferences(): UserPreferences;
   savePreferences(prefs: Partial<UserPreferences>): void;
 
-  // Seeding & Reset
+  // Seeding, Migration & Reset
   isSeeded(): Promise<boolean>;
   seedInitialData(): Promise<number>;
+  getLastMigrationReport(): MigrationReport | null;
+  retryFailedMigrations(): Promise<MigrationReport>;
+  resetBuiltInBanks(options?: ResetOptions): Promise<MigrationReport>;
   resetAllData(): Promise<void>;
 }

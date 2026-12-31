@@ -11,13 +11,14 @@ import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
 import {
-  getModuleBySlug, ModuleDefinition, isModuleAvailable, getModuleCategories, ModuleCategoryDefinition
+  getModuleBySlug, ModuleDefinition, isModuleAvailable, getModuleCategories,
 } from '@/data/module-registry';
+import { getExamBlueprintForModuleSlug } from '@/data/exam-patterns';
 import { getModuleContentManifest, ModuleContentManifest } from '@/data/module-content';
 import { useExamStage } from '@/context/ExamStageContext';
 import { questionRepository } from '@/services/storage/indexeddb.repository';
-import { Question, Subject, TopicItem } from '@/types';
-import { APP_CONFIG } from '@/config/app.config';
+import { AnalyticsService, SubjectAnalytics } from '@/services/analytics/analytics.service';
+import { AttemptRecord, Question, TopicItem } from '@/types';
 
 /** Map icon names to Lucide components */
 const ICON_MAP: Record<string, React.FC<{ className?: string }>> = {
@@ -66,6 +67,10 @@ export const ModuleWorkspacePage: React.FC = () => {
   const [moduleTopics, setModuleTopics] = useState<TopicItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [copiedCommand, setCopiedCommand] = useState<string | null>(null);
+  const [inProgressAttempt, setInProgressAttempt] = useState<AttemptRecord | null>(null);
+  const [subjectStats, setSubjectStats] = useState<SubjectAnalytics | null>(null);
+  const [moduleBookmarkedCount, setModuleBookmarkedCount] = useState<number>(0);
+  const [moduleIncorrectCount, setModuleIncorrectCount] = useState<number>(0);
   const [attemptStats, setAttemptStats] = useState<{
     attemptedCount: number;
     accuracyPct: number;
@@ -79,6 +84,7 @@ export const ModuleWorkspacePage: React.FC = () => {
   const module: ModuleDefinition | undefined = moduleSlug ? getModuleBySlug(moduleSlug) : undefined;
   const targetStage = stage || module?.examStage || currentStage || 'cmce';
   const manifest: ModuleContentManifest = module ? getModuleContentManifest(module.id, module.slug) : getModuleContentManifest('', '');
+  const moduleBlueprint = module ? getExamBlueprintForModuleSlug(module.examStage, module.slug) : undefined;
 
   // Redirect if module does not exist
   useEffect(() => {
@@ -97,10 +103,12 @@ export const ModuleWorkspacePage: React.FC = () => {
     async function loadModuleData(mod: ModuleDefinition) {
       try {
         setIsLoading(true);
-        const [allQuestions, allAttempts, allTopics] = await Promise.all([
+        const [allQuestions, allAttempts, allTopics, allBookmarks, stageAnalytics] = await Promise.all([
           questionRepository.getAllQuestions(),
           questionRepository.getAllAttempts(),
           questionRepository.getAllTopics(),
+          questionRepository.getBookmarks(),
+          AnalyticsService.getAnalytics({ stage: mod.examStage }),
         ]);
 
         if (!isMounted) return;
@@ -117,29 +125,45 @@ export const ModuleWorkspacePage: React.FC = () => {
         );
         setModuleTopics(matchingTopics);
 
-        // Calculate attempt metrics for this module
+        // Calculate attempt metrics strictly for this module
         const moduleQuestionIds = new Set(moduleQuestions.map((q) => q.question_id));
         const attemptedQuestionIds = new Set<string>();
+        const incorrectQuestionIds = new Set<string>();
         let correctAnswers = 0;
         let totalAnswered = 0;
         let completedSessions = 0;
+        let latestInProgress: AttemptRecord | null = null;
 
         for (const att of allAttempts) {
-          if (att.isCompleted) completedSessions++;
+          const hasModuleItem = att.items.some((item) => moduleQuestionIds.has(item.questionId));
+          if (hasModuleItem) {
+            if (att.isCompleted) completedSessions++;
+            else if (!latestInProgress) latestInProgress = att;
+          }
           for (const item of att.items) {
             if (moduleQuestionIds.has(item.questionId) && item.selectedOptionId) {
               attemptedQuestionIds.add(item.questionId);
               totalAnswered++;
               if (item.selectedOptionId === item.originalQuestion.correct_option_id) {
                 correctAnswers++;
+              } else {
+                incorrectQuestionIds.add(item.questionId);
               }
             }
           }
         }
 
+        const bmCount = allBookmarks.filter((b) => moduleQuestionIds.has(b.questionId)).length;
+        const primarySubject = mod.subjectMapping[0];
+        const primaryStats = primarySubject ? stageAnalytics.subjectBreakdown[primarySubject] || null : null;
+
         const accuracyPct =
           totalAnswered > 0 ? Math.round((correctAnswers / totalAnswered) * 100) : 0;
 
+        setInProgressAttempt(latestInProgress);
+        setSubjectStats(primaryStats);
+        setModuleBookmarkedCount(bmCount);
+        setModuleIncorrectCount(incorrectQuestionIds.size);
         setAttemptStats({
           attemptedCount: attemptedQuestionIds.size,
           accuracyPct,
@@ -157,6 +181,56 @@ export const ModuleWorkspacePage: React.FC = () => {
       isMounted = false;
     };
   }, [module]);
+
+  // Dynamic categories strictly belonging to this module (called unconditionally before early returns)
+  const categoriesList = useMemo(() => {
+    if (!module) return [];
+    return module.categories && module.categories.length > 0
+      ? module.categories
+      : getModuleCategories(module.id);
+  }, [module]);
+
+  const moduleCategories = useMemo(() => {
+    if (!module) return [];
+    return categoriesList.map((cat) => {
+      let count = 0;
+      if (cat.subjectFilter) {
+        count = questions.filter((q) => q.subject === cat.subjectFilter).length;
+      } else if (cat.topicNames && cat.topicNames.length > 0) {
+        const topicSet = new Set(cat.topicNames);
+        count = questions.filter(
+          (q) => topicSet.has(q.topic) || (q.topicName && topicSet.has(q.topicName))
+        ).length;
+      }
+      if (count === 0 && cat.questionCount) {
+        count = cat.questionCount;
+      }
+
+      const CatIcon = ICON_MAP[cat.icon] || FolderTree;
+
+      const handlePractice = () => {
+        if (cat.subjectFilter) {
+          navigate(`/${targetStage}/${module.slug}/practice?subject=${cat.subjectFilter}`);
+        } else if (cat.topicNames && cat.topicNames.length > 0) {
+          navigate(`/${targetStage}/${module.slug}/practice`, {
+            state: {
+              subject: module.subjectMapping[0] || module.slug,
+              topics: cat.topicNames,
+            },
+          });
+        } else {
+          navigate(`/${targetStage}/${module.slug}/practice`);
+        }
+      };
+
+      return {
+        ...cat,
+        count,
+        Icon: CatIcon,
+        handlePractice,
+      };
+    });
+  }, [categoriesList, questions, navigate, targetStage, module]);
 
   const handleCopyCommand = (cmd: string) => {
     navigator.clipboard.writeText(cmd);
@@ -249,54 +323,7 @@ export const ModuleWorkspacePage: React.FC = () => {
   }
 
   const ModuleIcon = getModuleIcon(module.icon);
-
-  // Dynamic categories strictly belonging to this module
-  const categoriesList = useMemo(() => {
-    return module.categories && module.categories.length > 0
-      ? module.categories
-      : getModuleCategories(module.id);
-  }, [module]);
-
-  const moduleCategories = useMemo(() => {
-    return categoriesList.map((cat) => {
-      let count = 0;
-      if (cat.subjectFilter) {
-        count = questions.filter((q) => q.subject === cat.subjectFilter).length;
-      } else if (cat.topicNames && cat.topicNames.length > 0) {
-        const topicSet = new Set(cat.topicNames);
-        count = questions.filter(
-          (q) => topicSet.has(q.topic) || (q.topicName && topicSet.has(q.topicName))
-        ).length;
-      }
-      if (count === 0 && cat.questionCount) {
-        count = cat.questionCount;
-      }
-
-      const CatIcon = ICON_MAP[cat.icon] || FolderTree;
-
-      const handlePractice = () => {
-        if (cat.subjectFilter) {
-          navigate(`/${targetStage}/${module.slug}/practice?subject=${cat.subjectFilter}`);
-        } else if (cat.topicNames && cat.topicNames.length > 0) {
-          navigate(`/${targetStage}/${module.slug}/practice`, {
-            state: {
-              subject: module.subjectMapping[0] || module.slug,
-              topics: cat.topicNames,
-            },
-          });
-        } else {
-          navigate(`/${targetStage}/${module.slug}/practice`);
-        }
-      };
-
-      return {
-        ...cat,
-        count,
-        Icon: CatIcon,
-        handlePractice,
-      };
-    });
-  }, [categoriesList, questions, navigate, targetStage, module.slug, module.subjectMapping]);
+  const displayTopicCount = moduleTopics.length > 0 ? moduleTopics.length : module.topicCount;
 
   const tabs: {
     id: WorkspaceTab;
@@ -309,9 +336,9 @@ export const ModuleWorkspacePage: React.FC = () => {
     { id: 'practice', label: 'MCQ Practice', icon: Terminal, badgeCount: questions.length },
     { id: 'study_materials', label: 'Study Materials', icon: FileText, badgeCount: manifest.studyResources.length, isComingSoon: !manifest.hasStudyResources },
     { id: 'practical_guides', label: 'Practical Guides', icon: Code2, badgeCount: manifest.practicalGuides.length, isComingSoon: !manifest.hasPracticalGuides },
-    { id: 'topics', label: 'Topics', icon: FolderTree, badgeCount: module.topicCount },
+    { id: 'topics', label: 'Topics', icon: FolderTree, badgeCount: displayTopicCount },
     { id: 'exam', label: 'Mock Exam', icon: GraduationCap },
-    { id: 'revision', label: 'Revision', icon: RefreshCw, isComingSoon: !manifest.hasRevisionResources },
+    { id: 'revision', label: 'Revision', icon: RefreshCw, badgeCount: moduleIncorrectCount + moduleBookmarkedCount, isComingSoon: !manifest.hasRevisionResources },
     { id: 'useful_links', label: 'Useful Links', icon: ExternalLink, badgeCount: manifest.usefulLinks.length, isComingSoon: !manifest.hasUsefulLinks },
     { id: 'analytics', label: 'Analytics', icon: BarChart3 },
   ];
@@ -341,7 +368,7 @@ export const ModuleWorkspacePage: React.FC = () => {
                 {module.shortName}
               </span>
               <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 font-semibold">
-                Available
+                {module.examStage === 'ccee' ? 'Syllabus Practice Bank' : 'Available'}
               </span>
               <span className="text-nexus-text-muted">
                 Module {module.order} of {module.examStage.toUpperCase()}
@@ -353,7 +380,23 @@ export const ModuleWorkspacePage: React.FC = () => {
             <p className="text-sm text-nexus-text-secondary max-w-2xl leading-relaxed">
               {module.description}
             </p>
-            <Link className="module-practice" to={`/${targetStage}/${module.slug}/practice`}>Practice this module <ArrowUpRight size={16}/></Link>
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <Link className="module-practice" to={`/${targetStage}/${module.slug}/practice`}>Practice this module <ArrowUpRight size={16}/></Link>
+              {inProgressAttempt && (
+                <Link
+                  to={`/quiz/${inProgressAttempt.id}`}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-nexus-elevated border border-nexus-accent/40 text-nexus-accent hover:bg-nexus-accent/10 transition-colors"
+                >
+                  <Play size={13} /> Continue previous practice
+                </Link>
+              )}
+              <Link
+                to={`/${targetStage}/${module.slug}/review`}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-nexus-elevated border border-nexus-border text-nexus-text-secondary hover:text-nexus-text transition-colors"
+              >
+                <RefreshCw size={13} /> Review ({moduleIncorrectCount} missed · {moduleBookmarkedCount} saved)
+              </Link>
+            </div>
           </div>
 
           {/* Quick Metrics */}
@@ -374,9 +417,9 @@ export const ModuleWorkspacePage: React.FC = () => {
             <div className="w-px h-8 bg-nexus-border/60" />
             <div className="text-center px-2">
               <div className="text-xl sm:text-2xl font-bold font-mono text-nexus-text">
-                {module.topicCount}
+                {displayTopicCount}
               </div>
-              <div className="text-[11px] text-nexus-text-muted uppercase font-mono tracking-wider">Topics</div>
+              <div className="text-[11px] text-nexus-text-muted uppercase font-mono tracking-wider">Bank Topics</div>
             </div>
           </div>
         </div>
@@ -589,6 +632,33 @@ export const ModuleWorkspacePage: React.FC = () => {
             >
               All Topics Practice ({questions.length} MCQs)
             </Button>
+          </div>
+
+          {/* Difficulty-wise quick practice */}
+          <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-nexus-surface border border-nexus-border">
+            <span className="text-xs font-semibold text-nexus-text uppercase tracking-wider">
+              Difficulty-wise Practice
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {(['foundational', 'intermediate', 'advanced'] as const).map((diff) => {
+                const count = questions.filter((q) => q.difficulty === diff).length;
+                return (
+                  <Button
+                    key={diff}
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      navigate(`/${targetStage}/${module.slug}/practice`, {
+                        state: { subject: module.subjectMapping[0], difficulty: diff },
+                      })
+                    }
+                  >
+                    <span className="capitalize">{diff}</span>
+                    <span className="font-mono text-nexus-text-muted ml-1">({count})</span>
+                  </Button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Dynamic Category Cards */}
@@ -866,7 +936,7 @@ export const ModuleWorkspacePage: React.FC = () => {
                 <h2 className="text-lg font-bold text-nexus-text">Curriculum Topic Explorer</h2>
               </div>
               <p className="text-xs sm:text-sm text-nexus-text-secondary">
-                Navigate the {module.topicCount} syllabus topics and subtopics for {module.name}.
+                Navigate the {displayTopicCount} active bank topics and subtopics for {module.name}.
               </p>
             </div>
             <Button
@@ -982,11 +1052,15 @@ export const ModuleWorkspacePage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 pt-2">
             <div className="p-3.5 rounded-lg bg-nexus-elevated border border-nexus-border text-center">
               <div className="text-xs text-nexus-text-muted uppercase tracking-wider mb-1">Standard Duration</div>
-              <div className="text-xl font-bold font-mono text-nexus-text">60 Mins</div>
+              <div className="text-xl font-bold font-mono text-nexus-text">
+                {moduleBlueprint?.timeLimitMinutes ?? 45} Mins
+              </div>
             </div>
             <div className="p-3.5 rounded-lg bg-nexus-elevated border border-nexus-border text-center">
               <div className="text-xs text-nexus-text-muted uppercase tracking-wider mb-1">Questions</div>
-              <div className="text-xl font-bold font-mono text-nexus-accent">50 MCQs</div>
+              <div className="text-xl font-bold font-mono text-nexus-accent">
+                {moduleBlueprint?.totalQuestions ?? 40} MCQs
+              </div>
             </div>
             <div className="p-3.5 rounded-lg bg-nexus-elevated border border-nexus-border text-center">
               <div className="text-xs text-nexus-text-muted uppercase tracking-wider mb-1">Pass Benchmark</div>
@@ -997,6 +1071,9 @@ export const ModuleWorkspacePage: React.FC = () => {
               <div className="text-xl font-bold font-mono text-nexus-cyan">None</div>
             </div>
           </div>
+          {moduleBlueprint?.poolDisclaimer && (
+            <p className="text-xs text-nexus-text-muted">{moduleBlueprint.poolDisclaimer}</p>
+          )}
 
           <div className="p-4 rounded-lg bg-nexus-elevated/40 border border-nexus-border space-y-2 text-xs text-nexus-text-secondary">
             <div className="font-semibold text-nexus-text flex items-center gap-1.5">
@@ -1200,6 +1277,29 @@ export const ModuleWorkspacePage: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {subjectStats && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div className="p-3.5 rounded-lg bg-nexus-elevated/40 border border-nexus-border">
+                <div className="text-nexus-text-muted">First-Attempt vs Repeat</div>
+                <div className="font-mono text-nexus-text font-semibold mt-1">
+                  {subjectStats.firstAttemptAccuracyPct}% / {subjectStats.repeatAccuracyPct}%
+                </div>
+              </div>
+              <div className="p-3.5 rounded-lg bg-nexus-elevated/40 border border-nexus-border">
+                <div className="text-nexus-text-muted">Syllabus Bank Coverage</div>
+                <div className="font-mono text-nexus-text font-semibold mt-1">
+                  {subjectStats.coveredTopics} / {subjectStats.totalTopics} topics ({subjectStats.coveragePct}% Qs)
+                </div>
+              </div>
+              <div className="p-3.5 rounded-lg bg-nexus-elevated/40 border border-nexus-border">
+                <div className="text-nexus-text-muted">Mastery Status</div>
+                <div className="font-semibold text-nexus-accent mt-1">
+                  {subjectStats.mastery.displayLabel}
+                </div>
+              </div>
+            </div>
+          )}
 
           {moduleCategories.length > 0 && (
             <div className="p-4 rounded-lg bg-nexus-elevated/40 border border-nexus-border space-y-3">
