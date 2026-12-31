@@ -17,45 +17,7 @@ export interface BuiltInBankSpec {
 }
 
 export const BUILT_IN_QUESTION_BANKS: BuiltInBankSpec[] = [
-  // CMCE Verified Question Banks (4 files, 7,782 questions)
-  {
-    bankId: 'cmce-cosa',
-    stage: 'cmce',
-    subject: 'cosa',
-    file: 'cosa_final_question_bank.json',
-    version: '2.1.0',
-    expectedCount: 2696,
-    origin: 'verified_cmce',
-  },
-  {
-    bankId: 'cmce-fcn',
-    stage: 'cmce',
-    subject: 'fundamental-computer-networks',
-    file: 'fundamental_computer_networks_final_question_bank.json',
-    version: '2.1.0',
-    expectedCount: 2123,
-    origin: 'verified_cmce',
-  },
-  {
-    bankId: 'cmce-pc',
-    stage: 'cmce',
-    subject: 'programming-concepts',
-    file: 'programming_concepts_final_question_bank.json',
-    version: '2.1.0',
-    expectedCount: 1697,
-    origin: 'verified_cmce',
-  },
-  {
-    bankId: 'cmce-itid',
-    stage: 'cmce',
-    subject: 'it-infrastructure-devops',
-    file: 'it_infrastructure_devops_final_question_bank.json',
-    version: '2.1.0',
-    expectedCount: 1266,
-    origin: 'verified_cmce',
-  },
-
-  // CCEE Syllabus-Based Practice Banks (5 files, 1,200 questions)
+  // CCEE Syllabus-Based Practice Banks FIRST (5 tiny files, ~2.5 MB total, 1,200 questions)
   {
     bankId: 'ccee-security-concepts',
     stage: 'ccee',
@@ -105,6 +67,44 @@ export const BUILT_IN_QUESTION_BANKS: BuiltInBankSpec[] = [
     expectedCount: 140,
     origin: 'syllabus_practice',
     difficultyCounts: { foundational: 42, intermediate: 63, advanced: 35 },
+  },
+
+  // CMCE Verified Question Banks (4 larger files, ~47.8 MB total, 7,782 questions)
+  {
+    bankId: 'cmce-itid',
+    stage: 'cmce',
+    subject: 'it-infrastructure-devops',
+    file: 'it_infrastructure_devops_final_question_bank.json',
+    version: '2.1.0',
+    expectedCount: 1266,
+    origin: 'verified_cmce',
+  },
+  {
+    bankId: 'cmce-pc',
+    stage: 'cmce',
+    subject: 'programming-concepts',
+    file: 'programming_concepts_final_question_bank.json',
+    version: '2.1.0',
+    expectedCount: 1697,
+    origin: 'verified_cmce',
+  },
+  {
+    bankId: 'cmce-fcn',
+    stage: 'cmce',
+    subject: 'fundamental-computer-networks',
+    file: 'fundamental_computer_networks_final_question_bank.json',
+    version: '2.1.0',
+    expectedCount: 2123,
+    origin: 'verified_cmce',
+  },
+  {
+    bankId: 'cmce-cosa',
+    stage: 'cmce',
+    subject: 'cosa',
+    file: 'cosa_final_question_bank.json',
+    version: '2.1.0',
+    expectedCount: 2696,
+    origin: 'verified_cmce',
   },
 ];
 

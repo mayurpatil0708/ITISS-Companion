@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
-import { AlertTriangle, RefreshCw, WifiOff } from 'lucide-react';
+import { AlertTriangle, RefreshCw, WifiOff, Loader2 } from 'lucide-react';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 import { CommandPalette } from '@/components/common/CommandPalette';
 import { Button } from '@/components/common/Button';
 import { useApp } from '@/context/AppContext';
+import { questionRepository } from '@/services/storage/indexeddb.repository';
 
 export const AppLayout: React.FC = () => {
   const { preferences, updatePreferences, migrationReport, isRetryingMigration, retryMigration } = useApp();
@@ -13,6 +14,11 @@ export const AppLayout: React.FC = () => {
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator === 'undefined' ? true : navigator.onLine !== false
   );
+  const [bankProgress, setBankProgress] = useState(() => questionRepository.getBankLoadProgress());
+
+  useEffect(() => {
+    return questionRepository.subscribeBankLoadProgress(setBankProgress);
+  }, []);
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -68,6 +74,26 @@ export const AppLayout: React.FC = () => {
             <span>
               You are offline. Local practice, revision, notes, and IndexedDB progress remain available; cloud sync will resume when reconnected.
             </span>
+          </div>
+        )}
+
+        {bankProgress.active && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mx-4 sm:mx-6 lg:mx-8 mt-3 px-4 py-2.5 rounded-xl border border-nexus-accent/35 bg-nexus-accent/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+          >
+            <div className="flex items-center gap-2.5 text-nexus-text">
+              <Loader2 className="w-4 h-4 animate-spin text-nexus-accent shrink-0" />
+              <span>
+                <strong>Syncing question banks into local storage</strong>
+                {bankProgress.currentLabel ? ` — ${bankProgress.currentLabel}` : '…'}
+              </span>
+            </div>
+            <div className="flex items-center gap-3 shrink-0 font-mono text-[11px] text-nexus-text-secondary">
+              <span>{bankProgress.loadedBanks}/{bankProgress.totalBanks} banks</span>
+              <span>{bankProgress.loadedQuestions.toLocaleString()} Qs ready</span>
+            </div>
           </div>
         )}
 

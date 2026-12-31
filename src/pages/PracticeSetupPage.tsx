@@ -78,7 +78,7 @@ export const PracticeSetupPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { stage: routeStageParam, moduleSlug } = useParams<{ stage?: string; moduleSlug?: string }>();
-  const { profileId } = useApp();
+  const { profileId, isCmceLoaded, loadCmceBanks } = useApp();
 
   // Determine stage from route or query
   const detectedRouteStage: ExamStage | 'all' = useMemo(() => {
@@ -197,7 +197,7 @@ export const PracticeSetupPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isCmceLoaded]);
 
   // Live subject counts from loaded questions
   const liveSubjectCounts = useMemo(() => {
@@ -672,6 +672,9 @@ export const PracticeSetupPage: React.FC = () => {
                       setSubject('all');
                       setSelectedTopics([]);
                       setSelectedSubtopics([]);
+                      if ((st === 'cmce' || st === 'all') && !isCmceLoaded) {
+                        void loadCmceBanks();
+                      }
                     }}
                     className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-colors ${
                       stageFilter === st

@@ -169,7 +169,17 @@ export const QuestionBankPage: React.FC = () => {
   const { stage: routeStage } = useParams<{ stage?: string }>();
   const highlightedId = searchParams.get('id');
 
-  const { profileId, profile, addNotification, toggleBookmark, isBookmarked, refreshAppData } = useApp();
+  const {
+    profileId,
+    profile,
+    addNotification,
+    toggleBookmark,
+    isBookmarked,
+    refreshAppData,
+    isCmceLoaded,
+    isLoadingCmce,
+    loadCmceBanks,
+  } = useApp();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('browse');
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -547,6 +557,19 @@ export const QuestionBankPage: React.FC = () => {
       <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
         <Badge variant="primary" size="sm">CMCE: {counts.cmce.toLocaleString()}</Badge>
         <Badge variant="success" size="sm">CCEE: {counts.ccee.toLocaleString()}</Badge>
+        {!isCmceLoaded && (
+          <Button
+            size="sm"
+            variant="outline"
+            isLoading={isLoadingCmce}
+            onClick={async () => {
+              await loadCmceBanks();
+              await loadQuestions();
+            }}
+          >
+            {isLoadingCmce ? 'Loading CMCE…' : 'Load CMCE Bank (7,782 Qs)'}
+          </Button>
+        )}
         {CCEE_SUBJECT_IDS.map((id) => (
           <span key={id} className="px-2 py-1 rounded-full bg-nexus-surface border border-nexus-border text-nexus-text-secondary">
             {getSubjectShortTitle(id)}: {counts.bySubject[id] || 0}

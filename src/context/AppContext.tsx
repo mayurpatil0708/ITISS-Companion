@@ -22,6 +22,9 @@ interface AppContextType {
   totalQuestionsCount: number;
   cmceQuestionsCount: number;
   cceeQuestionsCount: number;
+  isCmceLoaded: boolean;
+  isLoadingCmce: boolean;
+  loadCmceBanks: () => Promise<MigrationReport>;
   migrationReport: MigrationReport | null;
   isRetryingMigration: boolean;
   retryMigration: () => Promise<MigrationReport>;
@@ -55,6 +58,8 @@ export const AppProvider: React.FC<{ profileId: ProfileId; children: React.React
   const [totalQuestionsCount, setTotalQuestionsCount] = useState(0);
   const [cmceQuestionsCount, setCmceQuestionsCount] = useState(0);
   const [cceeQuestionsCount, setCceeQuestionsCount] = useState(0);
+  const [isCmceLoaded, setIsCmceLoaded] = useState(false);
+  const [isLoadingCmce, setIsLoadingCmce] = useState(false);
   const [migrationReport, setMigrationReport] = useState<MigrationReport | null>(null);
   const [isRetryingMigration, setIsRetryingMigration] = useState(false);
   const [bookmarks, setBookmarks] = useState<Set<string>>(new Set());
@@ -122,6 +127,7 @@ export const AppProvider: React.FC<{ profileId: ProfileId; children: React.React
       }
       setCmceQuestionsCount(cmce);
       setCceeQuestionsCount(ccee);
+      setIsCmceLoaded(questionRepository.isStageLoaded('cmce'));
       setMigrationReport(questionRepository.getLastMigrationReport());
 
       setBookmarkRecords(bms);
@@ -158,6 +164,27 @@ export const AppProvider: React.FC<{ profileId: ProfileId; children: React.React
     },
     [profileId]
   );
+
+  const loadCmceBanks = useCallback(async (): Promise<MigrationReport> => {
+    setIsLoadingCmce(true);
+    try {
+      const report = await questionRepository.loadStageBanks('cmce');
+      await refreshAppData();
+      if (report.totalInserted > 0) {
+        addNotification({
+          type: report.status === 'complete' ? 'success' : 'warning',
+          title: report.status === 'complete' ? 'CMCE Bank Loaded' : 'CMCE Load Partial',
+          message:
+            report.status === 'complete'
+              ? `Loaded ${report.totalInserted.toLocaleString()} CMCE questions into local storage.`
+              : `Some CMCE bank(s) failed: ${report.failedBanks.join(', ')}.`,
+        });
+      }
+      return report;
+    } finally {
+      setIsLoadingCmce(false);
+    }
+  }, [refreshAppData, addNotification]);
 
   const retryMigration = useCallback(async (): Promise<MigrationReport> => {
     setIsRetryingMigration(true);
@@ -270,6 +297,9 @@ export const AppProvider: React.FC<{ profileId: ProfileId; children: React.React
         totalQuestionsCount,
         cmceQuestionsCount,
         cceeQuestionsCount,
+        isCmceLoaded,
+        isLoadingCmce,
+        loadCmceBanks,
         migrationReport,
         isRetryingMigration,
         retryMigration,

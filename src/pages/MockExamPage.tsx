@@ -55,7 +55,7 @@ export const MockExamPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { stage: routeStage, moduleSlug } = useParams<{ stage?: string; moduleSlug?: string }>();
-  const { profileId, profileMeta } = useApp();
+  const { profileId, profileMeta, isCmceLoaded, loadCmceBanks } = useApp();
 
   const initialStage: ExamStage =
     routeStage === 'cmce' || location.pathname.startsWith('/cmce') ? 'cmce' : 'ccee';
@@ -100,7 +100,7 @@ export const MockExamPage: React.FC = () => {
     return () => {
       mounted = false;
     };
-  }, [profileId]);
+  }, [profileId, isCmceLoaded]);
 
   const stageBlueprints: ExamPaperBlueprint[] = useMemo(() => {
     if (activeStage === 'ccee') {
@@ -280,6 +280,9 @@ export const MockExamPage: React.FC = () => {
                 setActiveStage(st);
                 setSelectedId(st === 'ccee' ? 'itiss05' : 'cmce-standard');
                 setLaunchError(null);
+                if (st === 'cmce' && !isCmceLoaded) {
+                  void loadCmceBanks();
+                }
               }}
               className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors ${
                 activeStage === st
