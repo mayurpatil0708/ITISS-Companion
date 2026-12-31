@@ -59,7 +59,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const isCollapsed = desktopCollapsed && !isMobileOpen;
   const drawer = React.useRef<HTMLDialogElement>(null);
-  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set(['analytics', 'management']));
 
   React.useEffect(() => {
     const dialog = drawer.current;
@@ -80,8 +80,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const location = useLocation();
   const navigate = useNavigate();
-  const { totalQuestionsCount, profile, lastInProgressAttempt, bookmarks } = useApp();
+  const { totalQuestionsCount, profile, lastInProgressAttempt, bookmarks, preferences } = useApp();
   const { clearStage } = useExamStage();
+  const routeStage = location.pathname.split('/')[1];
+  const track = routeStage === 'ccee' || routeStage === 'cmce' ? routeStage : preferences.preferredTrack || 'ccee';
   const { theme } = useTheme();
 
   const handleGoHome = () => {
@@ -120,17 +122,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
       items: [
         { label: 'CCEE Track', path: '/ccee', icon: Shield },
         { label: 'CMCE Track', path: '/cmce', icon: BookOpen },
-        { label: 'Mock Examinations', path: '/ccee/exam', icon: GraduationCap },
-        { label: 'Exam Readiness', path: '/ccee/readiness', icon: Target },
+        { label: 'Mock Examinations', path: `/${track}/exam`, icon: GraduationCap },
+        { label: 'CCEE Readiness', path: '/ccee/readiness', icon: Target },
       ],
     },
     {
       id: 'study',
       label: 'Study',
       items: [
-        { label: 'Adaptive Practice', path: '/ccee/adaptive', icon: Sparkles },
-        { label: 'Custom Practice', path: '/practice', icon: Sliders },
-        { label: 'Topic Explorer', path: '/ccee/topics', icon: FolderTree },
+        { label: 'Adaptive Practice', path: `/${track}/adaptive`, icon: Sparkles },
+        { label: 'Custom Practice', path: `/${track}/practice`, icon: Sliders },
+        { label: 'Topic Explorer', path: `/${track}/topics`, icon: FolderTree },
         { label: 'Syllabus Tracker', path: '/syllabus', icon: ListChecks },
       ],
     },
@@ -193,8 +195,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <NavLink
         key={item.label}
         to={item.path}
+        end
         onClick={onCloseMobile}
-        className={`flex items-center gap-3 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150 group relative ${activeStyles}`}
+        className={`nexus-nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-150 group relative ${isCollapsed ? 'justify-center !px-0' : ''} ${activeStyles}`}
         title={isCollapsed ? item.label : undefined}
         aria-current={isActive ? 'page' : undefined}
       >
@@ -224,7 +227,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const content = (
     <div className="flex flex-col h-full bg-nexus-sidebar border-r border-nexus-border select-none">
       {/* Brand Header */}
-      <div className="h-14 flex items-center justify-between px-4 border-b border-nexus-border shrink-0">
+      <div className={`flex items-center justify-between border-b border-nexus-border shrink-0 ${isCollapsed ? "h-20 flex-col px-1 py-2" : "h-14 px-4"}`}>
         <button
           type="button"
           onClick={handleGoHome}
@@ -256,9 +259,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       {/* Grouped Navigation */}
-      <nav aria-label="Primary study navigation" className="flex-1 overflow-y-auto px-2 py-2 space-y-1">
+      <nav aria-label="Primary study navigation" className="flex-1 overflow-y-auto px-2 py-3 space-y-2">
         {groups.map((grp) => {
-          const isGroupCollapsed = !isCollapsed && collapsedGroups.has(grp.id);
+          const hasCurrentPage = grp.items.some((item) => item.path === location.pathname);
+          const isGroupCollapsed = !isCollapsed && !hasCurrentPage && collapsedGroups.has(grp.id);
           return (
             <div key={grp.id}>
               {isCollapsed ? (

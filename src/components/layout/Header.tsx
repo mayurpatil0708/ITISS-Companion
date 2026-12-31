@@ -153,7 +153,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, isMobileSidebar
 
   return (
     <>
-      <header className="h-14 border-b border-nexus-border bg-nexus-glass backdrop-blur-xl glass-sheen sticky top-0 z-30 flex items-center justify-between px-3 sm:px-6 transition-colors duration-200 safe-top">
+      <header className="nexus-header h-14 border-b border-nexus-border bg-nexus-surface sticky top-0 z-30 flex items-center justify-between px-3 sm:px-6 transition-colors duration-200 safe-top">
         {/* Left: Mobile Toggle & Breadcrumbs */}
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button

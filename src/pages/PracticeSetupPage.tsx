@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useLocation, useParams } from 'react-router-dom';
 import {
   Sparkles,
@@ -78,7 +78,7 @@ export const PracticeSetupPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { stage: routeStageParam, moduleSlug } = useParams<{ stage?: string; moduleSlug?: string }>();
-  const { profileId, isCmceLoaded, loadCmceBanks } = useApp();
+  const { profileId, preferences, isCmceLoaded, loadCmceBanks } = useApp();
 
   // Determine stage from route or query
   const detectedRouteStage: ExamStage | 'all' = useMemo(() => {
@@ -115,7 +115,7 @@ export const PracticeSetupPage: React.FC = () => {
     if (detectedRouteStage !== 'all') return detectedRouteStage;
     if (detectedSubject !== 'all' && CCEE_SUBJECT_IDS.includes(detectedSubject as any)) return 'ccee';
     if (detectedSubject !== 'all' && (CMCE_PRIMARY_SUBJECT_IDS as readonly string[]).includes(detectedSubject)) return 'cmce';
-    return 'ccee';
+    return preferences.preferredTrack || 'ccee';
   });
   const [practiceModeId, setPracticeModeId] = useState<PracticeModeId>(() =>
     location.pathname.includes('/adaptive') ? 'adaptive' : 'custom'
@@ -149,23 +149,32 @@ export const PracticeSetupPage: React.FC = () => {
   const [allQuestions, setAllQuestions] = useState<Question[]>([]);
   const [eligibleCount, setEligibleCount] = useState<number>(0);
   const [isStarting, setIsStarting] = useState(false);
+  const launchLock = useRef(false);
+  const [isCalculating, setIsCalculating] = useState(true);
+  const [previewError, setPreviewError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
   // Synchronize subject/stage when route changes
   useEffect(() => {
     setSubject(detectedSubject);
+    setPracticeModeId(location.pathname.includes('/adaptive') ? 'adaptive' : 'custom');
+    setMode('practice');
+    setEnableTimer(false);
     if (detectedRouteStage !== 'all') {
       setStageFilter(detectedRouteStage);
     } else if (detectedSubject !== 'all') {
       if (CCEE_SUBJECT_IDS.includes(detectedSubject as any)) setStageFilter('ccee');
       else setStageFilter('cmce');
     }
-    if (location.state?.topics) setSelectedTopics(location.state.topics);
-    if (location.state?.subtopics) setSelectedSubtopics(location.state.subtopics);
-    if (location.state?.sections) setSelectedSections(location.state.sections);
-    if (location.state?.difficulty) setDifficulty(location.state.difficulty);
-    if (location.state?.selection) setSelection(location.state.selection);
-  }, [detectedSubject, detectedRouteStage, location.state]);
+    setSelectedTopics(location.state?.topics || []);
+    setSelectedSubtopics(location.state?.subtopics || []);
+    setSelectedSections(location.state?.sections || []);
+    setDifficulty(location.state?.difficulty || 'mixed');
+    setSelection(location.state?.selection || 'all');
+    setQuestionType('all');
+    setConfidenceFilter('all');
+    setRevisionFilter('all');
+  }, [detectedSubject, detectedRouteStage, location.pathname, location.state]);
 
   // Load saved practice presets for this profile
   useEffect(() => {
@@ -344,6 +353,8 @@ export const PracticeSetupPage: React.FC = () => {
   // Calculate live preview of eligible questions count and pool breakdown
   useEffect(() => {
     let isMounted = true;
+    setIsCalculating(true);
+    setPreviewError(false);
     const calculateEligible = async () => {
       try {
         const canUseFastPath =
@@ -430,6 +441,9 @@ export const PracticeSetupPage: React.FC = () => {
         });
       } catch (e) {
         console.error(e);
+        if (isMounted) { setEligibleCount(0); setPreviewError(true); }
+      } finally {
+        if (isMounted) setIsCalculating(false);
       }
     };
     calculateEligible();
@@ -489,10 +503,22 @@ export const PracticeSetupPage: React.FC = () => {
     setPracticeModeId(id);
     const spec = PRACTICE_MODES.find((m) => m.id === id);
     const ov = getModeFilterOverrides(id);
-    if (ov.stage) setStageFilter(ov.stage);
-    if (ov.difficulty) setDifficulty(ov.difficulty);
-    if (ov.selection) setSelection(ov.selection);
-    if (ov.mode) setMode(ov.mode);
+    if (ov.stage && ov.stage !== stageFilter) {
+      setStageFilter(ov.stage);
+      setSubject('all');
+      setSelectedTopics([]);
+      setSelectedSubtopics([]);
+      setSelectedSections([]);
+    }
+    if (id !== 'custom') {
+      setDifficulty(ov.difficulty || 'mixed');
+      setSelection(ov.selection || 'all');
+      setMode(ov.mode || 'practice');
+      setConfidenceFilter('all');
+      setRevisionFilter('all');
+      setQuestionType('all');
+      setEnableTimer(Boolean(spec?.recommendedMinutes));
+    }
     if (spec?.defaultCount) setCustomQuestionCount(spec.defaultCount);
     if (spec?.recommendedMinutes) {
       setEnableTimer(true);
@@ -553,12 +579,13 @@ export const PracticeSetupPage: React.FC = () => {
     setPrioritizeRevision(c.prioritizeRevision);
     setEnableTimer(c.enableTimer);
     setTimerMinutes(c.timerMinutes || 30);
-    if (c.confidenceFilter) setConfidenceFilter(c.confidenceFilter);
-    if (c.revisionFilter) setRevisionFilter(c.revisionFilter);
+    setConfidenceFilter(c.confidenceFilter || 'all');
+    setRevisionFilter(c.revisionFilter || 'all');
   };
 
   const handleStartPractice = async () => {
-    if (eligibleCount === 0) return;
+    if (eligibleCount === 0 || isCalculating || isLoading || launchLock.current) return;
+    launchLock.current = true;
     setLaunchError(null);
     setIsStarting(true);
     try {
@@ -586,6 +613,8 @@ export const PracticeSetupPage: React.FC = () => {
       navigate(`/quiz/${attempt.id}`);
     } catch (err: unknown) {
       setLaunchError(err instanceof Error ? err.message : 'Failed to generate quiz');
+    } finally {
+      launchLock.current = false;
       setIsStarting(false);
     }
   };
@@ -598,7 +627,7 @@ export const PracticeSetupPage: React.FC = () => {
       <div>
         <h1 className="workspace-title">Set up practice</h1>
         <p className="workspace-description">
-          Choose a track and subject, filter by topic, difficulty, or mastery pool, and start when ready.
+          Choose a study mode and subject, then start. Topic and difficulty filters are optional.
         </p>
         <a className="module-practice mt-3 lg:hidden" href="#session-summary">Jump to session summary</a>
       </div>
@@ -607,18 +636,19 @@ export const PracticeSetupPage: React.FC = () => {
       <Card padding="md" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-semibold uppercase tracking-wider text-nexus-text">
-            Quick Adaptive Modes (15)
+            How do you want to study?
           </span>
           <span className="text-[11px] text-nexus-text-muted">
             {PRACTICE_MODES.find((m) => m.id === practiceModeId)?.eligibilityNote}
           </span>
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {PRACTICE_MODES.map((m) => (
+          {PRACTICE_MODES.filter((m) => ['adaptive', 'unseen', 'mistake_marathon', 'due_revision', 'custom'].includes(m.id) || m.id === practiceModeId).map((m) => (
             <button
               key={m.id}
               type="button"
               onClick={() => applyMode(m.id)}
+              aria-pressed={practiceModeId === m.id}
               title={m.description}
               className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
                 practiceModeId === m.id
@@ -630,6 +660,18 @@ export const PracticeSetupPage: React.FC = () => {
             </button>
           ))}
         </div>
+        <details className="nexus-disclosure">
+          <summary>More study modes</summary>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {PRACTICE_MODES.filter((m) => !['adaptive', 'unseen', 'mistake_marathon', 'due_revision', 'custom'].includes(m.id)).map((m) => (
+              <button key={m.id} type="button" aria-pressed={practiceModeId === m.id} onClick={() => applyMode(m.id)}
+                className={`p-3 rounded-xl border text-left ${practiceModeId === m.id ? 'border-nexus-accent bg-nexus-accent/10' : 'border-nexus-border hover:bg-nexus-elevated'}`}>
+                <span className="block text-sm font-semibold text-nexus-text">{m.label}</span>
+                <span className="block mt-1 text-xs text-nexus-text-secondary">{m.description}</span>
+              </button>
+            ))}
+          </div>
+        </details>
         {savedPresets.length > 0 && (
           <div className="pt-2 border-t border-nexus-border/50 flex flex-wrap items-center gap-1.5">
             <span className="text-[10px] font-mono uppercase text-nexus-text-muted mr-1">Saved:</span>
@@ -660,18 +702,20 @@ export const PracticeSetupPage: React.FC = () => {
           <Card padding="md" className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-semibold text-nexus-text uppercase tracking-wider">
-                1. Select Certification Stage & Subject
+                1. Choose exam and subject
               </label>
               <div className="flex items-center gap-1.5">
                 {(['all', 'ccee', 'cmce'] as const).map((st) => (
                   <button
                     key={st}
                     type="button"
+                    aria-pressed={stageFilter === st}
                     onClick={() => {
                       setStageFilter(st);
                       setSubject('all');
                       setSelectedTopics([]);
                       setSelectedSubtopics([]);
+                      setSelectedSections([]);
                       if ((st === 'cmce' || st === 'all') && !isCmceLoaded) {
                         void loadCmceBanks();
                       }
@@ -698,10 +742,12 @@ export const PracticeSetupPage: React.FC = () => {
                   <button
                     key={sub.id}
                     type="button"
+                    aria-pressed={isSelected}
                     onClick={() => {
                       setSubject(sub.id);
                       setSelectedTopics([]);
                       setSelectedSubtopics([]);
+                      setSelectedSections([]);
                     }}
                     className={`p-3 rounded-lg border text-left flex flex-col justify-between transition-all ${
                       isSelected
@@ -729,8 +775,10 @@ export const PracticeSetupPage: React.FC = () => {
             </div>
           </Card>
 
-          {/* Step 2: Topics & Subtopics Selection */}
-          <Card padding="md">
+          {/* Optional topic and subtopic filters remain available without crowding the simple flow. */}
+          <details className="nexus-disclosure">
+            <summary>Topics & sessions · {selectedTopics.length + selectedSubtopics.length + selectedSections.length || 'All'}</summary>
+          <Card padding="sm" variant="outline" className="!border-0 !p-0">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
               <div>
                 <label className="text-xs font-semibold text-nexus-text uppercase tracking-wider block">
@@ -875,7 +923,11 @@ export const PracticeSetupPage: React.FC = () => {
               )}
             </div>
           </Card>
+          </details>
 
+          <details className="nexus-disclosure">
+            <summary>Advanced settings · {difficulty === 'mixed' ? 'Mixed' : difficulty} · {mode === 'exam' ? 'Exam' : 'Practice'} · {selection.replace('_', ' ')}</summary>
+            <div className="space-y-4">
           {/* Step 3: Difficulty & Question Pool Selection */}
           <Card padding="md">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
@@ -1017,9 +1069,11 @@ export const PracticeSetupPage: React.FC = () => {
               5. Examination Behavior
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div
+              <button
+                type="button"
+                aria-pressed={mode === 'practice'}
                 onClick={() => setMode('practice')}
-                className={`p-4 rounded border cursor-pointer transition-all ${
+                className={`p-4 rounded-xl border text-left cursor-pointer transition-colors ${
                   mode === 'practice'
                     ? 'bg-nexus-accent/10 border-nexus-accent'
                     : 'bg-nexus-elevated/30 border-nexus-border hover:bg-nexus-elevated/50'
@@ -1035,11 +1089,13 @@ export const PracticeSetupPage: React.FC = () => {
                 <p className="text-[11px] text-nexus-text-secondary mt-1.5 leading-relaxed">
                   Instant feedback and detailed option-by-option explanations after every answer choice.
                 </p>
-              </div>
+              </button>
 
-              <div
+              <button
+                type="button"
+                aria-pressed={mode === 'exam'}
                 onClick={() => setMode('exam')}
-                className={`p-4 rounded border cursor-pointer transition-all ${
+                className={`p-4 rounded-xl border text-left cursor-pointer transition-colors ${
                   mode === 'exam'
                     ? 'bg-nexus-accent/10 border-nexus-accent'
                     : 'bg-nexus-elevated/30 border-nexus-border hover:bg-nexus-elevated/50'
@@ -1055,7 +1111,7 @@ export const PracticeSetupPage: React.FC = () => {
                 <p className="text-[11px] text-nexus-text-secondary mt-1.5 leading-relaxed">
                   Answers remain sealed until submission. Full scorecard and explanations appear afterwards.
                 </p>
-              </div>
+              </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4 pt-4 border-t border-nexus-border">
@@ -1112,6 +1168,8 @@ export const PracticeSetupPage: React.FC = () => {
               </label>
             </div>
           </Card>
+            </div>
+          </details>
         </div>
 
         {/* Right 1 Column: Session Summary & Launch Panel */}
@@ -1124,7 +1182,7 @@ export const PracticeSetupPage: React.FC = () => {
             <div className="p-4 rounded bg-nexus-surface border border-nexus-border text-center mb-5">
               <div className="text-xs text-nexus-text-secondary">Available questions</div>
               <div className="text-3xl font-bold font-mono text-nexus-cyan mt-1">
-                {eligibleCount.toLocaleString()}
+                {isCalculating || isLoading ? '…' : eligibleCount.toLocaleString()}
               </div>
               <div className="text-[11px] text-nexus-text-muted mt-1">
                 {stageFilter === 'all' ? 'All stages' : stageFilter.toUpperCase()} •{' '}
@@ -1243,8 +1301,10 @@ export const PracticeSetupPage: React.FC = () => {
               )}
             </div>
 
-            {isLoading ? (
-              <p role="status" className="text-xs text-nexus-text-muted text-center">Loading questions…</p>
+            {isLoading || isCalculating ? (
+              <p role="status" className="text-xs text-nexus-text-muted text-center">Checking eligible questions…</p>
+            ) : previewError ? (
+              <p role="alert" className="text-sm text-nexus-error">Couldn't calculate the question pool. Change a filter to try again.</p>
             ) : eligibleCount > 0 ? (
               <Button
                 variant="primary"
@@ -1254,7 +1314,7 @@ export const PracticeSetupPage: React.FC = () => {
                 icon={<Play className="w-4 h-4 fill-current" />}
                 onClick={handleStartPractice}
               >
-                Launch Practice Session
+                Start session
               </Button>
             ) : (
               <div className="p-3 rounded bg-nexus-error/10 border border-nexus-error/30 text-center">

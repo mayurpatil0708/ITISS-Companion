@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -65,6 +65,9 @@ export const ExamSelectionPage: React.FC = () => {
   const [analytics, setAnalytics] = useState<OverallAnalytics | null>(null);
   const [todayTasks, setTodayTasks] = useState<StudyPlanTask[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const launchLock = useRef(false);
   const [isLaunching, setIsLaunching] = useState(false);
   const [launchError, setLaunchError] = useState<string | null>(null);
 
@@ -72,6 +75,9 @@ export const ExamSelectionPage: React.FC = () => {
     let active = true;
     const currentProfileId = profileId;
     setIsLoading(true);
+    setLoadError(false);
+    setAnalytics(null);
+    setTodayTasks([]);
     Promise.all([
       questionRepository.getAllAttempts(currentProfileId),
       AnalyticsService.getAnalytics(currentProfileId, { stage: preferredTrack }),
@@ -126,9 +132,9 @@ export const ExamSelectionPage: React.FC = () => {
           setTodayTasks(generated);
         }
       })
-      .catch((err) => {
-        console.error(err);
-        if (active) setLaunchError(err instanceof Error ? err.message : 'Unable to load question banks.');
+      .catch((error) => {
+        console.error(error);
+        if (active) setLoadError(true);
       })
       .finally(() => {
         if (active) setIsLoading(false);
@@ -136,7 +142,7 @@ export const ExamSelectionPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [profileId, preferredTrack, isInitialized, preferences.examDate, preferences.dailyQuestionTarget, preferences.weekdayStudyMinutes, preferences.weekendStudyMinutes, preferences.studyPlanConfig]);
+  }, [profileId, preferredTrack, isInitialized, isCmceLoaded, preferences.examDate, preferences.dailyQuestionTarget, preferences.weekdayStudyMinutes, preferences.weekendStudyMinutes, preferences.studyPlanConfig, refreshKey]);
 
   const unfinished = attempts.find((row) => !row.isCompleted);
   const unfinishedExam = attempts.find((row) => !row.isCompleted && row.mode === 'exam');
@@ -144,6 +150,8 @@ export const ExamSelectionPage: React.FC = () => {
   const daysLeft = getDaysUntil(preferences.examDate);
 
   const launchAdaptive = async (subject: Subject | 'all' = 'all', practiceModeId: PracticeModeId = 'adaptive', count = 20, topics: string[] = []) => {
+    if (launchLock.current) return;
+    launchLock.current = true;
     setLaunchError(null);
     setIsLaunching(true);
     try {
@@ -163,6 +171,8 @@ export const ExamSelectionPage: React.FC = () => {
       navigate(`/quiz/${attempt.id}`);
     } catch (err) {
       setLaunchError(err instanceof Error ? err.message : 'Unable to start session.');
+    } finally {
+      launchLock.current = false;
       setIsLaunching(false);
     }
   };
@@ -270,7 +280,7 @@ export const ExamSelectionPage: React.FC = () => {
   return (
     <div className="space-y-5 animate-fadeIn pb-12">
       {/* A. Compact Personalized Header */}
-      <section className="rounded-2xl bg-nexus-surface border border-nexus-border p-4 sm:p-5 shadow-card">
+      <section className="nexus-welcome border border-nexus-border p-5 sm:p-7">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5 min-w-0">
             <div
@@ -289,12 +299,12 @@ export const ExamSelectionPage: React.FC = () => {
                   </span>
                 )}
               </div>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-nexus-text">
+              <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-nexus-text">
                 {greeting}, <span className={profile.textAccentClass}>{profile.displayName}</span>
               </h1>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-nexus-text-secondary">
                 <span>
-                  Today: <strong className="font-mono text-nexus-text">{todayAnswered}/{dailyTarget}</strong> Qs ({dailyPct}%)
+                  Today: <strong className="font-mono text-nexus-text">{isLoading ? "…" : `${todayAnswered}/${dailyTarget}`}</strong> questions
                 </span>
                 <span>·</span>
                 <span>
@@ -316,6 +326,8 @@ export const ExamSelectionPage: React.FC = () => {
                 <button
                   key={tr}
                   type="button"
+                  aria-pressed={preferredTrack === tr}
+                  disabled={isLaunching}
                   onClick={() => {
                     updatePreferences({ preferredTrack: tr });
                     setStage(tr);
@@ -347,17 +359,36 @@ export const ExamSelectionPage: React.FC = () => {
               <Button
                 size="md"
                 variant="primary"
-                isLoading={isLaunching || isLoading}
-                disabled={isLoading || isLaunching}
+                isLoading={isLaunching || isLoading || isLoadingCmce}
+                disabled={isLoading || isLaunching || loadError || (preferredTrack === 'cmce' && !isCmceLoaded)}
                 icon={<Sparkles className="w-4 h-4" />}
                 onClick={() => void launchAdaptive('all', 'adaptive', 20)}
               >
-                {isLoading ? 'Loading questions…' : `Start ${preferredTrack.toUpperCase()} Adaptive`}
+                {isLoading || isLoadingCmce ? 'Loading questions…' : 'Start 20-question practice'}
               </Button>
             )}
           </div>
         </div>
       </section>
+
+      <section className="nexus-learning-path" aria-label="Choose what to study">
+        {[
+          { to: `/${preferredTrack}/topics`, icon: BookOpen, title: 'Learn a topic', description: 'Browse the syllabus and pick a concept.' },
+          { to: `/${preferredTrack}/practice`, icon: Target, title: 'Practice MCQs', description: 'Choose a subject and answer with feedback.' },
+          { to: '/revision', icon: RotateCcw, title: 'Review mistakes', description: 'Revisit incorrect answers and due reviews.' },
+        ].map(({ to, icon: Icon, title, description }) => (
+          <Link key={to} to={to} className="nexus-path-option">
+            <span className="nexus-path-icon"><Icon size={22} aria-hidden="true" /></span>
+            <span className="min-w-0"><strong>{title}</strong><small>{description}</small></span>
+            <ArrowRight size={17} className="shrink-0 text-nexus-accent" aria-hidden="true" />
+          </Link>
+        ))}
+      </section>
+
+      {loadError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border border-nexus-error/40 bg-nexus-error/10">
+        <p className="text-sm text-nexus-error">Study statistics could not be loaded. Your progress has not been changed.</p>
+        <Button variant="outline" size="sm" onClick={() => setRefreshKey((key) => key + 1)}>Retry</Button>
+      </div>}
 
       {launchError && (
         <div role="alert" className="p-3 rounded-xl border border-nexus-error/40 bg-nexus-error/10 text-xs text-nexus-error flex items-center gap-2">
@@ -367,10 +398,10 @@ export const ExamSelectionPage: React.FC = () => {
       )}
 
       {/* B. Compact Quick Statistics */}
-      <section aria-label="Study statistics" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <section aria-label="Study statistics" className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 nexus-stat-grid">
         <Card padding="sm" className="space-y-1">
           <div className="flex items-center justify-between text-[11px] text-nexus-text-muted">
-            <span>Unique Attempted</span>
+            <span>Questions tried</span>
             <Target className="w-3.5 h-3.5 text-nexus-accent" />
           </div>
           <div className="text-lg font-bold font-mono text-nexus-text">
@@ -382,7 +413,7 @@ export const ExamSelectionPage: React.FC = () => {
         </Card>
 
         <Card padding="sm" className="space-y-1">
-          <div className="text-[11px] text-nexus-text-muted">1st-Attempt Acc</div>
+          <div className="text-[11px] text-nexus-text-muted">First-try accuracy</div>
           <div className="text-lg font-bold font-mono text-nexus-accent">
             {analytics && analytics.totalAnsweredEvents > 0 ? `${analytics.firstAttemptAccuracyPct}%` : '—'}
           </div>
@@ -392,7 +423,7 @@ export const ExamSelectionPage: React.FC = () => {
         </Card>
 
         <Card padding="sm" className="space-y-1">
-          <div className="text-[11px] text-nexus-text-muted">Correct / Wrong</div>
+          <div className="text-[11px] text-nexus-text-muted">Correct / incorrect</div>
           <div className="text-lg font-bold font-mono">
             <span className="text-nexus-success">{analytics?.totalCorrectEvents ?? 0}</span>
             <span className="text-nexus-text-muted mx-1">/</span>
@@ -442,7 +473,7 @@ export const ExamSelectionPage: React.FC = () => {
       <section aria-labelledby="subjects-overview-heading" className="space-y-2.5">
         <div className="flex items-center justify-between">
           <h2 id="subjects-overview-heading" className="text-sm font-bold text-nexus-text uppercase tracking-wider">
-            {preferredTrack.toUpperCase()} Subjects Overview
+            Choose a {preferredTrack.toUpperCase()} subject
           </h2>
           <div className="flex items-center gap-3 text-xs">
             <Link to={`/${preferredTrack}/exam`} onClick={() => setStage(preferredTrack)} className="text-nexus-text-secondary hover:text-nexus-accent">
@@ -473,7 +504,7 @@ export const ExamSelectionPage: React.FC = () => {
           </Card>
         )}
 
-        <div className={`grid grid-cols-1 sm:grid-cols-2 ${preferredTrack === 'ccee' ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-3`}>
+        <div className={`grid grid-cols-1 sm:grid-cols-2 ${preferredTrack === 'ccee' ? 'xl:grid-cols-3' : 'xl:grid-cols-4'} gap-3`}>
           {trackSubjects.map((subId) => {
             const cfg = getSubjectConfig(subId);
             const st = analytics?.subjectBreakdown[subId];
@@ -493,7 +524,7 @@ export const ExamSelectionPage: React.FC = () => {
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-xs font-bold text-nexus-text truncate">{cfg?.shortTitle || subId}</span>
+                    <span className="text-sm font-bold text-nexus-text">{cfg?.shortTitle || subId}</span>
                     {cfg?.paperCode && (
                       <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-nexus-elevated border border-nexus-border text-nexus-text-muted">
                         {cfg.paperCode}
@@ -533,11 +564,11 @@ export const ExamSelectionPage: React.FC = () => {
                 <Button
                   size="sm"
                   variant="secondary"
-                  disabled={isLoading || isLaunching || totalQ === 0}
-                  className="w-full justify-center !py-1.5"
-                  onClick={() => void launchAdaptive(subId, 'adaptive', Math.min(20, Math.max(1, remaining || totalQ)))}
-                >
-                  {isLoading ? 'Loading…' : <>Continue <ArrowRight className="w-3 h-3" /></>}
+                   className="w-full justify-center !py-2"
+                   disabled={isLoading || isLaunching || totalQ === 0}
+                   onClick={() => void launchAdaptive(subId, 'adaptive', Math.min(20, Math.max(1, remaining || totalQ)))}
+                 >
+                   Practice <ArrowRight className="w-3 h-3" />
                 </Button>
               </Card>
             );
@@ -596,10 +627,11 @@ export const ExamSelectionPage: React.FC = () => {
                     <Button
                       size="sm"
                       variant="outline"
+                      disabled={isLaunching || isLoading}
                       onClick={() => {
                         if (task.kind === 'mock_exam') {
-                          setStage('ccee');
-                          navigate('/ccee/exam');
+                          setStage(preferredTrack);
+                          navigate(`/${preferredTrack}/exam`);
                         } else if (task.kind === 'revision') {
                           void launchAdaptive(task.subject || 'all', 'due_revision', task.questionCount);
                         } else if (task.kind === 'mistakes') {
@@ -640,7 +672,7 @@ export const ExamSelectionPage: React.FC = () => {
                       </div>
                       <p className="text-[11px] text-nexus-text-muted mt-0.5 line-clamp-1">{act.subtitle}</p>
                     </div>
-                    <Button size="sm" variant="ghost" className="shrink-0" onClick={act.onAction}>
+                    <Button size="sm" variant="ghost" className="shrink-0" disabled={isLaunching || isLoading} onClick={act.onAction}>
                       {act.cta}
                     </Button>
                   </div>

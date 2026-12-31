@@ -14,7 +14,7 @@ export const Card: React.FC<CardProps> = ({
   className,
   ...props
 }) => {
-  const base = 'rounded-2xl border transition-all duration-200 ease-smooth';
+  const base = 'nexus-card rounded-2xl border transition-colors duration-150 ease-smooth';
 
   const variants = {
     default: 'bg-nexus-surface border-nexus-border shadow-card glass-sheen',

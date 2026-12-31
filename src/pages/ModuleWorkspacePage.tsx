@@ -433,13 +433,15 @@ export const ModuleWorkspacePage: React.FC = () => {
       </div>
 
       {/* Tab Navigation Bar (Horizontal pills) */}
-      <div className="flex items-center gap-1.5 p-1.5 bg-nexus-surface border border-nexus-border/80 rounded-full overflow-x-auto no-scrollbar">
+      <div className="nexus-module-tabs flex flex-wrap items-center gap-1.5 p-2 bg-nexus-surface border border-nexus-border/80 rounded-2xl" role="group" aria-label="Module study tools">
         {tabs.map((tab) => {
           const TabIcon = tab.icon;
           const isActive = activeTab === tab.id;
           return (
             <button
               key={tab.id}
+              type="button"
+              aria-pressed={isActive}
               onClick={() => setActiveTab(tab.id)}
               className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-full whitespace-nowrap transition-all duration-150 active:scale-[0.98] ${
                 isActive

@@ -707,7 +707,7 @@ export const ActiveQuizPage: React.FC = () => {
                 ? 'bg-nexus-warning/15 border-nexus-warning text-nexus-warning font-semibold'
                 : 'bg-nexus-elevated border-nexus-border text-nexus-text'
             }`}
-            aria-live="polite"
+            aria-live="off"
             aria-label={attempt.timeLimitMinutes ? 'Remaining time' : 'Elapsed time'}
           >
             <Clock className="w-3.5 h-3.5" />
@@ -1040,21 +1040,21 @@ export const ActiveQuizPage: React.FC = () => {
 
             {/* Practice Mode Immediate Explanation */}
             {isPracticeMode && hasAnsweredCurrent && (
-              <div className="mt-5 p-4 rounded-xl bg-nexus-elevated border border-nexus-border animate-fadeIn space-y-3">
+              <div className={`nexus-answer-feedback mt-5 p-4 sm:p-5 rounded-xl border space-y-3 ${currentItem?.selectedOptionId === q?.correct_option_id ? "bg-nexus-success/10 border-nexus-success" : "bg-nexus-error/10 border-nexus-error"}`} role="status">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Info className="w-4 h-4 text-nexus-accent" />
                     <span className="text-xs font-semibold text-nexus-text uppercase tracking-wider">
-                      Explanation & Rationale
+                      {currentItem?.selectedOptionId === q?.correct_option_id ? 'Correct! Here is why.' : 'Not quite. Here is why.'}
                     </span>
                   </div>
                   <span className="text-[11px] font-mono text-nexus-success font-bold">
-                    Key: {optionDisplayLetterMap[q?.correct_option_id || ''] || q?.correct_option_id}
+                    Answer: {optionDisplayLetterMap[q?.correct_option_id || ''] || q?.correct_option_id}
                   </span>
                 </div>
 
                 {q?.explanation ? (
-                  <FormattedQuestionText text={q.explanation} className="text-xs text-nexus-text leading-relaxed" />
+                  <FormattedQuestionText text={q.explanation} className="text-sm text-nexus-text leading-relaxed" />
                 ) : (
                   <p className="text-xs text-nexus-text-muted italic">No conceptual explanation provided in source bank.</p>
                 )}

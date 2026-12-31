@@ -1,3 +1,9 @@
+// color-mix preserves theme CSS variables with Tailwind opacity modifiers.
+const themeColor = (token) => ({ opacityValue }) =>
+  opacityValue === undefined
+    ? `var(${token})`
+    : `color-mix(in srgb, var(${token}) calc(${opacityValue} * 100%), transparent)`;
+
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: 'class',
@@ -9,34 +15,34 @@ export default {
     extend: {
       colors: {
         nexus: {
-          bg: 'var(--color-bg)',
-          'bg-secondary': 'var(--color-bg-secondary)',
-          sidebar: 'var(--color-sidebar)',
-          surface: 'var(--color-surface)',
-          elevated: 'var(--color-elevated)',
-          'elevated-high': 'var(--color-elevated-high)',
-          border: 'var(--color-border)',
-          'border-subtle': 'var(--color-border-subtle)',
-          'border-strong': 'var(--color-border-strong)',
-          text: 'var(--color-text)',
-          'text-secondary': 'var(--color-text-secondary)',
-          'text-muted': 'var(--color-text-muted)',
-          accent: 'var(--color-accent)',
-          'accent-hover': 'var(--color-accent-hover)',
-          'accent-secondary': 'var(--color-accent-secondary)',
-          'accent-secondary-hover': 'var(--color-accent-secondary-hover)',
-          cyan: 'var(--color-cyan)',
-          'cyan-hover': 'var(--color-cyan-hover)',
-          teal: 'var(--color-cyan)',
-          'teal-hover': 'var(--color-cyan-hover)',
-          terracotta: 'var(--color-terracotta)',
-          'terracotta-hover': 'var(--color-terracotta-hover)',
-          glass: 'var(--color-glass)',
-          success: 'var(--color-success)',
-          warning: 'var(--color-warning)',
-          error: 'var(--color-error)',
-          'brand-primary': 'var(--color-brand-primary)',
-          'brand-highlight': 'var(--color-brand-highlight)',
+          bg: themeColor('--color-bg'),
+          'bg-secondary': themeColor('--color-bg-secondary'),
+          sidebar: themeColor('--color-sidebar'),
+          surface: themeColor('--color-surface'),
+          elevated: themeColor('--color-elevated'),
+          'elevated-high': themeColor('--color-elevated-high'),
+          border: themeColor('--color-border'),
+          'border-subtle': themeColor('--color-border-subtle'),
+          'border-strong': themeColor('--color-border-strong'),
+          text: themeColor('--color-text'),
+          'text-secondary': themeColor('--color-text-secondary'),
+          'text-muted': themeColor('--color-text-muted'),
+          accent: themeColor('--color-accent'),
+          'accent-hover': themeColor('--color-accent-hover'),
+          'accent-secondary': themeColor('--color-accent-secondary'),
+          'accent-secondary-hover': themeColor('--color-accent-secondary-hover'),
+          cyan: themeColor('--color-cyan'),
+          'cyan-hover': themeColor('--color-cyan-hover'),
+          teal: themeColor('--color-cyan'),
+          'teal-hover': themeColor('--color-cyan-hover'),
+          terracotta: themeColor('--color-terracotta'),
+          'terracotta-hover': themeColor('--color-terracotta-hover'),
+          glass: themeColor('--color-glass'),
+          success: themeColor('--color-success'),
+          warning: themeColor('--color-warning'),
+          error: themeColor('--color-error'),
+          'brand-primary': themeColor('--color-brand-primary'),
+          'brand-highlight': themeColor('--color-brand-highlight'),
         }
       },
       fontFamily: {

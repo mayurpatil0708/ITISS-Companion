@@ -113,7 +113,7 @@ export const LoginPage: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-nexus-bg text-nexus-text flex flex-col selection:bg-nexus-accent/30 selection:text-white transition-colors duration-200">
+    <div className="nexus-login min-h-screen bg-nexus-bg text-nexus-text flex flex-col selection:bg-nexus-accent/30 selection:text-white transition-colors duration-200">
       {/* Subtle Ambient Background */}
       <div
         aria-hidden="true"
@@ -166,15 +166,15 @@ export const LoginPage: React.FC = () => {
       {/* Main Centered Login Card */}
       <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-8 sm:py-12">
         <div className="w-full max-w-lg animate-fadeIn">
-          <div className="bg-nexus-surface border border-nexus-border rounded-3xl shadow-modal glass-sheen p-6 sm:p-9 space-y-7">
+          <div className="nexus-login-card bg-nexus-surface border border-nexus-border rounded-3xl shadow-modal p-6 sm:p-9 space-y-7">
             {/* Heading */}
             <div className="text-center space-y-2">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-nexus-elevated border border-nexus-border text-[11px] font-mono text-nexus-text-secondary">
                 <Lock className="w-3 h-3 text-nexus-accent" />
-                <span>PGCP-ITISS Dual Candidate Workspace</span>
+                <span>PGCP-ITISS Academy</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-nexus-text">
-                Select your study profile
+                Welcome back
               </h1>
               <p className="text-sm text-nexus-text-secondary max-w-sm mx-auto leading-relaxed">
                 Shared access to all CMCE and CCEE question banks with completely independent progress tracking.

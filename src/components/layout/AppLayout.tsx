@@ -45,7 +45,7 @@ export const AppLayout: React.FC = () => {
     .join(' ');
 
   return (
-    <div className={`min-h-screen bg-nexus-bg text-nexus-text flex flex-col selection:bg-nexus-accent/30 selection:text-white ${rootModifierClasses}`}>
+    <div className={`nexus-app min-h-screen bg-nexus-bg text-nexus-text flex flex-col selection:bg-nexus-accent/30 selection:text-white ${rootModifierClasses}`}>
       <a className="skip-content" href="#workspace-content">Skip to content</a>
       <Sidebar
         isCollapsed={isCollapsed}
