@@ -24,17 +24,23 @@ import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
 import { Modal } from '@/components/common/Modal';
+import { FormattedQuestionText } from '@/components/common/FormattedQuestionText';
 import { useApp } from '@/context/AppContext';
+import { useAuth } from '@/context/AuthContext';
 import { questionRepository } from '@/services/storage/indexeddb.repository';
 import { QuizService } from '@/services/quiz/quiz.service';
+import { getOriginLabel, getQuestionOrigin, getSubjectDisplayName } from '@/data/subject-registry';
 import { AttemptRecord, QuizQuestionItem, QuestionOption } from '@/types';
+import { ShieldAlert as LockAlert } from 'lucide-react';
 
 export const ActiveQuizPage: React.FC = () => {
   const { quizId } = useParams<{ quizId: string }>();
   const navigate = useNavigate();
-  const { toggleBookmark, isBookmarked, addNotification } = useApp();
+  const { profileId, profile, toggleBookmark, isBookmarked } = useApp();
+  const { registerBeforeLeaveCallback } = useAuth();
 
   const [attempt, setAttempt] = useState<AttemptRecord | null>(null);
+  const [accessState, setAccessState] = useState<'loading' | 'ok' | 'forbidden' | 'not_found'>('loading');
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [showSubmitModal, setShowSubmitModal] = useState<boolean>(false);
@@ -43,27 +49,74 @@ export const ActiveQuizPage: React.FC = () => {
   const [showNavigatorDrawer, setShowNavigatorDrawer] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
+  const attemptRef = useRef<AttemptRecord | null>(null);
+  const elapsedRef = useRef<number>(0);
+  const isLeavingRef = useRef<boolean>(false);
+  attemptRef.current = attempt;
+  elapsedRef.current = elapsedSeconds;
+
+  // Flush active quiz progress and stop timer before logout / profile switch
+  useEffect(() => {
+    const activeId = profileId;
+    return registerBeforeLeaveCallback(async () => {
+      isLeavingRef.current = true;
+      setIsTimerPaused(true);
+      const current = attemptRef.current;
+      if (current && !current.isCompleted && current.profileId === activeId) {
+        await questionRepository.saveAttempt(activeId, {
+          ...current,
+          timeSpentSeconds: elapsedRef.current,
+        });
+      }
+    });
+  }, [profileId, registerBeforeLeaveCallback]);
+
   // Auto-save timer tick
   useEffect(() => {
-    let interval: any;
-    if (attempt && !attempt.isCompleted && !isTimerPaused) {
+    let interval: ReturnType<typeof setInterval> | undefined;
+    if (attempt && !attempt.isCompleted && !isTimerPaused && !isLeavingRef.current) {
       interval = setInterval(() => {
-        setElapsedSeconds((prev) => prev + 1);
+        if (!isLeavingRef.current) {
+          setElapsedSeconds((prev) => prev + 1);
+        }
       }, 1000);
     }
-    return () => clearInterval(interval);
+    return () => {
+      if (interval) clearInterval(interval);
+    };
   }, [attempt, isTimerPaused]);
 
-  // Load attempt from database
+  // Load attempt from database with strict ownership check
   useEffect(() => {
     let isMounted = true;
+    const currentProfileId = profileId;
     (async () => {
-      if (!quizId) return;
+      if (!quizId) {
+        if (isMounted) {
+          setAccessState('not_found');
+          setIsLoading(false);
+        }
+        return;
+      }
       try {
-        const loaded = await questionRepository.getAttemptById(quizId);
+        const access = await questionRepository.getAttemptAccess(currentProfileId, quizId);
+        if (!isMounted) return;
+
+        if (access === 'forbidden') {
+          setAccessState('forbidden');
+          setIsLoading(false);
+          return;
+        }
+        if (access === 'not_found') {
+          setAccessState('not_found');
+          setIsLoading(false);
+          return;
+        }
+
+        const loaded = await questionRepository.getAttemptById(currentProfileId, quizId);
+        if (!isMounted) return;
         if (!loaded) {
-          alert('Attempt not found');
-          navigate('/');
+          setAccessState('not_found');
           return;
         }
 
@@ -72,15 +125,14 @@ export const ActiveQuizPage: React.FC = () => {
           return;
         }
 
-        if (isMounted) {
-          setAttempt(loaded);
-          setElapsedSeconds(loaded.timeSpentSeconds || 0);
-          // Default to first unanswered or index 0
-          const firstUnanswered = loaded.items.findIndex((item) => !item.selectedOptionId);
-          setCurrentIndex(firstUnanswered !== -1 ? firstUnanswered : 0);
-        }
+        setAttempt(loaded);
+        setElapsedSeconds(loaded.timeSpentSeconds || 0);
+        setAccessState('ok');
+        const firstUnanswered = loaded.items.findIndex((item) => !item.selectedOptionId);
+        setCurrentIndex(firstUnanswered !== -1 ? firstUnanswered : 0);
       } catch (err) {
         console.error('Failed to load quiz attempt', err);
+        if (isMounted) setAccessState('not_found');
       } finally {
         if (isMounted) setIsLoading(false);
       }
@@ -88,24 +140,31 @@ export const ActiveQuizPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [quizId, navigate]);
+  }, [quizId, profileId, navigate]);
 
   // Persist attempt progress to storage periodically and before unloading
   const persistProgress = useCallback(
     async (currentAttempt: AttemptRecord, timeSpent: number) => {
+      if (isLeavingRef.current || currentAttempt.profileId !== profileId) return;
       const updated: AttemptRecord = {
         ...currentAttempt,
         timeSpentSeconds: timeSpent,
       };
-      await questionRepository.saveAttempt(updated);
+      await questionRepository.saveAttempt(profileId, updated);
     },
-    []
+    [profileId]
   );
 
   // Persist on elapsed time changes (every 5 seconds)
   useEffect(() => {
-    if (attempt && !attempt.isCompleted && elapsedSeconds > 0 && elapsedSeconds % 5 === 0) {
-      persistProgress(attempt, elapsedSeconds);
+    if (
+      attempt &&
+      !attempt.isCompleted &&
+      !isLeavingRef.current &&
+      elapsedSeconds > 0 &&
+      elapsedSeconds % 5 === 0
+    ) {
+      void persistProgress(attempt, elapsedSeconds);
     }
   }, [elapsedSeconds, attempt, persistProgress]);
 
@@ -113,14 +172,23 @@ export const ActiveQuizPage: React.FC = () => {
   const currentItem = items[currentIndex];
   const q = currentItem?.originalQuestion;
 
-  // Canonical A-D option ordering
+  // Preserve QuizService prepared display order (canonical A–D when unshuffled, shuffled when enabled)
   const orderedDisplayOptions = React.useMemo(() => {
     if (!currentItem) return [];
-    const rawOpts = currentItem.displayOptions && currentItem.displayOptions.length > 0
-      ? currentItem.displayOptions
-      : (currentItem.originalQuestion?.options || []);
-    return QuizService.sortOptionsCanonically(rawOpts);
+    if (currentItem.displayOptions && currentItem.displayOptions.length > 0) {
+      return currentItem.displayOptions;
+    }
+    return QuizService.sortOptionsCanonically(currentItem.originalQuestion?.options || []);
   }, [currentItem]);
+
+  // Map original option ID -> current display letter so shuffled option explanations match visually
+  const optionDisplayLetterMap = React.useMemo(() => {
+    const map: Record<string, string> = {};
+    orderedDisplayOptions.forEach((opt, idx) => {
+      map[opt.id] = String.fromCharCode(65 + idx);
+    });
+    return map;
+  }, [orderedDisplayOptions]);
 
   // Handle keyboard shortcuts (1-4, A-D, ArrowLeft/ArrowRight, M for mark, B for bookmark)
   useEffect(() => {
@@ -146,11 +214,43 @@ export const ActiveQuizPage: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [showSubmitModal, orderedDisplayOptions, currentItem, currentIndex, items]);
 
-  if (isLoading || !attempt) {
+  if (isLoading) {
     return (
       <div className="py-20 text-center animate-pulse">
         <div className="w-10 h-10 border-2 border-nexus-accent border-t-transparent rounded-full animate-spin mx-auto mb-3" />
         <p className="text-xs font-mono text-nexus-text-secondary">Loading examination environment...</p>
+      </div>
+    );
+  }
+
+  if (accessState === 'forbidden') {
+    return (
+      <div className="max-w-lg mx-auto py-16 animate-fadeIn">
+        <Card padding="lg" className="text-center space-y-4 border-nexus-error/40">
+          <div className="w-12 h-12 rounded-2xl bg-nexus-error/15 text-nexus-error flex items-center justify-center mx-auto">
+            <LockAlert className="w-6 h-6" />
+          </div>
+          <h1 className="text-xl font-bold text-nexus-text">Access Restricted</h1>
+          <p className="text-sm text-nexus-text-secondary leading-relaxed">
+            This quiz session does not belong to {profile.displayName}&apos;s profile. Switch to the owning
+            candidate profile to resume it.
+          </p>
+          <Button onClick={() => navigate('/')}>Return to Dashboard</Button>
+        </Card>
+      </div>
+    );
+  }
+
+  if (accessState === 'not_found' || !attempt) {
+    return (
+      <div className="max-w-lg mx-auto py-16 animate-fadeIn">
+        <Card padding="lg" className="text-center space-y-4">
+          <h1 className="text-xl font-bold text-nexus-text">Session Not Found</h1>
+          <p className="text-sm text-nexus-text-secondary">
+            We could not find this quiz session in {profile.displayName}&apos;s history.
+          </p>
+          <Button onClick={() => navigate('/')}>Return to Dashboard</Button>
+        </Card>
       </div>
     );
   }
@@ -183,7 +283,7 @@ export const ActiveQuizPage: React.FC = () => {
     };
 
     setAttempt(updatedAttempt);
-    await questionRepository.saveAttempt(updatedAttempt);
+    await questionRepository.saveAttempt(profileId, updatedAttempt);
   };
 
   const handleToggleMarkForReview = async () => {
@@ -202,7 +302,7 @@ export const ActiveQuizPage: React.FC = () => {
     };
 
     setAttempt(updatedAttempt);
-    await questionRepository.saveAttempt(updatedAttempt);
+    await questionRepository.saveAttempt(profileId, updatedAttempt);
   };
 
   const handlePrev = () => {
@@ -222,7 +322,7 @@ export const ActiveQuizPage: React.FC = () => {
     try {
       // Save final time spent
       await persistProgress(attempt, elapsedSeconds);
-      const finished = await QuizService.submitAttempt(attempt.id);
+      const finished = await QuizService.submitAttempt(profileId, attempt.id);
       navigate(`/results/${finished.id}`, { replace: true });
     } catch (err: unknown) {
       console.error('Submission failed', err);
@@ -298,10 +398,14 @@ export const ActiveQuizPage: React.FC = () => {
 
         {/* Right: Timer & Submit Action */}
         <div className="flex items-center gap-3">
-          {/* Timer Display */}
+          {/* Timer Display (countdown when timeLimitMinutes is configured, else elapsed) */}
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-nexus-elevated border border-nexus-border text-xs font-mono text-nexus-text">
             <Clock className="w-3.5 h-3.5 text-nexus-accent" />
-            <span>{formatTimer(elapsedSeconds)}</span>
+            <span>
+              {attempt.timeLimitMinutes
+                ? formatTimer(Math.max(0, attempt.timeLimitMinutes * 60 - elapsedSeconds))
+                : formatTimer(elapsedSeconds)}
+            </span>
             <button
               onClick={() => setIsTimerPaused(!isTimerPaused)}
               className="ml-1 text-nexus-text-muted hover:text-nexus-text"
@@ -441,7 +545,7 @@ export const ActiveQuizPage: React.FC = () => {
 
             {/* Question Text */}
             <div className="quiz-question">
-              {q?.question_text}
+              <FormattedQuestionText text={q?.question_text || ''} />
             </div>
 
             {/* Four Answer Options (A, B, C, D) */}
@@ -490,7 +594,7 @@ export const ActiveQuizPage: React.FC = () => {
                     </span>
 
                     {/* Option Text */}
-                    <span className="flex-1 text-sm text-nexus-text leading-normal pt-0.5">
+                    <span className="flex-1 text-sm text-nexus-text leading-normal pt-0.5 whitespace-pre-wrap break-words">
                       {opt.text}
                     </span>
 
@@ -515,19 +619,24 @@ export const ActiveQuizPage: React.FC = () => {
                     Detailed Explanation
                   </span>
                 </div>
-                <p className="text-xs text-nexus-text leading-relaxed">
-                  {q?.explanation}
-                </p>
+                <FormattedQuestionText text={q?.explanation || ''} className="text-xs text-nexus-text leading-relaxed" />
 
-                {/* Distractor explanations if available */}
+                {/* Distractor explanations in current display order, preserving original option ID reference */}
                 {q?.option_explanations && (
                   <div className="mt-3 pt-3 border-t border-nexus-border space-y-1.5 text-xs text-nexus-text-secondary">
-                    {Object.entries(q.option_explanations).map(([optId, exp]) => (
-                      <div key={optId} className="flex items-start gap-2">
-                        <span className="font-mono font-bold text-nexus-text-muted">[{optId}]</span>
-                        <span>{exp}</span>
-                      </div>
-                    ))}
+                    {orderedDisplayOptions.map((opt) => {
+                      const exp = q.option_explanations?.[opt.id];
+                      if (!exp) return null;
+                      const displayLetter = optionDisplayLetterMap[opt.id] || opt.id;
+                      return (
+                        <div key={opt.id} className="flex items-start gap-2">
+                          <span className="font-mono font-bold text-nexus-text-muted shrink-0">
+                            [{displayLetter}{displayLetter !== opt.id ? ` / key ${opt.id}` : ''}]
+                          </span>
+                          <span className="whitespace-pre-wrap break-words">{exp}</span>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -584,8 +693,8 @@ export const ActiveQuizPage: React.FC = () => {
             <div className="space-y-2 text-xs text-nexus-text-secondary">
               <div>
                 <span className="text-[11px] text-nexus-text-muted block">Curriculum Subject</span>
-                <span className="text-nexus-text font-medium capitalize">
-                  {q?.subject.replace('_', ' ')}
+                <span className="text-nexus-text font-medium">
+                  {getSubjectDisplayName(q?.subject)}
                 </span>
               </div>
               <div>
@@ -596,12 +705,42 @@ export const ActiveQuizPage: React.FC = () => {
                 <span className="text-[11px] text-nexus-text-muted block">Subtopic</span>
                 <span className="text-nexus-text font-medium">{q?.subtopic}</span>
               </div>
+              {q?.estimated_time_seconds && (
+                <div>
+                  <span className="text-[11px] text-nexus-text-muted block">Est. Solving Time</span>
+                  <span className="font-mono text-nexus-text">{q.estimated_time_seconds}s</span>
+                </div>
+              )}
+              {q?.tags && q.tags.length > 0 && (
+                <div>
+                  <span className="text-[11px] text-nexus-text-muted block mb-1">Tags</span>
+                  <div className="flex flex-wrap gap-1">
+                    {q.tags.slice(0, 6).map((tag) => (
+                      <span key={tag} className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-nexus-elevated border border-nexus-border">
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
               {q?.source?.document_id && (
-                <div className="pt-2 border-t border-nexus-border">
-                  <span className="text-[11px] text-nexus-text-muted block">Verified CDAC Source</span>
-                  <span className="font-mono text-[11px] text-nexus-accent">
-                    {q.source.document_id} {q.source.pdf_page_start ? `(Pages ${q.source.pdf_page_start}-${q.source.pdf_page_end})` : ''}
+                <div className="pt-2 border-t border-nexus-border space-y-0.5">
+                  <span className="text-[11px] text-nexus-text-muted block">
+                    {getOriginLabel(getQuestionOrigin(q))}
                   </span>
+                  <span className="font-mono text-[11px] text-nexus-accent block break-words">
+                    {q.source.document_id}
+                  </span>
+                  {q.source.section && (
+                    <span className="text-[11px] text-nexus-text-secondary block">
+                      {q.source.section}
+                    </span>
+                  )}
+                  {q.source.pdf_page_start ? (
+                    <span className="font-mono text-[10px] text-nexus-text-muted block">
+                      Pages {q.source.pdf_page_start}{q.source.pdf_page_end && q.source.pdf_page_end !== q.source.pdf_page_start ? `-${q.source.pdf_page_end}` : ''}
+                    </span>
+                  ) : null}
                 </div>
               )}
             </div>
@@ -612,22 +751,22 @@ export const ActiveQuizPage: React.FC = () => {
             <h4 className="text-xs font-semibold text-nexus-text uppercase tracking-wider mb-2">
               Keyboard Shortcuts
             </h4>
-            <div className="space-y-1.5 text-xs text-nexus-text-secondary font-mono">
-              <div className="flex justify-between">
-                <span>1, 2, 3, 4</span>
-                <span className="text-nexus-text">Select A, B, C, D</span>
+            <div className="space-y-1.5 text-[11px] text-nexus-text-secondary font-mono">
+              <div className="flex justify-between gap-2">
+                <span className="shrink-0">1–4 / A–D</span>
+                <span className="text-nexus-text text-right">Select option</span>
               </div>
-              <div className="flex justify-between">
-                <span>← / →</span>
-                <span className="text-nexus-text">Prev / Next</span>
+              <div className="flex justify-between gap-2">
+                <span className="shrink-0">← / →</span>
+                <span className="text-nexus-text text-right">Prev / Next</span>
               </div>
-              <div className="flex justify-between">
-                <span>M</span>
-                <span className="text-nexus-text">Flag for Review</span>
+              <div className="flex justify-between gap-2">
+                <span className="shrink-0">M</span>
+                <span className="text-nexus-text text-right">Flag review</span>
               </div>
-              <div className="flex justify-between">
-                <span>K</span>
-                <span className="text-nexus-text">Toggle Bookmark</span>
+              <div className="flex justify-between gap-2">
+                <span className="shrink-0">K</span>
+                <span className="text-nexus-text text-right">Bookmark</span>
               </div>
             </div>
           </Card>

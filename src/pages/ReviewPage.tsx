@@ -1,47 +1,69 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
   RotateCcw,
   Bookmark,
-  AlertCircle,
-  Sparkles,
   Play,
-  Terminal,
-  Server,
-  Layers,
   Search,
   CheckCircle2,
-  Trash2,
 } from 'lucide-react';
 import { Card } from '@/components/common/Card';
 import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
+import { FormattedQuestionText } from '@/components/common/FormattedQuestionText';
 import { useApp } from '@/context/AppContext';
 import { questionRepository } from '@/services/storage/indexeddb.repository';
 import { QuizService } from '@/services/quiz/quiz.service';
-import { Question, Subject, Difficulty } from '@/types';
+import {
+  CCEE_SUBJECT_IDS,
+  CMCE_PRIMARY_SUBJECT_IDS,
+  getOriginLabel,
+  getQuestionOrigin,
+  getQuestionStage,
+  getSubjectShortTitle,
+  matchesSubjectFilter,
+  resolveSubjectFromRoute,
+} from '@/data/subject-registry';
+import { ExamStage, Question, Subject } from '@/types';
+
+const PAGE_SIZE = 25;
 
 export const ReviewPage: React.FC = () => {
   const navigate = useNavigate();
-  const { bookmarks, toggleBookmark, isBookmarked } = useApp();
+  const { stage: routeStage, moduleSlug } = useParams<{ stage?: string; moduleSlug?: string }>();
+  const { profileId, bookmarks, toggleBookmark, isBookmarked } = useApp();
+
+  const initialStage: ExamStage | 'all' =
+    routeStage === 'ccee' || routeStage === 'cmce' ? routeStage : 'all';
+  const initialSubject: Subject | 'all' = moduleSlug
+    ? resolveSubjectFromRoute(moduleSlug) || 'all'
+    : 'all';
 
   const [activeTab, setActiveTab] = useState<'incorrect' | 'bookmarked'>('incorrect');
   const [allQuestions, setAllQuestions] = useState<Question[]>([]);
   const [incorrectQuestionIds, setIncorrectQuestionIds] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [subjectFilter, setSubjectFilter] = useState<Subject | 'all'>('all');
+  const [stageFilter, setStageFilter] = useState<ExamStage | 'all'>(initialStage);
+  const [subjectFilter, setSubjectFilter] = useState<Subject | 'all'>(initialSubject);
+  const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    setStageFilter(initialStage);
+    setSubjectFilter(initialSubject);
+    setPage(1);
+  }, [initialStage, initialSubject]);
 
   useEffect(() => {
     let isMounted = true;
     (async () => {
       try {
+        const currentProfileId = profileId;
         const [questions, attempts] = await Promise.all([
           questionRepository.getAllQuestions(),
-          questionRepository.getAllAttempts(),
+          questionRepository.getAllAttempts(currentProfileId),
         ]);
 
-        // Gather all questions that were ever answered incorrectly
         const missed = new Set<string>();
         for (const att of attempts) {
           for (const item of att.items) {
@@ -64,28 +86,28 @@ export const ReviewPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [profileId]);
 
   const questionMap = useMemo(() => {
     return new Map(allQuestions.map((q) => [q.question_id, q]));
   }, [allQuestions]);
 
+  const subjectOptions = useMemo(() => {
+    const ids: string[] = [];
+    if (stageFilter === 'all' || stageFilter === 'ccee') ids.push(...CCEE_SUBJECT_IDS);
+    if (stageFilter === 'all' || stageFilter === 'cmce') ids.push(...CMCE_PRIMARY_SUBJECT_IDS);
+    return ids;
+  }, [stageFilter]);
+
   const targetQuestions = useMemo(() => {
     const ids = activeTab === 'incorrect' ? incorrectQuestionIds : Array.from(bookmarks);
     let list = ids.map((id) => questionMap.get(id)).filter((q): q is Question => q !== undefined);
 
+    if (stageFilter !== 'all') {
+      list = list.filter((q) => getQuestionStage(q) === stageFilter);
+    }
     if (subjectFilter !== 'all') {
-      if (subjectFilter === 'cosa') {
-        list = list.filter((q) => q.subject === 'cosa' || q.subject === 'linux' || q.subject === 'windows' || q.subject === 'cross_platform');
-      } else if (subjectFilter === 'fundamental-computer-networks') {
-        list = list.filter((q) => q.subject === 'fundamental-computer-networks' || q.subject === 'fcn');
-      } else if (subjectFilter === 'programming-concepts') {
-        list = list.filter((q) => q.subject === 'programming-concepts' || q.subject === 'pc');
-      } else if (subjectFilter === 'it-infrastructure-devops') {
-        list = list.filter((q) => q.subject === 'it-infrastructure-devops' || q.subject === 'itid' || q.subject === 'iimd');
-      } else {
-        list = list.filter((q) => q.subject === subjectFilter);
-      }
+      list = list.filter((q) => matchesSubjectFilter(q.subject, subjectFilter));
     }
 
     if (searchQuery.trim()) {
@@ -94,18 +116,23 @@ export const ReviewPage: React.FC = () => {
         (q) =>
           q.question_id.toLowerCase().includes(query) ||
           (q.question_text || q.question || '').toLowerCase().includes(query) ||
-          (q.topic || '').toLowerCase().includes(query)
+          (q.topic || '').toLowerCase().includes(query) ||
+          (q.source?.section && String(q.source.section).toLowerCase().includes(query))
       );
     }
 
     return list;
-  }, [activeTab, incorrectQuestionIds, bookmarks, questionMap, subjectFilter, searchQuery]);
+  }, [activeTab, incorrectQuestionIds, bookmarks, questionMap, stageFilter, subjectFilter, searchQuery]);
+
+  const totalPages = Math.max(1, Math.ceil(targetQuestions.length / PAGE_SIZE));
+  const pagedQuestions = targetQuestions.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const startTargetedPractice = async () => {
     if (targetQuestions.length === 0) return;
 
     try {
-      const attempt = await QuizService.createAttempt({
+      const attempt = await QuizService.createAttempt(profileId, {
+        stage: stageFilter,
         subject: subjectFilter,
         topics: [],
         difficulty: 'mixed',
@@ -129,7 +156,7 @@ export const ReviewPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="workspace-title">Review mistakes</h1>
-          <p className="workspace-description">Revisit missed questions and bookmarks, then practice the ones you select.</p>
+          <p className="workspace-description">Revisit missed questions and bookmarks across CMCE and CCEE.</p>
         </div>
 
         {targetQuestions.length > 0 && (
@@ -139,7 +166,7 @@ export const ReviewPage: React.FC = () => {
             icon={<Play className="w-4 h-4 fill-current" />}
             onClick={startTargetedPractice}
           >
-            Practice Selected ({targetQuestions.length})
+            Practice Filtered ({targetQuestions.length})
           </Button>
         )}
       </div>
@@ -147,10 +174,12 @@ export const ReviewPage: React.FC = () => {
       {/* Tabs & Controls */}
       <Card padding="md" className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          {/* Main Tab Toggle */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <button
-              onClick={() => setActiveTab('incorrect')}
+              onClick={() => {
+                setActiveTab('incorrect');
+                setPage(1);
+              }}
               className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium transition-all active:scale-[0.98] ${
                 activeTab === 'incorrect'
                   ? 'bg-nexus-accent text-white dark:text-[#101316] font-semibold shadow-xs'
@@ -162,7 +191,10 @@ export const ReviewPage: React.FC = () => {
             </button>
 
             <button
-              onClick={() => setActiveTab('bookmarked')}
+              onClick={() => {
+                setActiveTab('bookmarked');
+                setPage(1);
+              }}
               className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium transition-all active:scale-[0.98] ${
                 activeTab === 'bookmarked'
                   ? 'bg-nexus-accent text-white dark:text-[#101316] font-semibold shadow-xs'
@@ -174,39 +206,74 @@ export const ReviewPage: React.FC = () => {
             </button>
           </div>
 
-          {/* Subject Filter */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-            {[
-              { id: 'all', label: 'All Modules' },
-              { id: 'fundamental-computer-networks', label: 'Networks (FCN)' },
-              { id: 'programming-concepts', label: 'Programming (PC)' },
-              { id: 'cosa', label: 'Operating Systems (COSA)' },
-              { id: 'it-infrastructure-devops', label: 'Infra & DevOps (IIMD)' },
-            ].map((sub) => (
+          <div className="flex items-center gap-1.5">
+            {(['all', 'ccee', 'cmce'] as const).map((st) => (
               <button
-                key={sub.id}
+                key={st}
                 type="button"
-                onClick={() => setSubjectFilter(sub.id as any)}
-                className={`px-2.5 py-1 rounded text-xs font-mono transition-colors whitespace-nowrap ${
-                  subjectFilter === sub.id
-                    ? 'bg-nexus-elevated border border-nexus-accent text-nexus-accent font-semibold'
-                    : 'bg-nexus-elevated/40 text-nexus-text-muted hover:text-nexus-text'
+                onClick={() => {
+                  setStageFilter(st);
+                  setSubjectFilter('all');
+                  setPage(1);
+                }}
+                className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+                  stageFilter === st
+                    ? 'bg-nexus-elevated border border-nexus-accent text-nexus-accent'
+                    : 'bg-nexus-elevated/40 border border-nexus-border text-nexus-text-muted hover:text-nexus-text'
                 }`}
               >
-                {sub.label}
+                {st === 'all' ? 'All' : st.toUpperCase()}
               </button>
             ))}
           </div>
         </div>
 
+        {/* Subject Filter Pills */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <button
+            type="button"
+            onClick={() => {
+              setSubjectFilter('all');
+              setPage(1);
+            }}
+            className={`px-2.5 py-1 rounded text-xs font-mono transition-colors whitespace-nowrap ${
+              subjectFilter === 'all'
+                ? 'bg-nexus-elevated border border-nexus-accent text-nexus-accent font-semibold'
+                : 'bg-nexus-elevated/40 text-nexus-text-muted hover:text-nexus-text'
+            }`}
+          >
+            All Subjects
+          </button>
+          {subjectOptions.map((subId) => (
+            <button
+              key={subId}
+              type="button"
+              onClick={() => {
+                setSubjectFilter(subId);
+                setPage(1);
+              }}
+              className={`px-2.5 py-1 rounded text-xs font-mono transition-colors whitespace-nowrap ${
+                subjectFilter === subId
+                  ? 'bg-nexus-elevated border border-nexus-accent text-nexus-accent font-semibold'
+                  : 'bg-nexus-elevated/40 text-nexus-text-muted hover:text-nexus-text'
+              }`}
+            >
+              {getSubjectShortTitle(subId)}
+            </button>
+          ))}
+        </div>
+
         {/* Search Bar */}
         <div className="relative pt-2 border-t border-nexus-border">
-          <Search className="w-4 h-4 text-nexus-text-muted absolute left-3 top-4.5" />
+          <Search className="w-4 h-4 text-nexus-text-muted absolute left-3 top-4" />
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={`Filter ${activeTab} items by text, question ID or topic...`}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setPage(1);
+            }}
+            placeholder={`Filter ${activeTab} items by text, question ID, topic, or session...`}
             className="w-full bg-nexus-elevated border border-nexus-border rounded pl-9 pr-3 py-1.5 text-xs text-nexus-text placeholder:text-nexus-text-muted focus:outline-none focus:border-nexus-accent"
           />
         </div>
@@ -214,14 +281,16 @@ export const ReviewPage: React.FC = () => {
 
       {/* Questions List */}
       <div className="space-y-4">
-        {targetQuestions.length === 0 ? (
+        {isLoading ? (
+          <p className="text-xs text-nexus-text-muted text-center py-10">Loading review items…</p>
+        ) : pagedQuestions.length === 0 ? (
           <div className="py-16 text-center text-xs text-nexus-text-muted bg-nexus-elevated/20 rounded border border-dashed border-nexus-border">
             {activeTab === 'incorrect' ? (
               <div>
                 <CheckCircle2 className="w-8 h-8 text-nexus-success mx-auto mb-2" />
                 <p className="font-semibold text-nexus-text">No Recorded Mistakes</p>
                 <p className="text-[11px] text-nexus-text-muted mt-1">
-                  You have not answered any questions incorrectly yet, or all mistakes have been cleared.
+                  You have not answered any matching questions incorrectly yet.
                 </p>
               </div>
             ) : (
@@ -235,37 +304,34 @@ export const ReviewPage: React.FC = () => {
             )}
           </div>
         ) : (
-          targetQuestions.map((q) => (
+          pagedQuestions.map((q) => (
             <Card key={q.question_id} padding="md" className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-mono text-xs font-bold text-nexus-accent">{q.question_id}</span>
-                  <Badge variant="default">{q.difficulty}</Badge>
-                  <Badge variant="cyan">{q.topic}</Badge>
+                  <Badge variant="outline" size="sm">{getSubjectShortTitle(q.subject)}</Badge>
+                  <Badge variant="default" size="sm">{q.difficulty}</Badge>
+                  <Badge variant="cyan" size="sm">{q.topic}</Badge>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => toggleBookmark(q.question_id)}
-                    className={`p-1.5 rounded border transition-colors ${
-                      isBookmarked(q.question_id)
-                        ? 'bg-nexus-accent/15 border-nexus-accent text-nexus-accent'
-                        : 'border-nexus-border text-nexus-text-muted hover:text-nexus-text'
-                    }`}
-                    title={isBookmarked(q.question_id) ? 'Remove bookmark' : 'Bookmark'}
-                  >
-                    <Bookmark className="w-4 h-4 fill-current" />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => toggleBookmark(q.question_id)}
+                  className={`p-1.5 rounded border transition-colors ${
+                    isBookmarked(q.question_id)
+                      ? 'bg-nexus-accent/15 border-nexus-accent text-nexus-accent'
+                      : 'border-nexus-border text-nexus-text-muted hover:text-nexus-text'
+                  }`}
+                  title={isBookmarked(q.question_id) ? 'Remove bookmark' : 'Bookmark'}
+                >
+                  <Bookmark className="w-4 h-4 fill-current" />
+                </button>
               </div>
 
-              {/* Question Text */}
-              <p className="text-sm font-semibold text-nexus-text leading-relaxed">
-                {q.question_text}
-              </p>
+              <div className="text-sm font-semibold text-nexus-text leading-relaxed">
+                <FormattedQuestionText text={q.question_text} />
+              </div>
 
-              {/* 4 Answer Options (A, B, C, D) Canonically Ordered */}
               <div className="space-y-2">
                 {QuizService.sortOptionsCanonically(q.options).map((opt, optIdx) => {
                   const isKey = opt.id === q.correct_option_id;
@@ -289,9 +355,9 @@ export const ReviewPage: React.FC = () => {
                       >
                         {displayLetter}
                       </span>
-                      <span className="flex-1 leading-relaxed">{opt.text}</span>
+                      <span className="flex-1 leading-relaxed whitespace-pre-wrap break-words">{opt.text}</span>
                       {isKey && (
-                        <span className="text-[10px] font-mono text-nexus-success font-bold uppercase tracking-wider">
+                        <span className="text-[10px] font-mono text-nexus-success font-bold uppercase tracking-wider shrink-0">
                           Correct Key
                         </span>
                       )}
@@ -300,33 +366,50 @@ export const ReviewPage: React.FC = () => {
                 })}
               </div>
 
-              {/* Pedagogical Explanation & Distractor Rationales */}
               <div className="p-3.5 rounded-lg bg-nexus-elevated/40 border border-nexus-border text-xs space-y-2 mt-2">
                 <div>
                   <span className="font-semibold text-nexus-accent block mb-1">Pedagogical Explanation</span>
-                  <p className="text-nexus-text leading-relaxed">{q.explanation}</p>
+                  <FormattedQuestionText text={q.explanation} className="text-nexus-text leading-relaxed" />
                 </div>
 
                 {q.option_explanations && (
                   <div className="pt-2 border-t border-nexus-border/60 space-y-1.5 text-nexus-text-secondary">
                     {Object.entries(q.option_explanations).map(([id, exp]) => (
                       <div key={id} className="flex items-start gap-2 text-[11px]">
-                        <span className="font-mono font-bold text-nexus-text-muted">[{id}]</span>
-                        <span className="leading-relaxed">{exp}</span>
+                        <span className="font-mono font-bold text-nexus-text-muted shrink-0">[{id}]</span>
+                        <span className="leading-relaxed whitespace-pre-wrap break-words">{exp}</span>
                       </div>
                     ))}
                   </div>
                 )}
 
                 {q.source?.document_id && (
-                  <div className="pt-2 border-t border-nexus-border/60 flex items-center justify-between text-[11px] font-mono text-nexus-text-muted">
-                    <span>Verified Source: {q.source.document_id}</span>
-                    <span>{q.source.pdf_page_start ? `Pages ${q.source.pdf_page_start}-${q.source.pdf_page_end}` : ''}</span>
+                  <div className="pt-2 border-t border-nexus-border/60 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-nexus-text-muted">
+                    <span>{getOriginLabel(getQuestionOrigin(q))}: {q.source.document_id}</span>
+                    <span>
+                      {q.source.section || (q.source.pdf_page_start ? `Pages ${q.source.pdf_page_start}-${q.source.pdf_page_end}` : '')}
+                    </span>
                   </div>
                 )}
               </div>
             </Card>
           ))
+        )}
+
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between pt-2 text-xs">
+            <span className="text-nexus-text-muted">
+              Page {page} of {totalPages} ({targetQuestions.length} items)
+            </span>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+                Previous
+              </Button>
+              <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
+                Next
+              </Button>
+            </div>
+          </div>
         )}
       </div>
     </div>

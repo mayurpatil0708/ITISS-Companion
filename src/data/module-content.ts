@@ -612,6 +612,29 @@ export const IIMD_CONTENT_MANIFEST: ModuleContentManifest = {
   ],
 };
 
+// ─── Content Manifests: CCEE Question Banks (Original Syllabus-Based Practice) ──
+
+const createQuestionBankOnlyManifest = (moduleId: string, moduleSlug: string): ModuleContentManifest => ({
+  moduleId,
+  moduleSlug,
+  hasQuestionBank: true,
+  hasTopics: true,
+  hasStudyResources: false,
+  hasPracticalGuides: false,
+  hasUsefulLinks: false,
+  hasRevisionResources: false,
+  studyResources: [],
+  practicalGuides: [],
+  usefulLinks: [],
+  revisionResources: [],
+});
+
+export const CA_CONTENT_MANIFEST = createQuestionBankOnlyManifest('compliance-audit', 'ca');
+export const SC_CONTENT_MANIFEST = createQuestionBankOnlyManifest('security-concepts', 'sc');
+export const CF_CONTENT_MANIFEST = createQuestionBankOnlyManifest('cyber-forensics', 'cf');
+export const PKI_CONTENT_MANIFEST = createQuestionBankOnlyManifest('public-key-infrastructure', 'pki');
+export const NDC_CONTENT_MANIFEST = createQuestionBankOnlyManifest('network-defense-countermeasures', 'ndc');
+
 // ─── Content Manifest Registry ───────────────────────────────
 
 const MANIFEST_REGISTRY: Map<string, ModuleContentManifest> = new Map([
@@ -623,6 +646,16 @@ const MANIFEST_REGISTRY: Map<string, ModuleContentManifest> = new Map([
   ['it-infrastructure-devops', IIMD_CONTENT_MANIFEST],
   ['itid', IIMD_CONTENT_MANIFEST],
   ['iimd', IIMD_CONTENT_MANIFEST],
+  ['compliance-audit', CA_CONTENT_MANIFEST],
+  ['ca', CA_CONTENT_MANIFEST],
+  ['security-concepts', SC_CONTENT_MANIFEST],
+  ['sc', SC_CONTENT_MANIFEST],
+  ['cyber-forensics', CF_CONTENT_MANIFEST],
+  ['cf', CF_CONTENT_MANIFEST],
+  ['public-key-infrastructure', PKI_CONTENT_MANIFEST],
+  ['pki', PKI_CONTENT_MANIFEST],
+  ['network-defense-countermeasures', NDC_CONTENT_MANIFEST],
+  ['ndc', NDC_CONTENT_MANIFEST],
 ]);
 
 /**

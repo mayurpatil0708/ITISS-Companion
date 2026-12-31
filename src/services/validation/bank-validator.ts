@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { Question, QuestionSchema, QuestionBankFileSchema } from '@/types';
 
 export interface ValidationErrorItem {
@@ -18,26 +19,51 @@ export interface ValidationReport {
   difficultyCounts: Record<string, number>;
 }
 
+export interface StrictBankValidationOptions {
+  expectedSubject?: string;
+  expectedCount?: number;
+  expectedDifficultyCounts?: Record<string, number>;
+  requireFourOptions?: boolean;
+  requireCompleteOptionExplanations?: boolean;
+  requireSourceMetadata?: boolean;
+  requireTopicMetadata?: boolean;
+  rejectExactDuplicateTexts?: boolean;
+  allowEmptyOptionText?: boolean;
+}
+
 export class QuestionBankValidator {
   /**
    * Validates raw JSON string or parsed object
    */
-  public static validateRawJson(content: string | unknown, existingQuestionIds: Set<string> = new Set()): ValidationReport {
+  public static validateRawJson(
+    content: string | unknown,
+    existingQuestionIds: Set<string> = new Set(),
+    options?: StrictBankValidationOptions
+  ): ValidationReport {
     let parsed: unknown;
     const errors: ValidationErrorItem[] = [];
     const warnings: string[] = [];
     const duplicateIds: string[] = [];
     const validQuestions: Question[] = [];
     const seenIdsInBatch = new Set<string>();
+    const seenTextsInBatch = new Set<string>();
 
     const subjectCounts: Record<string, number> = {
       cosa: 0,
+      'fundamental-computer-networks': 0,
+      'programming-concepts': 0,
+      'it-infrastructure-devops': 0,
       fcn: 0,
       pc: 0,
       iimd: 0,
       linux: 0,
       windows: 0,
       cross_platform: 0,
+      ndc: 0,
+      'compliance-audit': 0,
+      'security-concepts': 0,
+      'cyber-forensics': 0,
+      pki: 0,
     };
 
     const difficultyCounts: Record<string, number> = {
@@ -127,10 +153,19 @@ export class QuestionBankValidator {
       const item = rawQuestions[i];
       const fallbackId = `Item[${i}]`;
 
-      const result = QuestionSchema.safeParse(item);
+      const rawRecForPreCheck = item && typeof item === 'object' ? (item as Record<string, unknown>) : undefined;
+      const schemaToUse =
+        options?.allowEmptyOptionText
+          ? QuestionSchema.extend({
+              subject: z.string().optional(),
+              options: z.array(z.object({ id: z.string(), text: z.string() })).min(2),
+            })
+          : QuestionSchema.extend({ subject: z.string().optional() });
+      const result = schemaToUse.safeParse(item);
       if (!result.success) {
-        const rawRec = item as Record<string, unknown>;
-        const qId = (rawRec?.question_id || rawRec?.id) ? String(rawRec.question_id || rawRec.id) : fallbackId;
+        const qId = (rawRecForPreCheck?.question_id || rawRecForPreCheck?.id)
+          ? String(rawRecForPreCheck.question_id || rawRecForPreCheck.id)
+          : fallbackId;
         for (const issue of result.error.issues) {
           errors.push({
             questionId: qId,
@@ -144,11 +179,24 @@ export class QuestionBankValidator {
 
       const q = result.data as Question;
       const qId = q.question_id || q.id || fallbackId;
+      const resolvedSubject = q.subject || q.subjectId || '';
       const correctOptId = q.correct_option_id || q.correctOptionId || '';
+
+      if (!resolvedSubject) {
+        errors.push({
+          questionId: qId,
+          field: 'subject',
+          message: 'Question must include either "subject" or "subjectId"',
+          severity: 'error',
+        });
+        continue;
+      }
 
       // Normalize dual-case keys
       q.question_id = qId;
       q.id = qId;
+      q.subject = resolvedSubject;
+      q.subjectId = resolvedSubject;
       q.correct_option_id = correctOptId;
       q.correctOptionId = correctOptId;
       q.question_text = q.question_text || q.question || '';
@@ -158,12 +206,48 @@ export class QuestionBankValidator {
       q.subtopic_id = q.subtopic_id || q.subtopicId || '';
       q.subtopicId = q.subtopicId || q.subtopic_id || '';
 
-      // Check options length (must have at least 2 options)
+      if (options?.allowEmptyOptionText && q.options.some((o) => !o.text || !o.text.trim())) {
+        warnings.push(`Question "${q.question_id}" contains an empty option text (preserved from legacy bank).`);
+      }
+
+      // Check options length (must have at least 2 options, or strictly 4 when requested)
       if (!q.options || q.options.length < 2) {
         errors.push({
           questionId: q.question_id,
           field: 'options',
           message: 'Question options must contain at least 2 choices',
+          severity: 'error',
+        });
+        continue;
+      }
+
+      if (options?.requireFourOptions && q.options.length !== 4) {
+        errors.push({
+          questionId: q.question_id,
+          field: 'options',
+          message: `Question must contain exactly 4 options, found ${q.options.length}`,
+          severity: 'error',
+        });
+        continue;
+      }
+
+      // Check expected subject
+      if (options?.expectedSubject && q.subject !== options.expectedSubject) {
+        errors.push({
+          questionId: q.question_id,
+          field: 'subject',
+          message: `Expected subject "${options.expectedSubject}", found "${q.subject}"`,
+          severity: 'error',
+        });
+        continue;
+      }
+
+      // Check required topic/subtopic metadata if strict
+      if (options?.requireTopicMetadata && (!q.topic_id || !q.subtopic_id || !q.topic || !q.subtopic)) {
+        errors.push({
+          questionId: q.question_id,
+          field: 'topic_id',
+          message: 'Missing required topic_id, topic, subtopic_id, or subtopic metadata',
           severity: 'error',
         });
         continue;
@@ -192,6 +276,23 @@ export class QuestionBankValidator {
         continue;
       }
 
+      // Check complete option_explanations mapping if strict
+      if (options?.requireCompleteOptionExplanations) {
+        const optExp = q.option_explanations || q.optionExplanations || {};
+        const missingOptExps = Array.from(optionIds).filter(
+          (oid) => !optExp[oid] || !String(optExp[oid]).trim()
+        );
+        if (missingOptExps.length > 0) {
+          errors.push({
+            questionId: q.question_id,
+            field: 'option_explanations',
+            message: `Missing option explanation(s) for option ID(s): ${missingOptExps.join(', ')}`,
+            severity: 'error',
+          });
+          continue;
+        }
+      }
+
       // Check duplicate in the batch
       if (seenIdsInBatch.has(q.question_id)) {
         duplicateIds.push(q.question_id);
@@ -205,6 +306,30 @@ export class QuestionBankValidator {
       }
       seenIdsInBatch.add(q.question_id);
 
+      // Check exact duplicate question text when requested
+      const normalizedText = (q.question_text || '').trim().toLowerCase();
+      if (options?.rejectExactDuplicateTexts) {
+        if (!normalizedText) {
+          errors.push({
+            questionId: q.question_id,
+            field: 'question_text',
+            message: 'Question text cannot be empty',
+            severity: 'error',
+          });
+          continue;
+        }
+        if (seenTextsInBatch.has(normalizedText)) {
+          errors.push({
+            questionId: q.question_id,
+            field: 'question_text',
+            message: `Exact duplicate question text detected for "${q.question_id}"`,
+            severity: 'error',
+          });
+          continue;
+        }
+      }
+      seenTextsInBatch.add(normalizedText);
+
       // Warning if ID already exists in repository database
       if (existingQuestionIds.has(q.question_id)) {
         warnings.push(`Question ID "${q.question_id}" already exists in the database and will be updated/overwritten.`);
@@ -212,6 +337,15 @@ export class QuestionBankValidator {
 
       // Check source reference
       if (!q.source || !q.source.document_id) {
+        if (options?.requireSourceMetadata) {
+          errors.push({
+            questionId: q.question_id,
+            field: 'source',
+            message: 'Missing required source.document_id metadata',
+            severity: 'error',
+          });
+          continue;
+        }
         warnings.push(`Question "${q.question_id}" has incomplete source document reference.`);
       }
 
@@ -227,6 +361,26 @@ export class QuestionBankValidator {
       validQuestions.push(q);
     }
 
+    if (options?.expectedCount !== undefined && rawQuestions.length !== options.expectedCount) {
+      errors.push({
+        field: 'questions',
+        message: `Expected ${options.expectedCount} questions, found ${rawQuestions.length}`,
+        severity: 'error',
+      });
+    }
+
+    if (options?.expectedDifficultyCounts) {
+      for (const [diffKey, expectedVal] of Object.entries(options.expectedDifficultyCounts)) {
+        if ((difficultyCounts[diffKey] || 0) !== expectedVal) {
+          errors.push({
+            field: `difficulty.${diffKey}`,
+            message: `Expected ${expectedVal} ${diffKey} questions, found ${difficultyCounts[diffKey] || 0}`,
+            severity: 'error',
+          });
+        }
+      }
+    }
+
     return {
       isValid: errors.length === 0,
       totalParsed: rawQuestions.length,
@@ -237,5 +391,22 @@ export class QuestionBankValidator {
       subjectCounts,
       difficultyCounts,
     };
+  }
+
+  /**
+   * Strict validator for built-in CCEE/CMCE question bank files.
+   */
+  public static validateBuiltInBank(
+    content: string | unknown,
+    options: StrictBankValidationOptions
+  ): ValidationReport {
+    return this.validateRawJson(content, new Set(), {
+      requireFourOptions: true,
+      requireCompleteOptionExplanations: true,
+      requireSourceMetadata: true,
+      requireTopicMetadata: true,
+      rejectExactDuplicateTexts: true,
+      ...options,
+    });
   }
 }

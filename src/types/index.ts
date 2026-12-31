@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import { ProfileId } from '@/config/profiles.config';
+
+export type { ProfileId };
+export type ExamStage = 'cmce' | 'ccee';
+
+export type QuestionOrigin = 'verified_cmce' | 'syllabus_practice' | 'user_imported';
 
 export type Subject =
   | 'linux'
@@ -12,6 +18,11 @@ export type Subject =
   | 'it-infrastructure-devops'
   | 'iimd'
   | 'itid'
+  | 'ndc'
+  | 'compliance-audit'
+  | 'security-concepts'
+  | 'cyber-forensics'
+  | 'pki'
   | string;
 
 export type Difficulty = 'foundational' | 'intermediate' | 'advanced';
@@ -71,6 +82,10 @@ export interface Question {
   tags: string[];
   related_question_ids?: string[];
   estimated_time_seconds?: number;
+  /** Origin tracking for seed vs syllabus-practice vs user-imported items */
+  origin?: QuestionOrigin;
+  /** Built-in bank ID that seeded this question, if applicable */
+  bank_id?: string;
 }
 
 export interface QuestionBankFile {
@@ -88,12 +103,20 @@ export interface TopicSubtopic {
   planned_question_count?: number;
   actual_question_count?: number;
   coverage_status?: string;
+  sections?: string[];
+  tags?: string[];
+  difficulty_counts?: Record<Difficulty, number>;
 }
 
 export interface TopicItem {
   topic_id: string;
   subject: Subject;
+  stage?: ExamStage;
   topic: string;
+  question_count?: number;
+  sections?: string[];
+  tags?: string[];
+  difficulty_counts?: Record<Difficulty, number>;
   subtopics: TopicSubtopic[];
 }
 
@@ -114,12 +137,20 @@ export interface QuizQuestionItem {
 
 export interface AttemptRecord {
   id: string;
+  /** Mandatory candidate profile owner */
+  profileId: ProfileId;
   mode: 'practice' | 'exam';
   title: string;
   subjectFilter: Subject | 'all';
+  examStage?: ExamStage | 'all';
+  paperId?: string;
+  paperCode?: string;
+  paperAllocations?: { subject: Subject; count: number }[];
+  isCombinedMock?: boolean;
   topicFilter?: string[];
   subtopicFilter?: string[];
   difficultyFilter?: Difficulty | 'mixed';
+  timeLimitMinutes?: number;
   startedAt: string; // ISO
   submittedAt?: string; // ISO
   totalQuestions: number;
@@ -136,10 +167,58 @@ export interface AttemptRecord {
   };
 }
 
+export interface BankMigrationDiagnostic {
+  bankId: string;
+  subject: Subject;
+  stage: ExamStage;
+  file: string;
+  version: string;
+  status: 'loaded' | 'up_to_date' | 'failed' | 'conflict_skipped' | 'fallback_loaded';
+  insertedCount: number;
+  skippedExistingCount: number;
+  conflictIds: string[];
+  expectedCount?: number;
+  error?: string;
+}
+
+export interface MigrationReport {
+  status: 'complete' | 'partial' | 'failed';
+  startedAt: string;
+  completedAt: string;
+  banks: BankMigrationDiagnostic[];
+  totalInserted: number;
+  totalConflicts: number;
+  failedBanks: string[];
+  warnings: string[];
+}
+
 export interface BookmarkRecord {
+  /** Composite key: `${profileId}::${questionId}` */
+  compositeKey?: string;
+  profileId: ProfileId;
   questionId: string;
   bookmarkedAt: string;
   notes?: string;
+}
+
+export interface ProfileProgressMeta {
+  profileId: ProfileId;
+  lastVisitedSubject?: string;
+  lastVisitedStage?: ExamStage;
+  lastVisitedRoute?: string;
+  lastBackupAt?: string;
+  updatedAt: string;
+}
+
+export interface ProfileStudyBackup {
+  schemaVersion: string;
+  app: string;
+  profileId: ProfileId;
+  exportedAt: string;
+  attempts: AttemptRecord[];
+  bookmarks: BookmarkRecord[];
+  preferences: UserPreferences;
+  progressMeta?: ProfileProgressMeta | null;
 }
 
 export interface UserPreferences {
@@ -150,7 +229,30 @@ export interface UserPreferences {
   soundEnabled: boolean;
   keyboardShortcutsEnabled: boolean;
   defaultTimerMinutes: number;
+  dailyQuestionTarget?: number;
+  dailyMinutesTarget?: number;
 }
+
+export const ProfileBackupSchema = z.object({
+  schemaVersion: z.string(),
+  app: z.string().optional(),
+  profileId: z.enum(['mayur', 'sakshi']),
+  exportedAt: z.string(),
+  attempts: z.array(z.any()),
+  bookmarks: z.array(z.any()),
+  preferences: z.object({
+    theme: z.enum(['dark', 'light', 'system']).optional(),
+    userName: z.string().optional(),
+    sidebarCollapsed: z.boolean().optional(),
+    practicePassingThreshold: z.number().min(10).max(100).optional(),
+    soundEnabled: z.boolean().optional(),
+    keyboardShortcutsEnabled: z.boolean().optional(),
+    defaultTimerMinutes: z.number().min(5).max(240).optional(),
+    dailyQuestionTarget: z.number().min(1).max(500).optional(),
+    dailyMinutesTarget: z.number().min(5).max(480).optional(),
+  }).passthrough(),
+  progressMeta: z.any().nullable().optional(),
+});
 
 // Zod Validation Schemas
 export const QuestionOptionSchema = z.object({

@@ -50,7 +50,7 @@ describe('Critical User Journey: 10-Step Workflow', () => {
     expect(updatedBank.length).toBe(447);
 
     // 3. Start a Linux practice session with specific filters
-    const attempt = await QuizService.createAttempt({
+    const attempt = await QuizService.createAttempt('mayur', {
       subject: 'linux',
       topics: [],
       difficulty: 'mixed',
@@ -84,10 +84,10 @@ describe('Critical User Journey: 10-Step Workflow', () => {
     expect(attempt.items[1].isMarkedForReview).toBe(true);
 
     // Persist in-progress state
-    await questionRepository.saveAttempt(attempt);
+    await questionRepository.saveAttempt('mayur', attempt);
 
     // 7. Submit the attempt
-    const submittedAttempt = await QuizService.submitAttempt(attempt.id);
+    const submittedAttempt = await QuizService.submitAttempt('mayur', attempt.id);
     expect(submittedAttempt.isCompleted).toBe(true);
     expect(submittedAttempt.submittedAt).toBeDefined();
 
@@ -109,7 +109,7 @@ describe('Critical User Journey: 10-Step Workflow', () => {
       .map((i) => i.questionId);
 
     expect(incorrectIds.length).toBe(1);
-    const retryAttempt = await QuizService.createAttempt({
+    const retryAttempt = await QuizService.createAttempt('mayur', {
       subject: 'linux',
       topics: [],
       difficulty: 'mixed',
@@ -124,16 +124,16 @@ describe('Critical User Journey: 10-Step Workflow', () => {
     expect(retryAttempt.items[0].questionId).toBe(incorrectIds[0]);
 
     // 10. Refresh the application and verify saved progress & bookmarking
-    const reloadedAttempts = await questionRepository.getAllAttempts();
+    const reloadedAttempts = await questionRepository.getAllAttempts('mayur');
     expect(reloadedAttempts.length).toBeGreaterThanOrEqual(1);
     expect(reloadedAttempts.some((a) => a.id === attempt.id && a.isCompleted)).toBe(true);
 
     // Bookmark test
-    const isBookmarkedInitial = await questionRepository.isBookmarked('CUSTOM-LIN-001');
+    const isBookmarkedInitial = await questionRepository.isBookmarked('mayur', 'CUSTOM-LIN-001');
     expect(isBookmarkedInitial).toBe(false);
 
-    await questionRepository.toggleBookmark('CUSTOM-LIN-001');
-    const isBookmarkedAfter = await questionRepository.isBookmarked('CUSTOM-LIN-001');
+    await questionRepository.toggleBookmark('mayur', 'CUSTOM-LIN-001');
+    const isBookmarkedAfter = await questionRepository.isBookmarked('mayur', 'CUSTOM-LIN-001');
     expect(isBookmarkedAfter).toBe(true);
   });
 });

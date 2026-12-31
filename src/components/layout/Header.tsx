@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useLocation, Link } from 'react-router-dom';
+import React, { useState, useRef, useEffect } from 'react';
+import { useLocation, Link, useNavigate } from 'react-router-dom';
 import {
   Search,
   Moon,
@@ -7,16 +7,21 @@ import {
   Bell,
   Menu,
   ChevronRight,
-  BookOpenCheck,
+  ChevronDown,
   X,
   CheckCircle2,
   AlertCircle,
   Info,
+  Settings,
+  ArrowLeftRight,
+  LogOut,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTheme } from '@/context/ThemeContext';
+import { useAuth } from '@/context/AuthContext';
 import { useExamStage } from '@/context/ExamStageContext';
 import { APP_CONFIG } from '@/config/app.config';
+import { PROFILE_LIST } from '@/config/profiles.config';
 import { getModuleBySlug } from '@/data/module-registry';
 
 interface HeaderProps {
@@ -25,11 +30,53 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, isMobileSidebarOpen }) => {
-  const { setCommandPaletteOpen, notifications, dismissNotification, preferences } = useApp();
+  const { setCommandPaletteOpen, notifications, dismissNotification, profile } = useApp();
+  const { logout, switchProfile } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { currentStage } = useExamStage();
   const location = useLocation();
+  const navigate = useNavigate();
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const notifRef = useRef<HTMLDivElement>(null);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+
+  const otherProfile = PROFILE_LIST.find((p) => p.id !== profile.id) || PROFILE_LIST[0];
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setShowNotifications(false);
+      }
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setShowProfileMenu(false);
+      }
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowNotifications(false);
+        setShowProfileMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
+
+  const handleSwitchProfile = async () => {
+    setShowProfileMenu(false);
+    await switchProfile(otherProfile.id);
+    navigate('/login', { replace: true });
+  };
+
+  const handleLogout = async () => {
+    setShowProfileMenu(false);
+    await logout();
+    navigate('/login', { replace: true });
+  };
 
   // Build smart breadcrumbs
   const buildBreadcrumbs = () => {
@@ -124,7 +171,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, isMobileSidebar
         </nav>
       </div>
 
-      {/* Right: Search trigger, theme, notifications, profile */}
+      {/* Right: Search trigger, theme, notifications, profile menu */}
       <div className="flex items-center gap-2 sm:gap-3">
         {/* Command Palette Trigger */}
         <button
@@ -143,28 +190,31 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, isMobileSidebar
         {/* Theme Toggle with Dual System Indicator */}
         <button
           onClick={toggleTheme}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-nexus-elevated/80 border border-nexus-border text-nexus-text-secondary hover:text-nexus-text hover:border-nexus-border-strong hover:bg-nexus-elevated transition-all duration-150 cursor-pointer shadow-subtle active:scale-[0.98]"
+          className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold bg-nexus-elevated/80 border border-nexus-border text-nexus-text-secondary hover:text-nexus-text hover:border-nexus-border-strong hover:bg-nexus-elevated transition-all duration-150 cursor-pointer shadow-subtle active:scale-[0.98]"
           aria-label={`Switch to ${theme === 'dark' ? 'Light Editorial' : 'Dark Cinema'} mode`}
           title={`Switch to ${theme === 'dark' ? 'Light Editorial' : 'Dark Cinema'} mode`}
         >
           {theme === 'dark' ? (
             <>
               <Sun className="w-3.5 h-3.5 text-amber-400" />
-              <span className="hidden sm:inline font-mono text-[11px]">Light Editorial</span>
+              <span className="hidden md:inline font-mono text-[11px]">Light Editorial</span>
             </>
           ) : (
             <>
               <Moon className="w-3.5 h-3.5 text-nexus-accent" />
-              <span className="hidden sm:inline font-mono text-[11px]">Dark Cinema</span>
+              <span className="hidden md:inline font-mono text-[11px]">Dark Cinema</span>
             </>
           )}
         </button>
 
         {/* Notification Bell */}
-        <div className="relative">
+        <div className="relative" ref={notifRef}>
           <button
-            onClick={() => setShowNotifications(!showNotifications)}
-            className="p-2 rounded-full text-nexus-text-secondary hover:text-nexus-text hover:bg-nexus-elevated/80 transition-colors relative"
+            onClick={() => {
+              setShowNotifications((prev) => !prev);
+              setShowProfileMenu(false);
+            }}
+            className="p-2 rounded-full text-nexus-text-secondary hover:text-nexus-text hover:bg-nexus-elevated/80 transition-colors relative cursor-pointer"
             aria-label="View notifications"
           >
             <Bell className="w-4 h-4" />
@@ -175,8 +225,8 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, isMobileSidebar
 
           {/* Notifications Dropdown */}
           {showNotifications && (
-            <div className="absolute right-0 mt-2 w-80 bg-nexus-surface/95 backdrop-blur-xl border border-nexus-border rounded-2xl shadow-modal z-50 overflow-hidden animate-fadeIn glass-sheen">
-              <div className="px-4 py-3 border-b border-nexus-border flex items-center justify-between bg-nexus-elevated/40">
+            <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-nexus-surface border border-nexus-border rounded-2xl shadow-modal z-50 overflow-hidden animate-fadeIn glass-sheen">
+              <div className="px-4 py-3 border-b border-nexus-border flex items-center justify-between bg-nexus-bg-secondary">
                 <span className="text-xs font-semibold text-nexus-text">Notifications</span>
                 <span className="text-[11px] font-mono text-nexus-text-muted">{notifications.length} active</span>
               </div>
@@ -198,7 +248,8 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, isMobileSidebar
                       </div>
                       <button
                         onClick={() => dismissNotification(n.id)}
-                        className="text-nexus-text-muted hover:text-nexus-text p-0.5"
+                        className="text-nexus-text-muted hover:text-nexus-text p-0.5 cursor-pointer"
+                        aria-label="Dismiss notification"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -210,17 +261,96 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, isMobileSidebar
           )}
         </div>
 
-        {/* Profile Tag */}
-        <div className="flex items-center gap-2 pl-2 border-l border-nexus-border">
-          <div className="w-7 h-7 rounded-lg bg-nexus-accent/10 border border-nexus-accent/20 flex items-center justify-center text-nexus-accent">
-            <BookOpenCheck className="w-4 h-4" />
-          </div>
-          <div className="hidden xl:block text-left">
-            <div className="text-xs font-medium text-nexus-text leading-tight">{preferences.userName}</div>
-            <div className="text-[10px] font-mono text-nexus-text-muted leading-tight">
-              {currentStage ? `${currentStage.toUpperCase()} Prep` : APP_CONFIG.shortName}
+        {/* Candidate Profile Menu */}
+        <div className="relative pl-2 border-l border-nexus-border" ref={profileMenuRef}>
+          <button
+            type="button"
+            onClick={() => {
+              setShowProfileMenu((prev) => !prev);
+              setShowNotifications(false);
+            }}
+            data-testid="profile-menu-trigger"
+            aria-haspopup="menu"
+            aria-expanded={showProfileMenu}
+            aria-label={`Account menu for ${profile.displayName}`}
+            className="flex items-center gap-2 py-1 px-1.5 rounded-full hover:bg-nexus-elevated/80 transition-colors cursor-pointer"
+          >
+            <div
+              className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shadow-subtle flex-shrink-0 ${profile.avatarBgClass}`}
+              aria-hidden="true"
+            >
+              {profile.avatarInitials}
             </div>
-          </div>
+            <div className="hidden xl:block text-left">
+              <div className="text-xs font-semibold text-nexus-text leading-tight">
+                {profile.displayName}
+              </div>
+              <div className="text-[10px] font-mono text-nexus-text-muted leading-tight">
+                {currentStage ? `${currentStage.toUpperCase()} Prep` : profile.role}
+              </div>
+            </div>
+            <ChevronDown className="w-3.5 h-3.5 text-nexus-text-muted hidden sm:block" />
+          </button>
+
+          {showProfileMenu && (
+            <div
+              role="menu"
+              aria-label="Candidate profile menu"
+              className="absolute right-0 mt-2 w-60 bg-nexus-surface border border-nexus-border rounded-2xl shadow-modal z-50 overflow-hidden animate-fadeIn glass-sheen"
+            >
+              <div className="px-4 py-3 border-b border-nexus-border bg-nexus-bg-secondary flex items-center gap-3">
+                <div
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold flex-shrink-0 ${profile.avatarBgClass}`}
+                >
+                  {profile.avatarInitials}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-nexus-text truncate">
+                    {profile.displayName}
+                  </div>
+                  <div className="text-[11px] font-mono text-nexus-text-muted">
+                    {profile.role} • Local Profile
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-1.5 space-y-0.5">
+                <Link
+                  to="/settings"
+                  role="menuitem"
+                  onClick={() => setShowProfileMenu(false)}
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-nexus-text-secondary hover:text-nexus-text hover:bg-nexus-elevated transition-colors"
+                >
+                  <Settings className="w-4 h-4 text-nexus-text-muted" />
+                  <span>Profile Settings</span>
+                </Link>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleSwitchProfile()}
+                  data-testid="switch-profile-button"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-nexus-text-secondary hover:text-nexus-text hover:bg-nexus-elevated transition-colors cursor-pointer text-left"
+                >
+                  <ArrowLeftRight className="w-4 h-4 text-nexus-text-muted" />
+                  <span>Switch to {otherProfile.displayName}</span>
+                </button>
+
+                <div className="my-1 border-t border-nexus-border/60" />
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void handleLogout()}
+                  data-testid="logout-button"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-nexus-error hover:bg-nexus-error/10 transition-colors cursor-pointer text-left"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Log Out</span>
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </header>

@@ -76,31 +76,39 @@ describe('ITISS Companion: Module Registry & Exam Stage Isolation', () => {
     expect(cceeModules[4].topicCount).toBe(12);
   });
 
-  it('makes all 4 CMCE modules available while strictly preserving all 5 CCEE modules as coming_soon', () => {
+  it('makes all 4 CMCE modules and all 5 CCEE modules available with exact subject mappings', () => {
     const available = getAvailableModules();
-    expect(available).toHaveLength(4);
+    expect(available).toHaveLength(9);
     const availableIds = available.map((m) => m.id);
     expect(availableIds).toEqual([
       'fundamental-computer-networks',
       'programming-concepts',
       'cosa',
       'it-infrastructure-devops',
+      'compliance-audit',
+      'security-concepts',
+      'cyber-forensics',
+      'public-key-infrastructure',
+      'network-defense-countermeasures',
     ]);
 
-    // Check all other 5 modules are CCEE coming_soon
-    const comingSoon = MODULE_REGISTRY.filter((m) => m.contentStatus === 'coming_soon');
-    expect(comingSoon).toHaveLength(5);
-    for (const mod of comingSoon) {
-      expect(mod.examStage).toBe('ccee');
-      expect(isModuleAvailable(mod.id)).toBe(false);
-      expect(mod.subjectMapping).toHaveLength(0);
+    const ccee = MODULE_REGISTRY.filter((m) => m.examStage === 'ccee');
+    expect(ccee).toHaveLength(5);
+    for (const mod of ccee) {
+      expect(isModuleAvailable(mod.id)).toBe(true);
+      expect(mod.subjectMapping.length).toBeGreaterThan(0);
     }
   });
 
-  it('correctly maps subjects to COSA module', () => {
+  it('correctly maps subjects to COSA and CCEE modules', () => {
     expect(getModuleForSubject('linux')?.id).toBe('cosa');
     expect(getModuleForSubject('windows')?.id).toBe('cosa');
     expect(getModuleForSubject('cross_platform')?.id).toBe('cosa');
+    expect(getModuleForSubject('ndc')?.id).toBe('network-defense-countermeasures');
+    expect(getModuleForSubject('compliance-audit')?.id).toBe('compliance-audit');
+    expect(getModuleForSubject('security-concepts')?.id).toBe('security-concepts');
+    expect(getModuleForSubject('cyber-forensics')?.id).toBe('cyber-forensics');
+    expect(getModuleForSubject('pki')?.id).toBe('public-key-infrastructure');
     expect(getModuleForSubject('unknown_subject')).toBeUndefined();
   });
 

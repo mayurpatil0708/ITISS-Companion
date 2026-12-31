@@ -1,17 +1,38 @@
-import { Question, QuestionOption, AttemptRecord, QuizQuestionItem, Subject, Difficulty } from '@/types';
+import {
+  Question,
+  QuestionOption,
+  AttemptRecord,
+  QuizQuestionItem,
+  Subject,
+  Difficulty,
+  ExamStage,
+  ProfileId,
+} from '@/types';
 import { questionRepository } from '../storage/indexeddb.repository';
+import { ExamPaperBlueprint } from '@/data/exam-patterns';
+import { getSubjectShortTitle, getSubjectStage } from '@/data/subject-registry';
 
 export interface PracticeConfig {
+  stage?: ExamStage | 'all';
   subject: Subject | 'all';
   topics: string[];
   subtopics?: string[];
   difficulty: Difficulty | 'mixed';
   questionCount: number;
-  selection: 'all' | 'unseen' | 'incorrect' | 'bookmarked' | 'randomized' | 'previously_attempted';
+  selection:
+    | 'all'
+    | 'unseen'
+    | 'incorrect'
+    | 'bookmarked'
+    | 'randomized'
+    | 'previously_attempted'
+    | 'previously_correct';
   mode: 'practice' | 'exam';
   randomizeQuestions: boolean;
   randomizeOptions: boolean;
   timeLimitMinutes?: number;
+  /** When true, orders previously incorrect items first, then unseen, then previously correct. */
+  prioritizeRevision?: boolean;
 }
 
 export interface QuizScoreBreakdown {
@@ -22,6 +43,7 @@ export interface QuizScoreBreakdown {
   incorrectCount: number;
   unansweredCount: number;
   timeSpentSeconds: number;
+  subjectBreakdown?: Record<Subject, { total: number; correct: number; incorrect: number; unanswered: number; accuracyPct: number }>;
   topicBreakdown: Record<string, { total: number; correct: number; accuracyPct: number }>;
   difficultyBreakdown: Record<Difficulty, { total: number; correct: number; accuracyPct: number }>;
 }
@@ -54,7 +76,7 @@ export class QuizService {
   /**
    * Prepare options for display.
    * Guarantees canonical A, B, C, D sequence unless randomize is explicitly true.
-   * Preserves stable option IDs across all modes.
+   * Preserves stable option IDs across all modes so correct keys & explanations stay intact.
    */
   public static prepareDisplayOptions(options: QuestionOption[], randomize: boolean = false): QuestionOption[] {
     if (randomize) {
@@ -64,52 +86,126 @@ export class QuizService {
   }
 
   /**
+   * Removes any duplicate question IDs while preserving order.
+   */
+  private static dedupeQuestions(questions: Question[]): Question[] {
+    const seen = new Set<string>();
+    const out: Question[] = [];
+    for (const q of questions) {
+      if (!seen.has(q.question_id)) {
+        seen.add(q.question_id);
+        out.push(q);
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Prioritizes revision items: previously incorrect first, then never attempted, then remaining.
+   */
+  private static async prioritizeForRevision(
+    profileId: ProfileId,
+    questions: Question[],
+    randomizeWithinBuckets: boolean
+  ): Promise<Question[]> {
+    const attempts = await questionRepository.getAllAttempts(profileId);
+    const incorrectIds = new Set<string>();
+    const attemptedIds = new Set<string>();
+
+    for (const att of attempts) {
+      for (const item of att.items) {
+        if (item.selectedOptionId) {
+          attemptedIds.add(item.questionId);
+          if (item.selectedOptionId !== item.originalQuestion.correct_option_id) {
+            incorrectIds.add(item.questionId);
+          }
+        }
+      }
+    }
+
+    const bucketIncorrect: Question[] = [];
+    const bucketUnseen: Question[] = [];
+    const bucketOther: Question[] = [];
+
+    for (const q of questions) {
+      if (incorrectIds.has(q.question_id)) bucketIncorrect.push(q);
+      else if (!attemptedIds.has(q.question_id)) bucketUnseen.push(q);
+      else bucketOther.push(q);
+    }
+
+    const maybeShuffle = (list: Question[]) => (randomizeWithinBuckets ? this.shuffle(list) : list);
+    return [
+      ...maybeShuffle(bucketIncorrect),
+      ...maybeShuffle(bucketUnseen),
+      ...maybeShuffle(bucketOther),
+    ];
+  }
+
+  /**
    * Generates a new quiz attempt from practice configuration
    */
-  public static async createAttempt(config: PracticeConfig): Promise<AttemptRecord> {
-    const eligibleQuestions = await questionRepository.getQuestions({
-      subject: config.subject,
-      topics: config.topics,
-      subtopics: config.subtopics,
-      difficulty: config.difficulty,
-      selection: config.selection,
-    });
+  public static async createAttempt(profileId: ProfileId, config: PracticeConfig): Promise<AttemptRecord> {
+    const eligibleQuestions = this.dedupeQuestions(
+      await questionRepository.getQuestions({
+        profileId,
+        stage: config.stage,
+        subject: config.subject,
+        topics: config.topics,
+        subtopics: config.subtopics,
+        difficulty: config.difficulty,
+        selection: config.selection,
+      })
+    );
 
     if (eligibleQuestions.length === 0) {
       throw new Error('No questions match the selected criteria. Try adjusting your subject, topics, or difficulty.');
     }
 
     let selectedQuestions = [...eligibleQuestions];
-    if (config.randomizeQuestions) {
+    if (config.prioritizeRevision) {
+      selectedQuestions = await this.prioritizeForRevision(profileId, selectedQuestions, config.randomizeQuestions);
+    } else if (config.randomizeQuestions) {
       selectedQuestions = this.shuffle(selectedQuestions);
     }
 
     const count = Math.min(config.questionCount, selectedQuestions.length);
     selectedQuestions = selectedQuestions.slice(0, count);
 
-    const items: QuizQuestionItem[] = selectedQuestions.map((q) => {
-      return {
-        questionId: q.question_id,
-        originalQuestion: q,
-        displayOptions: this.prepareDisplayOptions(q.options, config.randomizeOptions),
-        selectedOptionId: null,
-        isMarkedForReview: false,
-        timeSpentSeconds: 0,
-      };
-    });
+    const items: QuizQuestionItem[] = selectedQuestions.map((q) => ({
+      questionId: q.question_id,
+      originalQuestion: q,
+      displayOptions: this.prepareDisplayOptions(q.options, config.randomizeOptions),
+      selectedOptionId: null,
+      isMarkedForReview: false,
+      timeSpentSeconds: 0,
+    }));
 
     const now = new Date().toISOString();
-    const subjectTitle = config.subject === 'all' ? 'Comprehensive' : config.subject.toUpperCase();
+    const subjectTitle =
+      config.subject === 'all'
+        ? config.stage && config.stage !== 'all'
+          ? config.stage.toUpperCase()
+          : 'Comprehensive'
+        : getSubjectShortTitle(config.subject);
     const modeTitle = config.mode === 'exam' ? 'Mock Exam' : 'Practice Session';
+    const derivedStage =
+      config.stage && config.stage !== 'all'
+        ? config.stage
+        : config.subject !== 'all'
+        ? getSubjectStage(config.subject) || undefined
+        : 'all';
 
     const attempt: AttemptRecord = {
       id: `attempt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+      profileId,
       mode: config.mode,
       title: `${subjectTitle} ${modeTitle}`,
       subjectFilter: config.subject,
+      examStage: derivedStage,
       topicFilter: config.topics,
       subtopicFilter: config.subtopics,
       difficultyFilter: config.difficulty,
+      timeLimitMinutes: config.timeLimitMinutes,
       startedAt: now,
       totalQuestions: items.length,
       timeSpentSeconds: 0,
@@ -117,7 +213,157 @@ export class QuizService {
       items,
     };
 
-    await questionRepository.saveAttempt(attempt);
+    await questionRepository.saveAttempt(profileId, attempt);
+    return attempt;
+  }
+
+  /**
+   * Generates a paper-pattern mock examination strictly enforcing subject-wise allocations.
+   * NEVER silently substitutes questions from another subject when a pool is insufficient.
+   * Guarantees zero duplicate question IDs across the entire generated examination.
+   */
+  public static async createBlueprintAttempt(
+    profileId: ProfileId,
+    blueprint: ExamPaperBlueprint,
+    options?: {
+      randomizeOptions?: boolean;
+      selection?: PracticeConfig['selection'];
+      difficulty?: Difficulty | 'mixed';
+    }
+  ): Promise<AttemptRecord> {
+    const randomizeOptions = options?.randomizeOptions ?? false;
+    const selection = options?.selection ?? 'all';
+    const difficulty = options?.difficulty ?? 'mixed';
+
+    const selectedQuestions: Question[] = [];
+    const usedIds = new Set<string>();
+    const shortfalls: string[] = [];
+    const subjectPools: { subject: Subject; needed: number; pool: Question[] }[] = [];
+
+    // First verify ALL subject pools meet exact required counts before saving anything
+    for (const alloc of blueprint.allocations) {
+      const pool = this.dedupeQuestions(
+        await questionRepository.getQuestions({
+          profileId,
+          subject: alloc.subject,
+          difficulty,
+          selection: selection === 'randomized' ? 'all' : selection,
+        })
+      ).filter((q) => !usedIds.has(q.question_id));
+
+      if (pool.length < alloc.count) {
+        shortfalls.push(
+          `${getSubjectShortTitle(alloc.subject)} (${alloc.subject}): need ${alloc.count}, available ${pool.length}`
+        );
+      } else {
+        subjectPools.push({ subject: alloc.subject, needed: alloc.count, pool });
+      }
+    }
+
+    if (shortfalls.length > 0) {
+      throw new Error(
+        `Cannot generate ${blueprint.code} mock exam without cross-subject substitution. Insufficient question pool for: ${shortfalls.join('; ')}.`
+      );
+    }
+
+    for (const entry of subjectPools) {
+      const shuffled = this.shuffle(entry.pool);
+      const picked: Question[] = [];
+      for (const q of shuffled) {
+        if (picked.length >= entry.needed) break;
+        if (!usedIds.has(q.question_id)) {
+          usedIds.add(q.question_id);
+          picked.push(q);
+        }
+      }
+      if (picked.length !== entry.needed) {
+        throw new Error(
+          `Allocation mismatch for ${entry.subject}: picked ${picked.length} of ${entry.needed} unique questions.`
+        );
+      }
+      selectedQuestions.push(...picked);
+    }
+
+    const items: QuizQuestionItem[] = selectedQuestions.map((q) => ({
+      questionId: q.question_id,
+      originalQuestion: q,
+      displayOptions: this.prepareDisplayOptions(q.options, randomizeOptions),
+      selectedOptionId: null,
+      isMarkedForReview: false,
+      timeSpentSeconds: 0,
+    }));
+
+    const attempt: AttemptRecord = {
+      id: `attempt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+      profileId,
+      mode: 'exam',
+      title: blueprint.title,
+      subjectFilter: blueprint.allocations.length === 1 ? blueprint.allocations[0].subject : 'all',
+      examStage: blueprint.stage,
+      paperId: blueprint.id,
+      paperCode: blueprint.code,
+      paperAllocations: blueprint.allocations,
+      isCombinedMock: blueprint.isCombined,
+      difficultyFilter: difficulty,
+      timeLimitMinutes: blueprint.timeLimitMinutes,
+      startedAt: new Date().toISOString(),
+      totalQuestions: items.length,
+      timeSpentSeconds: 0,
+      isCompleted: false,
+      items,
+    };
+
+    await questionRepository.saveAttempt(profileId, attempt);
+    return attempt;
+  }
+
+  /**
+   * Creates a retry practice session scoped strictly to the incorrect questions from a specific attempt.
+   */
+  public static async createRetryIncorrectAttempt(
+    profileId: ProfileId,
+    sourceAttempt: AttemptRecord,
+    options?: { randomizeQuestions?: boolean; randomizeOptions?: boolean }
+  ): Promise<AttemptRecord> {
+    if (sourceAttempt.profileId !== profileId) {
+      throw new Error('Cannot retry an attempt belonging to a different candidate profile.');
+    }
+
+    const incorrectQuestions = this.dedupeQuestions(
+      sourceAttempt.items
+        .filter((item) => item.selectedOptionId && item.selectedOptionId !== item.originalQuestion.correct_option_id)
+        .map((item) => item.originalQuestion)
+    );
+
+    if (incorrectQuestions.length === 0) {
+      throw new Error('No incorrect answers found in this attempt to retry.');
+    }
+
+    const ordered = options?.randomizeQuestions ? this.shuffle(incorrectQuestions) : incorrectQuestions;
+    const items: QuizQuestionItem[] = ordered.map((q) => ({
+      questionId: q.question_id,
+      originalQuestion: q,
+      displayOptions: this.prepareDisplayOptions(q.options, options?.randomizeOptions ?? false),
+      selectedOptionId: null,
+      isMarkedForReview: false,
+      timeSpentSeconds: 0,
+    }));
+
+    const attempt: AttemptRecord = {
+      id: `attempt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+      profileId,
+      mode: 'practice',
+      title: `Retry Incorrect — ${sourceAttempt.title}`,
+      subjectFilter: sourceAttempt.subjectFilter,
+      examStage: sourceAttempt.examStage,
+      startedAt: new Date().toISOString(),
+      totalQuestions: items.length,
+      timeSpentSeconds: 0,
+      isCompleted: false,
+      items,
+    };
+
+    await questionRepository.saveAttempt(profileId, attempt);
     return attempt;
   }
 
@@ -129,6 +375,7 @@ export class QuizService {
     let incorrectCount = 0;
     let unansweredCount = 0;
 
+    const subjectStats: Record<Subject, { total: number; correct: number; incorrect: number; unanswered: number }> = {};
     const topicStats: Record<string, { total: number; correct: number }> = {};
     const diffStats: Record<Difficulty, { total: number; correct: number }> = {
       foundational: { total: 0, correct: 0 },
@@ -138,8 +385,14 @@ export class QuizService {
 
     for (const item of attempt.items) {
       const q = item.originalQuestion;
+      const subj = q.subject || 'unknown';
       const topic = q.topic || 'General';
       const diff = q.difficulty || 'intermediate';
+
+      if (!subjectStats[subj]) {
+        subjectStats[subj] = { total: 0, correct: 0, incorrect: 0, unanswered: 0 };
+      }
+      subjectStats[subj].total++;
 
       if (!topicStats[topic]) {
         topicStats[topic] = { total: 0, correct: 0 };
@@ -152,17 +405,28 @@ export class QuizService {
 
       if (!item.selectedOptionId) {
         unansweredCount++;
+        subjectStats[subj].unanswered++;
       } else if (item.selectedOptionId === q.correct_option_id) {
         correctCount++;
+        subjectStats[subj].correct++;
         topicStats[topic].correct++;
         if (diffStats[diff]) diffStats[diff].correct++;
       } else {
         incorrectCount++;
+        subjectStats[subj].incorrect++;
       }
     }
 
     const total = attempt.items.length;
     const accuracyPct = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+
+    const subjectBreakdown: QuizScoreBreakdown['subjectBreakdown'] = {};
+    for (const [subj, stats] of Object.entries(subjectStats)) {
+      subjectBreakdown[subj] = {
+        ...stats,
+        accuracyPct: stats.total > 0 ? Math.round((stats.correct / stats.total) * 100) : 0,
+      };
+    }
 
     const topicBreakdown: Record<string, { total: number; correct: number; accuracyPct: number }> = {};
     for (const [top, stats] of Object.entries(topicStats)) {
@@ -208,6 +472,7 @@ export class QuizService {
       incorrectCount,
       unansweredCount,
       timeSpentSeconds: attempt.timeSpentSeconds,
+      subjectBreakdown,
       topicBreakdown,
       difficultyBreakdown,
     };
@@ -216,10 +481,10 @@ export class QuizService {
   /**
    * Finalizes an attempt submission safely, guarding against duplicate submits
    */
-  public static async submitAttempt(attemptId: string): Promise<AttemptRecord> {
-    const attempt = await questionRepository.getAttemptById(attemptId);
+  public static async submitAttempt(profileId: ProfileId, attemptId: string): Promise<AttemptRecord> {
+    const attempt = await questionRepository.getAttemptById(profileId, attemptId);
     if (!attempt) {
-      throw new Error(`Attempt ${attemptId} not found`);
+      throw new Error(`Attempt ${attemptId} not found for profile ${profileId}`);
     }
 
     if (attempt.isCompleted) {
@@ -239,7 +504,7 @@ export class QuizService {
       unansweredCount: score.unansweredCount,
     };
 
-    await questionRepository.saveAttempt(attempt);
+    await questionRepository.saveAttempt(profileId, attempt);
     return attempt;
   }
 }

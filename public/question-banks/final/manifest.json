@@ -1,7 +1,7 @@
 {
-  "version": "2.1.0",
-  "lastUpdated": "2026-10-25T09:35:02.277574+00:00",
-  "totalActiveQuestions": 7782,
+  "version": "3.0.0",
+  "lastUpdated": "2026-12-31T05:24:46.570219+00:00",
+  "totalActiveQuestions": 8982,
   "modules": {
     "fundamental-computer-networks": {
       "file": "fundamental_computer_networks_final_question_bank.json",
@@ -22,6 +22,70 @@
       "file": "it_infrastructure_devops_final_question_bank.json",
       "questionCount": 1266,
       "sha256": "cb1727d51c901647b5228dd59d958cde2854baa50079af10e8098f817ed35ded"
+    }
+  },
+  "cmceQuestionCount": 7782,
+  "cceeQuestionCount": 1200,
+  "cceeModules": {
+    "security-concepts": {
+      "file": "security_concepts_final_question_bank.json",
+      "version": "1.0.0",
+      "questionCount": 400,
+      "difficultyCounts": {
+        "foundational": 120,
+        "intermediate": 180,
+        "advanced": 100
+      },
+      "origin": "syllabus_practice",
+      "sha256": "6c7b53c92f6bf8d07cf9d264d336d2d6fc2e5965e60a1fca645db479604f2573"
+    },
+    "ndc": {
+      "file": "ndc_final_question_bank.json",
+      "version": "1.0.0",
+      "questionCount": 300,
+      "difficultyCounts": {
+        "foundational": 90,
+        "intermediate": 135,
+        "advanced": 75
+      },
+      "origin": "syllabus_practice",
+      "sha256": "95e086fb207c43a8ba35cbb90d930fe39ec4da71391ad87703128bbe984abb72"
+    },
+    "pki": {
+      "file": "pki_final_question_bank.json",
+      "version": "1.0.0",
+      "questionCount": 200,
+      "difficultyCounts": {
+        "foundational": 60,
+        "intermediate": 90,
+        "advanced": 50
+      },
+      "origin": "syllabus_practice",
+      "sha256": "883c2d30150df64939de31c265ee42b5a3d7fc65212a837d6e23152918951689"
+    },
+    "cyber-forensics": {
+      "file": "cyber_forensics_final_question_bank.json",
+      "version": "1.0.0",
+      "questionCount": 160,
+      "difficultyCounts": {
+        "foundational": 48,
+        "intermediate": 72,
+        "advanced": 40
+      },
+      "origin": "syllabus_practice",
+      "sha256": "3141c0a7baf7fa0752b28958dc2982cdde388a137381777d0f6e37daf03f6b61"
+    },
+    "compliance-audit": {
+      "file": "compliance_audit_final_question_bank.json",
+      "version": "1.0.0",
+      "questionCount": 140,
+      "difficultyCounts": {
+        "foundational": 42,
+        "intermediate": 63,
+        "advanced": 35
+      },
+      "origin": "syllabus_practice",
+      "sha256": "d3b1205c02e3e9ef3cf8b7952580e49ef56729043970e79d559ad62cf0db9a69"
     }
   }
 }

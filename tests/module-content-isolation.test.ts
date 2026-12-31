@@ -121,17 +121,23 @@ describe('ITISS Companion: Strict Module Content Isolation', () => {
   });
 
   describe('CCEE Specialization Modules (5 modules)', () => {
-    it('strictly maintains empty categories for all 5 CCEE modules', () => {
+    it('activates all 5 CCEE modules with strictly isolated domain categories', () => {
       const cceeSlugs = ['ca', 'sc', 'cf', 'pki', 'ndc'];
 
       for (const slug of cceeSlugs) {
         const mod = getModuleBySlug(slug)!;
         expect(mod).toBeDefined();
         expect(mod.examStage).toBe('ccee');
-        expect(mod.contentStatus).toBe('coming_soon');
+        expect(mod.contentStatus).toBe('available');
 
         const categories = getModuleCategories(slug);
-        expect(categories).toEqual([]);
+        expect(categories.length).toBeGreaterThan(0);
+        for (const cat of categories) {
+          expect(cat.subjectFilter).toBeUndefined();
+          expect(cat.topicNames.length).toBeGreaterThan(0);
+          expect(cat.id).not.toContain('cosa');
+          expect(cat.id).not.toContain('fcn');
+        }
       }
     });
   });
